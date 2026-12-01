@@ -278,7 +278,7 @@ export function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
   const visibleFinancials = financials.filter((item) =>
     canAccess(item.serviceKey),
   );
-  const visibleStore = store.filter((item) => canAccess(item.serviceKey));
+  const visibleStore = [...store.filter((item) => canAccess(item.serviceKey)), ...(isSuperAdmin ? [{ title: "Catalog Library", icon: Store, path: "/dashboard/catalogs" }] : [])];
   const visibleMarketing = marketing.filter((item) =>
     item.serviceKey ? canAccess(item.serviceKey) : isSuperAdmin,
   );

@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {canManageCatalogs,validateCatalog,assertPublishable} from '../lib/catalogs/policy.mjs';
+const draft={slug:'test-catalog',title:'Test',description:'Products',category:'Tools',status:'DRAFT',companyName:'Private supplier',contacts:[{type:'email',value:'private@example.com',evidence:'Source page 1'}],notes:'Private',pricingRate:7,pricingDate:'2026-11-30',qaApproved:false};
+test('supplier access is super admin only regardless of service permissions',()=>{for(const role of [null,undefined,'admin','staff','supplier_intelligence','L2','SUPERADMIN'])assert.equal(canManageCatalogs(role),false);for(const role of ['superadmin','L1'])assert.equal(canManageCatalogs(role),true)});
+test('publishing requires both assets, page count, rate/date and explicit review',()=>{const data=validateCatalog({...draft,status:'PUBLISHED'});const current={publicAsset:'public',coverAsset:'cover',pageCount:2};assert.throws(()=>assertPublishable(data,current));assert.doesNotThrow(()=>assertPublishable({...data,qaApproved:true},current));for(const key of ['publicAsset','coverAsset','pageCount'])assert.throws(()=>assertPublishable({...data,qaApproved:true},{...current,[key]:null}));assert.throws(()=>assertPublishable({...data,qaApproved:true,pricingRate:null},current))});
+test('invalid contact types, paths and malformed rates are rejected',()=>{assert.throws(()=>validateCatalog({...draft,slug:'../supplier'}));assert.throws(()=>validateCatalog({...draft,pricingRate:'NaN'}));assert.throws(()=>validateCatalog({...draft,contacts:[{type:'script',value:'x'}]}));assert.deepEqual(validateCatalog(draft).contacts,draft.contacts)});
+
+test('supplier identity may remain pending and be completed later',()=>{const data=validateCatalog({...draft,companyName:'',contacts:[]});assert.equal(data.companyName,'');assert.deepEqual(data.contacts,[])});
+test('invalid dates and non-text contact evidence are rejected',()=>{assert.throws(()=>validateCatalog({...draft,pricingDate:'2026-02-30'}));assert.throws(()=>validateCatalog({...draft,contacts:[{type:'email',value:'a@example.com',evidence:{secret:true}}]}))});
+
+test('existing public editions retain unknown pricing metadata without fabricated conversion',()=>assert.doesNotThrow(()=>assertPublishable({...draft,status:'PUBLISHED',qaApproved:true,pricingRate:null,pricingDate:''},{publicAsset:'legacy.pdf',publicDeliveryType:'upload',legacyCoverUrl:'https://res.cloudinary.com/example.png',pageCount:2})));
