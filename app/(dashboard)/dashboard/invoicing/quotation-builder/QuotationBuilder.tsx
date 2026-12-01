@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminSearchInput, AdminSearchButton } from '@/components/search/AdminSearchInput';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import DocumentPagination from '../components/DocumentPagination';
 import { useDocumentList } from '../components/useDocumentList';
@@ -384,7 +385,14 @@ export default function QuotationBuilder({ linkedRequestId = '' }: { linkedReque
       <div className="border-b border-border bg-muted/20 px-6 py-4"><h2 className="flex items-center gap-2 text-sm font-black uppercase tracking-wider text-foreground"><FileText className="h-4 w-4 text-primary" /> 2. Customer and quotation</h2></div>
       <div className="grid gap-5 p-6 md:grid-cols-2">
         <div className="md:col-span-2 space-y-2">
-          <Field label="Customer account"><div className="flex gap-2"><input className={inputClass} value={customerSearch} onChange={(e) => setCustomerSearch(e.target.value)} placeholder="Search registered customer name or email" /><button type="button" onClick={searchCustomers} className="rounded-lg border border-border bg-background px-4 text-xs font-bold hover:bg-muted">Search</button><button type="button" onClick={() => setShowQuickAdd((value) => !value)} className="rounded-lg bg-primary px-4 text-xs font-bold text-primary-foreground">{showQuickAdd ? 'Cancel' : 'Quick add'}</button></div></Field>
+          <Field label="Customer account"><div className="flex gap-2"><AdminSearchInput
+                  showAction={false}
+                  value={customerSearch}
+                  onChange={(e) => setCustomerSearch(e.target.value)}
+                  placeholder="Search registered customer name or email"
+                /><AdminSearchButton type="button" onClick={searchCustomers}>
+                  Search
+                </AdminSearchButton><button type="button" onClick={() => setShowQuickAdd((value) => !value)} className="rounded-lg bg-primary px-4 text-xs font-bold text-primary-foreground">{showQuickAdd ? 'Cancel' : 'Quick add'}</button></div></Field>
           {showQuickAdd ? <div className="grid gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 md:grid-cols-2 lg:grid-cols-3"><input className={inputClass} value={quickUser.userFirstname} onChange={(e) => setQuickUser({ ...quickUser, userFirstname: e.target.value })} placeholder="First name *" /><input className={inputClass} value={quickUser.userLastname} onChange={(e) => setQuickUser({ ...quickUser, userLastname: e.target.value })} placeholder="Last name" /><input className={inputClass} value={quickUser.userEmail} onChange={(e) => setQuickUser({ ...quickUser, userEmail: e.target.value })} placeholder="Email *" /><input className={inputClass} value={quickUser.businessName} onChange={(e) => setQuickUser({ ...quickUser, businessName: e.target.value })} placeholder="Business name" /><input className={inputClass} value={quickUser.phone} onChange={(e) => setQuickUser({ ...quickUser, phone: e.target.value })} placeholder="Phone" /><button type="button" disabled={quickAdding} onClick={quickAddCustomer} className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{quickAdding ? 'Creating…' : 'Create and select'}</button></div> : null}
           {customers.length ? <div className="overflow-hidden rounded-lg border border-border bg-background">{customers.map((customer) => <button key={customer.pidUser} type="button" onClick={() => selectCustomer(customer)} className="flex w-full items-center justify-between border-b border-border px-4 py-3 text-left last:border-b-0 hover:bg-muted"><span className="text-sm font-bold">{customer.businessName || `${customer.userFirstname || ''} ${customer.userLastname || ''}`.trim() || 'Customer'}</span><span className="text-xs text-muted-foreground">{customer.userEmail}</span></button>)}</div> : null}
           {selectedCustomer ? <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-4 py-3 text-sm"><strong>{customerName}</strong><span className="ml-2 text-muted-foreground">{selectedCustomer.userEmail}</span></div> : null}
@@ -443,7 +451,14 @@ export default function QuotationBuilder({ linkedRequestId = '' }: { linkedReque
     <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
       <div className="border-b border-border bg-muted/20 px-6 py-4"><h2 className="text-sm font-black uppercase tracking-wider">Saved quotations</h2></div>
       <div className="space-y-3 border-b border-border p-5">
-        <div className="flex flex-col gap-3 sm:flex-row"><input aria-label="Search quotation contents" maxLength={300} className={inputClass} value={historySearch} onChange={e => setHistorySearch(e.target.value)} placeholder="Search products, specifications, notes, customer or reference…" /><button type="button" onClick={refreshHistory} className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm font-bold hover:bg-muted"><RefreshCw className={`h-4 w-4 ${historyLoading ? 'animate-spin' : ''}`} />Refresh</button></div>
+        <div className="flex flex-col gap-3 sm:flex-row"><AdminSearchInput
+              showAction={false}
+              aria-label="Search quotation contents"
+              maxLength={300}
+              value={historySearch}
+              onChange={(e) => setHistorySearch(e.target.value)}
+              placeholder="Search products, specifications, notes, customer or reference…"
+            /><button type="button" onClick={refreshHistory} className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm font-bold hover:bg-muted"><RefreshCw className={`h-4 w-4 ${historyLoading ? 'animate-spin' : ''}`} />Refresh</button></div>
         <p className="text-sm text-muted-foreground">Search all saved quotations, including titles, product descriptions and notes. Use quotation marks for an exact phrase.</p>
         {historyError ? <p role="alert" className="text-sm text-destructive">{historyError}</p> : null}
       </div>

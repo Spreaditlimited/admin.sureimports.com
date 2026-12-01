@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import { useEffect, useState, useCallback } from 'react';
 import { toast } from 'sonner';
 import { 
@@ -208,7 +209,7 @@ export default function StoreSalesTable() {
 
   return (
     <div className="space-y-6">
-      
+
       {/* 1. Fiscal Performance Ledger Grid */}
       {!loading && !error && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -221,7 +222,7 @@ export default function StoreSalesTable() {
               <CreditCard className="w-5 h-5" />
             </div>
           </div>
-          
+
           <div className="bg-card border border-border rounded-xl p-5 shadow-soft flex items-center justify-between">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Fulfillment Invoices</p>
@@ -253,20 +254,21 @@ export default function StoreSalesTable() {
               <Search className="w-3 h-3" /> Query String Analysis
             </label>
             <div className="relative">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
-              <input
+
+              <AdminSearchInput
                 type="text"
                 placeholder="Search by Invoice, Subscriber name..."
                 value={search}
                 onChange={(e) => handleFilterChange(setSearch, e.target.value)}
-                className="w-full pl-9 pr-9 py-2 bg-background border border-border rounded-lg text-xs font-medium text-foreground focus:ring-2 focus:ring-primary/20 transition-all"
               />
               {search && (
                 <button
-                  onClick={() => handleFilterChange(setSearch, '')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                  onClick={() => handleFilterChange(setSearch, "")}
+                  type="button"
+                  aria-label="Clear sales search"
+                  className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm text-primary underline"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-3.5 h-3.5" /> Clear
                 </button>
               )}
             </div>

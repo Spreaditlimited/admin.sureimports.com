@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -331,13 +332,12 @@ export default function SupplierVerificationAdmin({
       <section className="rounded-xl border border-border bg-card shadow-soft">
         <div className="flex flex-col gap-3 border-b border-border p-4 md:flex-row">
           <label className="relative flex-1">
-            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-            <input
+
+            <AdminSearchInput
               aria-label="Search verifications"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search request, customer, supplier, phone, address or product…"
-              className="h-10 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm"
             />
           </label>
           <select

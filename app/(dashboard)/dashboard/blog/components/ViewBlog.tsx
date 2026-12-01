@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -226,7 +227,7 @@ const ViewBlog = () => {
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 pb-20">
-      
+
       {/* 1. Control Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-border pb-6">
         <div className="flex items-center gap-4">
@@ -282,14 +283,14 @@ const ViewBlog = () => {
       {/* 3. Archive Filters */}
       <div className="bg-card border border-border rounded-xl shadow-soft p-4 flex flex-col md:flex-row gap-4 items-center">
         <div className="relative flex-1 w-full">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <input
+
+          <AdminSearchInput
+            onSearch={() => fetchBlogs(1)}
             type="text"
             placeholder="Search archive by title, author or URI..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            onKeyPress={(e) => e.key === 'Enter' && fetchBlogs(1)}
-            className="w-full pl-9 pr-4 py-2 bg-background border border-border rounded-lg text-sm text-foreground focus:ring-2 focus:ring-primary/20 transition-all font-medium"
+            onKeyPress={(e) => e.key === "Enter" && fetchBlogs(1)}
           />
         </div>
         <div className="flex items-center gap-3 w-full md:w-auto">

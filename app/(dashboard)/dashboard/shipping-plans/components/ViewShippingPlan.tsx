@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -79,13 +80,12 @@ export default function ProductsTable() {
             </div>
     <h1 className="text-base font-bold m-2 p-3">View Products Records</h1>
       {/* Search Input */}
-      <input
-        type="text"
-        value={search}
-        onChange={handleSearchChange}
-        placeholder="Search by name..."
-        className="border border-gray-300 p-3 m-3 mb-4 w-fullx rounded-md dark:text-white-700 dark:bg-gray-700"
-      />
+      <AdminSearchInput
+          type="text"
+          value={search}
+          onChange={handleSearchChange}
+          placeholder="Search by name..."
+        />
 
       {/* Table */}
       {loading ? (

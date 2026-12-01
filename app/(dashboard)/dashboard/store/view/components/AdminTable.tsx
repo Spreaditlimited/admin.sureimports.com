@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { 
@@ -33,7 +34,7 @@ interface AdminProps {
 export default function AdminTable() {
   const router = useRouter();
   const navigateWithAlert = useNavigationWithAlert();
-      
+
   const [adminUsers, setAdminUsers] = useState<AdminProps[]>([]);
   const [search, setSearch] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
@@ -48,7 +49,7 @@ export default function AdminTable() {
       // Logic assumes the API supports search/page; if not, it filters local data
       const response = await fetch(`/api/get-data/admin`);
       const data = await response.json();
-      
+
       // Handle array or paginated response structure
       const list = Array.isArray(data) ? data : data.data || [];
       setAdminUsers(list);
@@ -67,7 +68,7 @@ export default function AdminTable() {
 
   const handleDelete = async (pidUser: string) => {
     if (!confirm("Are you sure you want to revoke this admin's access?")) return;
-    
+
     toast.info('Revoking access...');
     try {
       const response = await fetch(`/api/crud/admin/delete?pidUser=${pidUser}`);
@@ -92,7 +93,7 @@ export default function AdminTable() {
   const getRoleBadge = (status: string) => {
     const s = status?.toLowerCase() || 'admin';
     let style = 'bg-muted text-muted-foreground border-border';
-    
+
     if (s === 'superadmin') style = 'bg-primary/10 text-primary border-primary/20 font-bold';
     else if (s === 'admin') style = 'bg-blue-500/10 text-blue-600 border-blue-500/20';
 
@@ -106,17 +107,16 @@ export default function AdminTable() {
 
   return (
     <div className="space-y-6">
-      
+
       {/* 1. Top Control Bar */}
       <div className="bg-card border border-border p-4 rounded-lg shadow-sm flex flex-col md:flex-row gap-4 items-center justify-between">
         <div className="relative flex-1 w-full max-w-md">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <input
+
+          <AdminSearchInput
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by name, email or ID..."
-            className="w-full pl-9 pr-4 py-2 border border-input rounded-md bg-background text-sm text-foreground focus:ring-2 focus:ring-ring transition-all"
           />
         </div>
         <div className="flex items-center gap-3 w-full md:w-auto">
@@ -169,7 +169,7 @@ export default function AdminTable() {
                     <td className="px-6 py-4 text-center text-muted-foreground font-medium">
                       {(page - 1) * 10 + index + 1}
                     </td>
-                    
+
                     {/* Identity Cell */}
                     <td className="px-6 py-4">
                       <div className="flex flex-col gap-0.5">

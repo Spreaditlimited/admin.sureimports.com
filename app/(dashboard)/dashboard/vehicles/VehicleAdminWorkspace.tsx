@@ -1,4 +1,5 @@
 "use client";
+import { AdminSearchInput, AdminSearchButton } from '@/components/search/AdminSearchInput';
 import { VehiclePlanAdmin, VehiclePlanSettings } from "./VehiclePlanAdmin";
 import {
   DEFAULT_PLAN_SETTINGS,
@@ -755,8 +756,9 @@ export default function VehicleAdminWorkspace() {
           >
             <label className="va-search">
               <span className="sr-only">Search vehicle requests</span>
-              <Search size={16} />
-              <input
+
+              <AdminSearchInput
+                showAction={false}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search customer, vehicle or reference…"
@@ -795,10 +797,10 @@ export default function VehicleAdminWorkspace() {
                 <option value="COMPLETED">Fully funded plans</option>
               </select>
             </label>
-            <button type="submit" className="va-primary">
+            <AdminSearchButton type="submit">
               <Search size={16} />
               Search
-            </button>
+            </AdminSearchButton>
           </form>
           <div className="va-toolbar">
             <p>

@@ -1,3 +1,4 @@
+import { AdminSearchInput, AdminSearchButton } from '@/components/search/AdminSearchInput';
 import { Prisma } from '@prisma/client';
 import {
   Building2,
@@ -220,13 +221,13 @@ export default async function BodyCameraEnquiriesPage(
             Search enquiries
           </span>
           <span className="relative mt-2 block">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <input
+
+            <AdminSearchInput
+              showAction={false}
               type="search"
               name="q"
               defaultValue={query}
               placeholder="Organisation, contact, email, phone or enquiry ID"
-              className="w-full rounded-md border border-input bg-background py-2 pl-9 pr-3 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
             />
           </span>
         </label>
@@ -248,9 +249,7 @@ export default async function BodyCameraEnquiriesPage(
           </select>
         </label>
         <div className="flex gap-2">
-          <button className="rounded-md bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition hover:bg-primary/90">
-            Apply filters
-          </button>
+          <AdminSearchButton>Apply filters</AdminSearchButton>
           {query || activeStatus !== 'all' ? (
             <Link
               href="/dashboard/body-camera-enquiries"

@@ -1,4 +1,5 @@
 "use client"
+import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import { useAuth } from "@/lib/AuthContext"
 import { useState, useEffect, useRef, type KeyboardEvent, type ReactNode } from "react"
 import { Sidebar } from "./sidebar"
@@ -32,7 +33,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const [isSearchOpen, setIsSearchOpen] = useState(false)
   const [isSearchLoading, setIsSearchLoading] = useState(false)
   const [activeResultIndex, setActiveResultIndex] = useState(-1)
-  
+
   // Ref to detect clicks outside the user menu
   const dropdownRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLDivElement>(null)
@@ -173,28 +174,29 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   return (
     <div className="flex h-screen bg-background text-foreground">
       <Sidebar isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
-      
+
       <div className="flex-1 flex flex-col overflow-hidden">
-        
+
         {/* Header Area */}
         <header className="flex items-center justify-between p-4 border-b border-border bg-card z-10">
-          
+
           {/* Search Bar */}
           <div className="flex items-center w-full pl-12 md:pl-0 max-w-[230px] sm:max-w-sm md:max-w-md" ref={searchRef}>
             <div className="relative w-full">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <input
+
+              <AdminSearchInput
+                compact
+                showAction={false}
                 type="search"
                 value={searchQuery}
                 onChange={(e) => {
-                  setSearchQuery(e.target.value)
-                  setIsSearchOpen(true)
+                  setSearchQuery(e.target.value);
+                  setIsSearchOpen(true);
                 }}
                 onFocus={() => setIsSearchOpen(true)}
                 onKeyDown={handleSearchKeyDown}
                 placeholder="Search orders, customers, invoices..."
                 aria-label="Global dashboard search"
-                className="w-full pl-9 pr-4 py-2 text-sm rounded-md border border-input bg-background placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-colors"
               />
 
               {isSearchOpen && (
@@ -238,7 +240,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
           {/* Right Action Bar */}
           <div className="flex items-center space-x-2 sm:space-x-4">
-            
+
             {/* Theme Toggle */}
             <button 
               onClick={toggleTheme} 
@@ -247,7 +249,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             >
               {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
             </button>
-            
+
             {/* User Dropdown Menu */}
             <div className="relative" ref={dropdownRef}>
               <button
@@ -264,7 +266,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
               {/* Dropdown Content */}
               {isUserMenuOpen && (
                 <div className="absolute right-0 mt-2 w-56 bg-popover border border-border rounded-lg shadow-soft py-1 z-50 overflow-hidden transform opacity-100 scale-100 transition-all origin-top-right">
-                  
+
                   {/* User Info Header */}
                   <div className="px-4 py-3 border-b border-border bg-muted/30">
                     <p className="text-sm font-medium text-foreground truncate">
@@ -274,7 +276,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                       {user?.userEmail}
                     </p>
                   </div>
-                  
+
                   {/* Links */}
                   <div className="py-1">
                     <a href="/dashboard/profile" className="block px-4 py-2 text-sm text-foreground hover:bg-muted transition-colors">

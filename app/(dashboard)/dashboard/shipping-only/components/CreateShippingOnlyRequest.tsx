@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -266,12 +267,15 @@ export default function CreateShippingOnlyRequest({ onCreated }: { onCreated?: (
                   <div className="space-y-4">
                     <div className="flex flex-col gap-3 sm:flex-row">
                       <div className="relative flex-1">
-                        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                        <input
+
+                        <AdminSearchInput
+                          compact
+                          showAction={false}
                           value={customerSearch}
-                          onChange={(event) => setCustomerSearch(event.target.value)}
+                          onChange={(event) =>
+                            setCustomerSearch(event.target.value)
+                          }
                           placeholder="Search customer name or email..."
-                          className="w-full rounded-md border border-input bg-background py-2.5 pl-9 pr-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                         />
                       </div>
                       <button

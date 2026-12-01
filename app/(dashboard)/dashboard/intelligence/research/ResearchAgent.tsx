@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -171,17 +172,18 @@ function SearchableCategoryPicker({
         <div className="absolute z-50 mt-2 w-full overflow-hidden rounded-lg border border-border bg-popover shadow-lg">
           <div className="border-b border-border p-2">
             <div className="flex items-center gap-2 rounded-md border border-input bg-background px-3">
-              <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <input
+
+              <AdminSearchInput
+                compact
+                showAction={false}
                 autoFocus
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === 'Escape') setOpen(false);
+                  if (event.key === "Escape") setOpen(false);
                 }}
                 placeholder="Search published categories..."
                 aria-label="Search published categories"
-                className="w-full bg-transparent py-2.5 text-sm text-foreground outline-none placeholder:text-muted-foreground"
               />
             </div>
           </div>
@@ -997,13 +999,12 @@ export default function IntelligenceResearchAgent() {
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <label className="relative block w-full sm:w-80">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <input
+
+              <AdminSearchInput
                 type="search"
                 value={researchJobSearch}
                 onChange={(event) => setResearchJobSearch(event.target.value)}
                 placeholder="Search jobs, suppliers, status..."
-                className="w-full rounded-md border border-input bg-background py-2.5 pl-9 pr-9 text-sm font-medium text-foreground outline-none focus:ring-2 focus:ring-ring"
               />
               {researchJobSearch ? (
                 <button

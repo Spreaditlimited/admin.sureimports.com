@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminSearchInput, AdminSearchButton } from '@/components/search/AdminSearchInput';
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, MessageCircle, Plus, RefreshCw, X } from "lucide-react";
 import { toast } from "sonner";
@@ -466,7 +467,8 @@ export default function WhatsAppReport({ canEdit }: { canEdit: boolean }) {
                 Find an existing lead
               </label>
               <div className={styles.leadSearchRow}>
-                <input
+                <AdminSearchInput
+                  showAction={false}
                   id="whatsapp-lead-search"
                   type="search"
                   placeholder="Name or international phone number"
@@ -475,7 +477,9 @@ export default function WhatsAppReport({ canEdit }: { canEdit: boolean }) {
                   onChange={(e) => setLookupInput(e.target.value)}
                 />
               <div className={styles.leadSearchButtons}>
-              <button type="submit" className={styles.primary}>Search leads</button>
+              <AdminSearchButton type="submit">
+                    Search leads
+                  </AdminSearchButton>
               {lookup && (
                 <button
                   type="button"

@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import { useEffect, useState, useCallback } from 'react';
 import { toast } from 'sonner';
 import { Eye, Search, CheckCircle, RefreshCw } from 'lucide-react';
@@ -45,11 +46,11 @@ export default function PayoutRequestsTable() {
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [totalAmount, setTotalAmount] = useState(0);
-  
+
   // Filter state
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('Pending');
-  
+
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedPayout, setSelectedPayout] = useState<PayoutRequest | null>(null);
@@ -186,7 +187,7 @@ export default function PayoutRequestsTable() {
 
   return (
     <div className="space-y-6">
-      
+
       {/* Summary Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
         <div className="lg:col-span-3 bg-card border border-border shadow-soft rounded-lg p-6">
@@ -200,7 +201,7 @@ export default function PayoutRequestsTable() {
               </p>
               <p className="text-xs text-muted-foreground">Across {totalCount} total requests</p>
             </div>
-            
+
             {selectedPayouts.size > 0 && (
               <div className="sm:border-l border-border sm:pl-8 space-y-1 animate-in fade-in slide-in-from-right-4 duration-300">
                 <span className="text-xs font-bold uppercase tracking-wider text-primary">
@@ -237,13 +238,15 @@ export default function PayoutRequestsTable() {
       <div className="bg-card border border-border rounded-lg p-4 shadow-sm">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
-            <input
+
+            <AdminSearchInput
               type="text"
               placeholder="Search by ID, Recipient..."
               value={search}
-              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-              className="w-full pl-9 pr-4 py-2 border border-input rounded-md bg-background text-sm text-foreground focus:ring-2 focus:ring-ring"
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
             />
           </div>
 
@@ -374,7 +377,7 @@ export default function PayoutRequestsTable() {
         {selectedPayout && (
           <div className="space-y-6">
             <h3 className="text-xl font-bold tracking-tight text-foreground border-b border-border pb-4">Payout Request Details</h3>
-            
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <div className="space-y-4">
                     <h4 className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Transaction Info</h4>

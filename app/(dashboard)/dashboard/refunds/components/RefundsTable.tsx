@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CheckCircle,
@@ -344,8 +345,8 @@ export default function RefundsTable() {
       <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <input
+
+            <AdminSearchInput
               type="text"
               placeholder="Search refund, order, customer..."
               value={search}
@@ -353,7 +354,6 @@ export default function RefundsTable() {
                 setSearch(event.target.value);
                 setPage(1);
               }}
-              className="w-full rounded-md border border-input bg-background py-2 pl-9 pr-4 text-sm text-foreground focus:ring-2 focus:ring-ring"
             />
           </div>
 

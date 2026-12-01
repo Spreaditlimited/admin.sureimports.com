@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import { useMemo, useState } from 'react';
 import DocumentPagination from './DocumentPagination';
 import { useDocumentList } from './useDocumentList';
@@ -43,7 +44,7 @@ export default function InvoicesTable() {
   const getStatusBadge = (status: string) => {
     const s = status?.toUpperCase() || 'DRAFT';
     let style = 'bg-muted text-muted-foreground border-border';
-    
+
     if (s === 'PAID') style = 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20';
     if (s === 'PARTIALLY_PAID' || s === 'ISSUED') style = 'bg-blue-500/10 text-blue-600 border-blue-500/20';
     if (s === 'OVERDUE') style = 'bg-destructive/10 text-destructive border-destructive/20';
@@ -58,7 +59,7 @@ export default function InvoicesTable() {
 
   return (
     <div className="space-y-6">
-      
+
       {/* 1. Statistics Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="bg-card border border-border p-6 rounded-xl shadow-soft">
@@ -83,14 +84,13 @@ export default function InvoicesTable() {
       <div className="bg-card border border-border p-4 rounded-lg shadow-sm flex flex-col lg:flex-row gap-4 lg:items-center lg:justify-between">
         <div className="flex flex-col sm:flex-row gap-3 flex-1 lg:max-w-3xl">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <input
+
+            <AdminSearchInput
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               aria-label="Search invoice contents"
               maxLength={300}
               placeholder="Search items, descriptions, notes, customer or reference…"
-              className="w-full pl-9 pr-4 py-2 border border-input rounded-md bg-background text-sm text-foreground focus:ring-2 focus:ring-ring transition-all"
             />
           </div>
           <select
@@ -114,7 +114,7 @@ export default function InvoicesTable() {
             Refresh
           </button>
         </div>
-        
+
         <Link 
           href="/dashboard/invoicing/create" 
           className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-primary text-primary-foreground text-sm font-bold shadow-sm hover:bg-primary/90 transition-all"
@@ -133,7 +133,7 @@ export default function InvoicesTable() {
                 Error: {error}
             </div>
         )}
-        
+
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm text-foreground">
             <thead className="bg-muted/50 border-b border-border text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -145,7 +145,7 @@ export default function InvoicesTable() {
                 <th className="px-6 py-4 text-right">Actions</th>
               </tr>
             </thead>
-            
+
             <tbody className="divide-y divide-border bg-card">
               {loading ? (
                 <tr>
@@ -164,7 +164,7 @@ export default function InvoicesTable() {
               ) : (
                 items.map((item) => (
                   <tr key={item.pidInvoice} className="hover:bg-muted/30 transition-colors">
-                    
+
                     {/* Invoice Info */}
                     <td className="px-6 py-4">
                       <div className="flex flex-col gap-1">

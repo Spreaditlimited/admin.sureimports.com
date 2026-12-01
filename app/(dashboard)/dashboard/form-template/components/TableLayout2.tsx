@@ -1,4 +1,5 @@
 'use client'
+import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import { useState, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 
@@ -59,7 +60,7 @@ export default function AdvancedTable() {
     };
   }, []);
 
-  
+
 
   // Handle sorting
   const handleSort = (key: keyof TableData) => {
@@ -116,12 +117,11 @@ export default function AdvancedTable() {
 
         {/* Search Box */}
         <div className="mb-6">
-          <input
+          <AdminSearchInput
             type="text"
             placeholder="Search records..."
             value={searchTerm}
             onChange={handleSearch}
-            className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
           />
         </div>
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -150,10 +151,10 @@ export default function CustomersTable() {
 
   return (
     <div className="space-y-6">
-      
+
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        
+
         {/* Total Customers Card */}
         <div
           onClick={() => {
@@ -236,13 +237,12 @@ export default function CustomersTable() {
         <div className="flex flex-col sm:flex-row gap-4 items-center justify-between">
           <form onSubmit={handleSearch} className="flex-1 w-full sm:max-w-md">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <input
+
+              <AdminSearchInput
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search name, email, phone..."
-                className="w-full pl-9 pr-4 py-2 border border-input rounded-md bg-background text-sm text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-colors"
               />
             </div>
           </form>
@@ -272,9 +272,9 @@ export default function CustomersTable() {
                 <th className="px-6 py-4 text-right">Action</th>
               </tr>
             </thead>
-            
+
             <tbody className="divide-y divide-border bg-card">
-              
+
               {loading ? (
                 <tr>
                   <td colSpan={7} className="px-6 py-16 text-center">
@@ -310,7 +310,7 @@ export default function CustomersTable() {
                     key={customer.id}
                     className="hover:bg-muted/30 transition-colors"
                   >
-                    
+
                     {/* Customer Profile Column */}
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
@@ -413,7 +413,7 @@ export default function CustomersTable() {
         {!loading && customers.length > 0 && (
           <div className="px-6 py-4 border-t border-border bg-muted/10">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-              
+
               <p className="text-sm text-muted-foreground">
                 Showing{' '}
                 <span className="font-semibold text-foreground">
@@ -435,7 +435,7 @@ export default function CustomersTable() {
                   <ChevronLeft className="w-4 h-4" />
                   Prev
                 </button>
-                
+
                 <div className="hidden sm:flex items-center gap-1 px-2">
                   {Array.from({ length: Math.min(5, pagination.totalPages) }, (_, i) => {
                     let pageNum;

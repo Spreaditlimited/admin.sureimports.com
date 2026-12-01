@@ -1,4 +1,5 @@
 "use client";
+import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import CommercialTerms from './CommercialTerms';
@@ -184,7 +185,12 @@ export default function ReviewWorkspace({ rows }: { rows: Row[] }) {
           >
             <header className="space-y-5 border-b border-border p-5 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-4"><div><h2 className="text-lg font-semibold">Application queue</h2><p className="mt-1 text-sm text-muted-foreground">See what needs attention, then open a business to review it.</p></div><span className="text-sm text-muted-foreground">{rows.length} on this page</span></div>
-              <label className="relative block"><Search size={18} aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5 text-muted-foreground" /><span className="sr-only">Search applications on this page</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search this page by business or registration number" className="min-h-11 w-full rounded-lg border border-input bg-background py-3 pl-10 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" /></label>
+              <label className="relative block"><span className="sr-only">Search applications on this page</span><AdminSearchInput
+                    type="search"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Search this page by business or registration number"
+                  /></label>
               <div className="flex flex-wrap gap-2" aria-label="Filter applications on this page">{[['all','All'],['review','Needs review'],['corrections','Corrections'],['approved','Approved'],['decided','Not approved']].map(([value,label]) => <button key={value} type="button" aria-pressed={group === value} onClick={() => setGroup(value)} className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${group === value ? 'bg-primary text-primary-foreground' : 'bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground'}`}>{label}<span className="tabular-nums opacity-70">{value === 'all' ? rows.length : rows.filter(row => applicationStage(row).group === value).length}</span></button>)}</div>
             </header>
             <div className="hidden grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_8rem_2rem] gap-5 border-b border-border bg-muted/20 px-6 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground lg:grid" aria-hidden="true"><span>Business</span><span>Approval progress</span><span>Submitted</span><span /></div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import { useEffect, useId, useRef, useState } from "react";
 import { CalendarDays, Check, ChevronDown, Search } from "lucide-react";
 import { DayPicker } from "react-day-picker";
@@ -143,8 +144,10 @@ export function ReportSelect({
         }}
       >
         <div className={styles.pickerSearch}>
-          <Search size={16} />
-          <input
+
+          <AdminSearchInput
+            compact
+            showAction={false}
             ref={search}
             role="combobox"
             aria-label={`Search ${label.toLowerCase()}`}

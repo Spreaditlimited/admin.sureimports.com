@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminSearchInput, AdminSearchButton } from '@/components/search/AdminSearchInput';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
@@ -241,7 +242,7 @@ export default function CreateInvoiceForm({ pidInvoice }: CreateInvoiceFormProps
       setCustomerEmail(gift.contactEmail || matched[0]?.userEmail || '');
       setCustomerPhone(gift.contactPhone || matched[0]?.userPhone || '');
       setCustomerAddress(gift.finalDeliveryLocationNigeria || '');
-      
+
       setCustomerSearch(gift.contactEmail || gift.businessName || '');
       setNotes((prev) => {
         const prefix = `Corporate Sourcing Request: ${gift.pidRequest}\nBusiness: ${gift.businessName}\nContact: ${gift.contactPersonFullName}\nDelivery Location: ${gift.finalDeliveryLocationNigeria}`;
@@ -346,7 +347,7 @@ export default function CreateInvoiceForm({ pidInvoice }: CreateInvoiceFormProps
   const subtotal = useMemo(() => {
     return items.reduce((sum, it) => sum + Number(it.quantity || 0) * Number(it.unitPrice || 0), 0);
   }, [items]);
-  
+
   const grandTotal = useMemo(() => subtotal - Number(discountTotal || 0) + Number(taxTotal || 0), [subtotal, discountTotal, taxTotal]);
 
   const setRow = (index: number, key: keyof ItemRow, value: string) => {
@@ -431,7 +432,7 @@ export default function CreateInvoiceForm({ pidInvoice }: CreateInvoiceFormProps
 
   return (
     <div className="space-y-8 pb-20">
-      
+
       {/* 1. Customer Identity Section */}
       <div className="bg-card border border-border rounded-xl shadow-soft overflow-hidden">
         <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between">
@@ -444,26 +445,31 @@ export default function CreateInvoiceForm({ pidInvoice }: CreateInvoiceFormProps
                 </div>
             )}
         </div>
-        
+
         <div className="p-6 space-y-6">
             <div className="flex flex-col sm:flex-row gap-3">
               <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <input
-                    value={customerSearch}
-                    onChange={(e) => setCustomerSearch(e.target.value)}
-                    placeholder={isEditMode ? "Customer is locked for invoice edits" : "Search registered name or email..."}
-                    disabled={isEditMode}
-                    className="w-full pl-9 pr-4 py-2 text-sm border border-input rounded-md bg-background text-foreground focus:ring-2 focus:ring-ring transition-all"
-                />
-              </div>
-              <button 
-                onClick={searchCustomers} 
+
+                <AdminSearchInput
+                compact
+                showAction={false}
+                value={customerSearch}
+                onChange={(e) => setCustomerSearch(e.target.value)}
+                placeholder={
+                  isEditMode
+                    ? "Customer is locked for invoice edits"
+                    : "Search registered name or email..."
+                }
                 disabled={isEditMode}
-                className="px-4 py-2 bg-background border border-border text-foreground rounded-md text-sm font-semibold hover:bg-muted transition-colors shadow-sm"
-              >
-                Search
-              </button>
+              />
+              </div>
+              <AdminSearchButton
+              onClick={searchCustomers}
+              disabled={isEditMode}
+
+            >
+              Search
+            </AdminSearchButton>
               <button
                 type="button"
                 disabled={isEditMode}

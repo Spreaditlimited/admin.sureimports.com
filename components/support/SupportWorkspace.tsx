@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import {
   useCallback,
   useEffect,
@@ -399,7 +400,7 @@ export default function SupportWorkspace({
         <div className={styles.inboxFilters}>
           <label>
             Search conversations
-            <input
+            <AdminSearchInput
               type="search"
               value={search}
               maxLength={120}

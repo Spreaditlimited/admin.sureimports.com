@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import { useEffect, useState, useCallback } from 'react';
 import { toast } from 'sonner';
 import { 
@@ -56,7 +57,7 @@ export default function ReceiptsTable() {
       const res = await fetch(`/api/invoicing/receipts/${pidReceipt}/send`, { method: 'POST' });
       const json = await res.json();
       if (!res.ok) throw new Error(json?.message || 'Failed to send');
-      
+
       toast.success('Receipt dispatched via email');
       fetchData();
     } catch (e: any) {
@@ -67,7 +68,7 @@ export default function ReceiptsTable() {
   const getStatusBadge = (status: string) => {
     const s = status?.toUpperCase() || 'PENDING';
     let style = 'bg-muted text-muted-foreground border-border';
-    
+
     if (s === 'SENT' || s === 'DELIVERED') style = 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20';
     if (s === 'FAILED') style = 'bg-destructive/10 text-destructive border-destructive/20';
 
@@ -80,16 +81,15 @@ export default function ReceiptsTable() {
 
   return (
     <div className="space-y-6">
-      
+
       {/* 1. Control Bar */}
       <div className="bg-card border border-border p-4 rounded-lg shadow-sm flex flex-col md:flex-row gap-4 items-center justify-between">
         <div className="relative flex-1 w-full max-w-2xl">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <input
+
+          <AdminSearchInput
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search receipt #, invoice #, or customer..."
-            className="w-full pl-9 pr-4 py-2 border border-input rounded-md bg-background text-sm text-foreground placeholder:text-muted-foreground/60 focus:ring-2 focus:ring-ring transition-all"
           />
         </div>
         <div className="flex items-center gap-2 w-full md:w-auto">
@@ -117,7 +117,7 @@ export default function ReceiptsTable() {
                 <th className="px-6 py-4 text-right">Action</th>
               </tr>
             </thead>
-            
+
             <tbody className="divide-y divide-border bg-card">
               {loading && items.length === 0 ? (
                 <tr>
@@ -136,7 +136,7 @@ export default function ReceiptsTable() {
               ) : (
                 items.map((item) => (
                   <tr key={item.pidReceipt} className="hover:bg-muted/30 transition-colors">
-                    
+
                     {/* Receipt Identification */}
                     <td className="px-6 py-4">
                       <div className="flex flex-col gap-1">

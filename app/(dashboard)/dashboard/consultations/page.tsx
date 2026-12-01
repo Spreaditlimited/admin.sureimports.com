@@ -1,3 +1,4 @@
+import { AdminSearchInput, AdminSearchButton } from '@/components/search/AdminSearchInput';
 import {
   CalendarClock,
   CheckCircle2,
@@ -322,21 +323,18 @@ export default async function ConsultationsAdminPage(
         <input type="hidden" name="view" value={activeView} />
         <label className="relative min-w-0 flex-1">
           <span className="sr-only">Search consultations in this stage</span>
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input
+
+          <AdminSearchInput
+            showAction={false}
             type="search"
             name="q"
             defaultValue={query}
             placeholder="Search booking ID, customer, phone, business, status or payment reference…"
-            className="min-h-11 w-full rounded-lg border border-input bg-background py-2.5 pl-10 pr-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
           />
         </label>
-        <button
-          type="submit"
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground hover:bg-primary/90"
-        >
+        <AdminSearchButton type="submit">
           <Search className="h-4 w-4" /> Search
-        </button>
+        </AdminSearchButton>
       </form>
 
       {visibleBookings.length === 0 ? (

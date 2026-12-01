@@ -1,3 +1,4 @@
+import { AdminSearchInput, AdminSearchButton } from '@/components/search/AdminSearchInput';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Users } from 'lucide-react';
@@ -44,9 +45,15 @@ export default async function AffiliatesPage({ searchParams }: {
     <section className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
       <form action="/dashboard/affiliates" className="flex flex-col gap-3 border-b border-border p-5 sm:flex-row sm:items-end">
         <label className="flex-1 text-sm font-medium text-foreground">Search affiliates
-          <input name="q" defaultValue={query} maxLength={254} placeholder="Full email address, referral code or country" className="mt-2 w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+          <AdminSearchInput
+              showAction={false}
+              name="q"
+              defaultValue={query}
+              maxLength={254}
+              placeholder="Full email address, referral code or country"
+            />
         </label>
-        <button className={button} type="submit">Search</button>
+        <AdminSearchButton type="submit">Search</AdminSearchButton>
         {query && <Link href="/dashboard/affiliates" className={button}>Clear</Link>}
       </form>
       {accounts.length ? <div className="overflow-x-auto"><table className="w-full min-w-[800px] text-left text-sm">

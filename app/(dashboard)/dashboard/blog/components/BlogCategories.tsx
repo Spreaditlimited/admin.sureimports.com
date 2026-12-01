@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import { useEffect, useState, useCallback } from 'react';
 import { toast } from 'sonner';
 import Link from 'next/link';
@@ -158,7 +159,7 @@ const BlogCategories = () => {
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
-      
+
       {/* 1. Control Bar & Actions */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
@@ -169,13 +170,12 @@ const BlogCategories = () => {
             <ArrowLeft className="w-4 h-4" />
           </Link>
           <div className="relative w-full max-w-xs">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <input
+
+            <AdminSearchInput
               type="text"
               placeholder="Search Taxonomy..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 bg-card border border-border rounded-lg text-sm text-foreground focus:ring-2 focus:ring-primary/20 transition-all"
             />
           </div>
         </div>

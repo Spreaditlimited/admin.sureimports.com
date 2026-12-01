@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import Loading from '@/components/layouts/loading';
@@ -261,12 +262,11 @@ export default function ProductsTable() {
               {syncingPaystack ? 'Syncing Paystack...' : 'Sync Paystack Funding'}
             </button>
           </div>
-          <input
+          <AdminSearchInput
             type="text"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search by customer, email, reference, reason..."
-            className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:ring-2 focus:ring-ring"
           />
           {refreshing && (
             <p className="mt-2 text-xs font-medium text-muted-foreground">

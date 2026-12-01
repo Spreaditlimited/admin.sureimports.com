@@ -1,3 +1,4 @@
+import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -181,12 +182,11 @@ export default async function ReportOrdersPage(
 
       <form className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-soft sm:flex-row">
         <label className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input
+
+          <AdminSearchInput
             name="q"
             defaultValue={query}
             placeholder="Search order, customer, country, report or payment reference…"
-            className="h-10 w-full rounded-md border border-border bg-background pl-9 pr-3 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary/30"
           />
         </label>
         <select

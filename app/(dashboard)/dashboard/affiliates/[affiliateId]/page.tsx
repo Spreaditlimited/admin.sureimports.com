@@ -1,3 +1,4 @@
+import { AdminSearchInput, AdminSearchButton } from '@/components/search/AdminSearchInput';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
@@ -34,7 +35,12 @@ export default async function AffiliatePage({ params, searchParams }: { params: 
     } });
     const names = await customerNames(rows.map(row => row.customerReference));
     content = <Panel title="Registered referrals" description="Only customers with an established referral relationship appear here. Anonymous link visits are not referrals.">
-      <form className="flex flex-col gap-3 border-b border-border p-5 sm:flex-row sm:items-end"><input type="hidden" name="tab" value={tab} /><label className="flex-1 text-sm font-medium text-foreground">Find a referral<input name="q" defaultValue={q} className={input} placeholder="Referral reference, customer reference or source" /></label><button className={button}>Search</button>{q && <Link className={button} href={base}>Clear</Link>}</form>
+      <form className="flex flex-col gap-3 border-b border-border p-5 sm:flex-row sm:items-end"><input type="hidden" name="tab" value={tab} /><label className="flex-1 text-sm font-medium text-foreground">Find a referral<AdminSearchInput
+              showAction={false}
+              name="q"
+              defaultValue={q}
+              placeholder="Referral reference, customer reference or source"
+            /></label><AdminSearchButton>Search</AdminSearchButton>{q && <Link className={button} href={base}>Clear</Link>}</form>
       {rows.length ? <Table headings={['Customer / referral', 'Source', 'Ownership', 'Commissions', 'First seen']}>{rows.map(row => { const customer = row.customerReference ? names.get(row.customerReference) : null; return <tr key={row.id} className="hover:bg-muted/30"><Cell><Link className="font-semibold text-primary underline-offset-4 hover:underline" href={`${base}/referrals/${row.id}`}>{customer?.name || (row.customerReference?.startsWith('linescout:') ? 'LineScout customer' : 'Registered customer')}</Link><Meta>{customer?.email || row.customerReference || row.pidReferral}</Meta></Cell><Cell>{row.source || 'Not recorded'}</Cell><Cell><Status value={row.customerReference ? 'OWNERSHIP_LOCKED' : 'NOT_YET_CLAIMED'} /><Meta>{date(row.claimedAt)}</Meta></Cell><Cell>{row._count.conversions}</Cell><Cell>{date(row.firstTouchAt)}</Cell></tr>; })}</Table> : <Empty title="No matching referrals" body="Customers will appear once their accounts are linked to this affiliate. Anonymous website visits are not listed here." />}
       <Pager data={paging} href={href} />
     </Panel>;
@@ -42,7 +48,12 @@ export default async function AffiliatePage({ params, searchParams }: { params: 
     const where = { affiliateId: id, ...(q ? { OR: [{ pidConversion: { contains: q } }, { externalOrderReference: { contains: q } }, { externalPaymentReference: { contains: q } }, { status: q.toUpperCase() }, { payoutItem: { is: { payout: { pidPayout: q } } } }] } : {}) };
     const paging = pagination(search.page, await prisma.affiliate_conversions.count({ where }));
     const rows = await withRefundAdjustments(await prisma.affiliate_conversions.findMany({ where, skip: paging.skip, take: paging.take, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select: conversionSelect }));
-    content = <Panel title="Commission history" description="Inspect the purchase basis, release dates, refund deductions and payout linked to each earning."><form className="flex flex-col gap-3 border-b border-border p-5 sm:flex-row sm:items-end"><input type="hidden" name="tab" value={tab} /><label className="flex-1 text-sm font-medium text-foreground">Find a commission<input name="q" defaultValue={q} className={input} placeholder="Order, payment, payout, commission reference or status" /></label><button className={button}>Search</button>{q && <Link className={button} href={`${base}?tab=commissions`}>Clear</Link>}</form><Commissions rows={rows} affiliateId={id} /><Pager data={paging} href={href} /></Panel>;
+    content = <Panel title="Commission history" description="Inspect the purchase basis, release dates, refund deductions and payout linked to each earning."><form className="flex flex-col gap-3 border-b border-border p-5 sm:flex-row sm:items-end"><input type="hidden" name="tab" value={tab} /><label className="flex-1 text-sm font-medium text-foreground">Find a commission<AdminSearchInput
+              showAction={false}
+              name="q"
+              defaultValue={q}
+              placeholder="Order, payment, payout, commission reference or status"
+            /></label><AdminSearchButton>Search</AdminSearchButton>{q && <Link className={button} href={`${base}?tab=commissions`}>Clear</Link>}</form><Commissions rows={rows} affiliateId={id} /><Pager data={paging} href={href} /></Panel>;
   } else if (tab === 'payouts') {
     const where = { affiliateId: id };
     const paging = pagination(search.page, await prisma.affiliate_payouts.count({ where }));

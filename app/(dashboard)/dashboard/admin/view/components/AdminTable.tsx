@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import { Fragment, useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { 
@@ -40,7 +41,7 @@ interface AdminProps {
 export default function AdminTable() {
   const router = useRouter();
   const navigateWithAlert = useNavigationWithAlert();
-      
+
   const [adminUsers, setAdminUsers] = useState<AdminProps[]>([]);
   const [search, setSearch] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
@@ -165,17 +166,16 @@ export default function AdminTable() {
 
   return (
     <div className="space-y-6">
-      
+
       {/* 1. Control Bar */}
       <div className="bg-card border border-border p-4 rounded-lg shadow-sm flex flex-col md:flex-row gap-4 items-center justify-between">
         <div className="relative flex-1 w-full max-w-md">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <input
+
+          <AdminSearchInput
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search admins by name, email or ID..."
-            className="w-full pl-9 pr-4 py-2 border border-input rounded-md bg-background text-sm text-foreground focus:ring-2 focus:ring-ring transition-all"
           />
         </div>
         <div className="flex items-center gap-2">

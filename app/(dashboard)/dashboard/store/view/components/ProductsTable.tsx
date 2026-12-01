@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import { useEffect, useState, useCallback } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -84,7 +85,7 @@ export default function ProductsTable() {
         page: page.toString(),
         limit: ITEMS_PER_PAGE.toString(),
       });
-      
+
       if (search.trim()) params.append('search', search.trim());
       if (category) params.append('category', category);
       if (brand.trim()) params.append('brand', brand.trim());
@@ -169,18 +170,20 @@ export default function ProductsTable() {
 
   return (
     <div className="space-y-6">
-      
+
       {/* 1. Control Bar & Search */}
       <div className="bg-card border border-border p-4 rounded-lg shadow-sm flex flex-col lg:flex-row gap-4 items-center justify-between">
         <div className="flex flex-col sm:flex-row gap-3 flex-1 w-full lg:max-w-3xl">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <input
+
+            <AdminSearchInput
               type="text"
               value={search}
-              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               placeholder="Search catalog by name, brand, or PID..."
-              className="w-full pl-9 pr-4 py-2 border border-input rounded-md bg-background text-sm text-foreground focus:ring-2 focus:ring-ring transition-all"
             />
           </div>
           <button
@@ -198,7 +201,7 @@ export default function ProductsTable() {
             </button>
           )}
         </div>
-        
+
         <button
           onClick={() => router.push('/dashboard/store/add')}
           className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-primary text-primary-foreground rounded-md text-sm font-bold shadow-sm hover:bg-primary/90 transition-all"

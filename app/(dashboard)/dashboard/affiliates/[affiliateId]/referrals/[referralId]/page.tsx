@@ -1,3 +1,4 @@
+import { AdminSearchInput, AdminSearchButton } from '@/components/search/AdminSearchInput';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
@@ -94,5 +95,10 @@ export default async function ReferralPage({ params, searchParams }: { params: P
   </main>;
 }
 function PaymentSearch({ tab, q, base, register = 'current' }: { tab: string; q: string; base: string; register?: string }) {
-  return <form className="flex flex-col gap-3 border-b border-border p-5 sm:flex-row sm:items-end"><input type="hidden" name="tab" value={tab} /><input type="hidden" name="register" value={register} /><label className="flex-1 text-sm font-medium text-foreground">Find a payment<input name="q" defaultValue={q} className={input} placeholder="Payment, order, provider reference or status" /></label><button className={button}>Search</button>{q && <Link className={button} href={`${base}?tab=payments&register=${register}`}>Clear</Link>}</form>;
+  return <form className="flex flex-col gap-3 border-b border-border p-5 sm:flex-row sm:items-end"><input type="hidden" name="tab" value={tab} /><input type="hidden" name="register" value={register} /><label className="flex-1 text-sm font-medium text-foreground">Find a payment<AdminSearchInput
+          showAction={false}
+          name="q"
+          defaultValue={q}
+          placeholder="Payment, order, provider reference or status"
+        /></label><AdminSearchButton>Search</AdminSearchButton>{q && <Link className={button} href={`${base}?tab=payments&register=${register}`}>Clear</Link>}</form>;
 }
