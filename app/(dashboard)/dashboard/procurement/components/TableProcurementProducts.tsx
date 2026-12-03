@@ -1,3 +1,4 @@
+import { shippingOptionLabel } from '@/lib/shippingPresentation';
 import CancellationPanel from '@/components/procurement/CancellationPanel';
 import Loader from "@/app/uix/Loader";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -437,7 +438,7 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
           <div className="space-y-3 text-sm">
             <div className="flex justify-between">
               <span className="text-muted-foreground">Shipping Plan:</span>
-              <span className="font-medium text-foreground">{shippingPlanName || 'Not Specified'}</span>
+              <span className="font-medium text-foreground">{shippingOptionLabel(shippingPlanName, destinationCountry)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Shipping Rate:</span>

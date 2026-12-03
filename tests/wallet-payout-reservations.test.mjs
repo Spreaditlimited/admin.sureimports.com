@@ -2,10 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 
-let state, queue = Promise.resolve(), transfers, requests, timeout;
+let state, queue = Promise.resolve(), transfers, requests, timeout, failNotice;
 const user = { pidUser: 'customer', userEmail: 'fixture@example.test', userFirstname: 'Fixture', userLastname: 'Customer' };
-function reset(balance = 1000) { state = { entries: balance ? [{ id:'funding', walletId:'wallet', amount:balance, type:'CREDIT', categoryId:'PAYSTACK:fixture' }] : [], payouts:[], debits:[], balance }; transfers = {}; requests = []; timeout = false; }
+function reset(balance = 1000) { state = { entries: balance ? [{ id:'funding', walletId:'wallet', amount:balance, type:'CREDIT', categoryId:'PAYSTACK:fixture' }] : [], payouts:[], debits:[], notices:[], balance }; transfers = {}; requests = []; timeout = false; failNotice = false; }
 const tx = {
+  async $executeRaw(strings, ...values) {
+    if (!strings.join('?').startsWith('INSERT INTO payout_request_notifications')) throw Error('Unexpected queue mutation');
+    if (failNotice) throw Error('Synthetic queue failure');
+    state.notices.push(values[0]); return 1;
+  },
   async $queryRaw(strings, ...v) {
     const sql = strings.join('?');
     if (sql.includes('FROM Wallet')) return v[0] === 'customer' || v[0] === 'wallet' ? [{ id:'wallet', currency:'NGN' }] : [];
@@ -61,7 +66,7 @@ test('withdrawal amounts reject malformed, nonfinite, fractional kobo and zero a
  for(const amount of [1500,30000,49000,200000,0.25])assert.equal(payouts.payoutNetMinor(amount),Math.round((amount-Math.min(amount*0.02,2500))*100));
 });
 test('request reserves gross funds without creating a debit; display and spending use available balance',async()=>{
- reset();await request();assert.equal((await funds()).available,200);assert.equal((await ledger.getWalletLedger(db,user)).balance,200);assert.equal(state.balance,1000);assert.equal(state.debits.length,0);
+ reset();await request();assert.equal((await funds()).available,200);assert.equal((await ledger.getWalletLedger(db,user)).balance,200);assert.equal(state.balance,1000);assert.equal(state.debits.length,0);assert.equal(state.notices.length,1);
  await assert.rejects(spend(201),/reserved/);await spend(200);assert.equal((await funds()).available,0);
 });
 test('cancellation releases funds once, preserves audit history and enforces ownership',async()=>{
@@ -110,4 +115,8 @@ test('verified reversal credits gross once and stale pending events cannot undo 
 test('settlement failure rolls back legacy debit and ledger together and preserves reservation for retry',async()=>{
  reset();await request();await payouts.executeWalletPayout(latest().pidPayout);transfers[latest().reference].status='success';const create=tx.transaction.create;tx.transaction.create=async()=>{throw Error('Synthetic DB failure');};
  await assert.rejects(payouts.reconcileWalletPayout(latest().pidPayout));assert.equal(state.debits.length,0);assert.equal((await funds()).reserved,800);tx.transaction.create=create;await payouts.reconcileWalletPayout(latest().pidPayout);assert.equal(state.debits.length,1);assert.equal(state.balance,200);
+});
+
+test('notification job commits atomically with a new payout; queue failure rolls the reservation back',async()=>{
+ reset();failNotice=true;await assert.rejects(request(),/queue failure/);assert.equal(state.payouts.length,0);assert.equal(state.notices.length,0);assert.equal((await funds()).available,1000);failNotice=false;await request();assert.equal(state.notices.length,1);
 });

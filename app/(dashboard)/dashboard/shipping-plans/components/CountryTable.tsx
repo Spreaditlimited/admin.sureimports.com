@@ -1,5 +1,6 @@
 "use client"
 
+import { shippingTimeline } from '@/lib/shippingPresentation';
 import { Fragment, useState } from "react"
 import { toast } from "sonner"
 import { 
@@ -117,7 +118,7 @@ export function CountryTable({ countries }: { countries: Country[] }) {
                             <table className="w-full text-left text-sm">
                               <thead className="bg-muted/30 border-b border-border text-[9px] font-bold uppercase tracking-widest text-muted-foreground">
                                 <tr>
-                                  <th className="px-4 py-3"><div className="flex items-center gap-2"><Hash className="w-3 h-3" /> Plan Identifier</div></th>
+                                  <th className="px-4 py-3"><div className="flex items-center gap-2"><Hash className="w-3 h-3" /> Estimated shipping</div></th>
                                   <th className="px-4 py-3"><div className="flex items-center gap-2"><Truck className="w-3 h-3" /> Delivery Mode</div></th>
                                   <th className="px-4 py-3 text-right"><div className="flex items-center justify-end gap-2"><Banknote className="w-3 h-3" /> Surcharge / Rate</div></th>
                                   <th className="px-4 py-3 text-right"><div className="flex items-center justify-end gap-2"><Ruler className="w-3 h-3" /> Unit</div></th>
@@ -138,15 +139,18 @@ export function CountryTable({ countries }: { countries: Country[] }) {
                                   country.shippingPlans.map((plan) => (
                                     <tr key={plan.id} className="hover:bg-muted/20 transition-colors group/row">
                                       <td className="px-4 py-3 font-mono text-[11px] text-muted-foreground">
-                                        {plan.pidShippingPlan}
+                                        {shippingTimeline(country.countryName, plan.shippingPlanName) || 'Not specified'}
                                       </td>
                                       <td className="px-4 py-3 font-bold text-foreground">
                                         {editingPlanPid === plan.pidShippingPlan ? (
-                                          <input
+                                          <select
+                                            aria-label="Shipping method"
                                             value={editingPlanName}
                                             onChange={(e) => setEditingPlanName(e.target.value)}
                                             className="w-full rounded border border-input bg-background px-2 py-1 text-xs font-semibold"
-                                          />
+                                          >
+                                            {[...new Set(['NORMAL_SHIPPING', 'EXPRESS_SHIPPING', 'SPECIAL_SHIPPING', 'SEA_SHIPPING', editingPlanName])].filter(Boolean).map(name => <option key={name} value={name}>{formatShippingPlanDisplay(name)}</option>)}
+                                          </select>
                                         ) : (
                                           formatShippingPlanDisplay(plan.shippingPlanName)
                                         )}

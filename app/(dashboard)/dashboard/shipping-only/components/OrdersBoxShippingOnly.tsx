@@ -44,6 +44,7 @@ interface Order {
   shippingName: string;
   shippingTo: string;
   shippingToName?: string;
+  shippingTimeline?: string | null;
   grossWeight: string;
   trackingNumber: string;
   shippingPlan: string;
@@ -481,6 +482,7 @@ const OrdersBoxShippingOnly = () => {
                           ),
                           icon: Clock,
                         },
+                        ...(order.shippingTimeline ? [{ label: "Estimated shipping", val: order.shippingTimeline, icon: Clock }] : []),
                         {
                           label: "Expected Shipments",
                           val: order.expectedShipments || "Standard",

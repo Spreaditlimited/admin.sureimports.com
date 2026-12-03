@@ -1,4 +1,5 @@
 "use client";
+import { destinationLabel, shippingMethodLabel } from '@/lib/shippingPresentation';
 import OrderAdjustmentPanel from '@/components/OrderAdjustmentPanel';
 
 import React, { useDeferredValue, useEffect, useRef, useState } from "react";
@@ -29,6 +30,9 @@ interface Order {
   pidUser: string;
   orderName: string;
   destinationCountry: string;
+  destinationCountryName?: string;
+  shippingPlanDisplayName?: string;
+  shippingTimeline?: string | null;
   currencyType: string;
   shippingPlan: string;
   orderCategory: string;
@@ -410,7 +414,7 @@ export default function OrdersBoxProcurement() {
                         Destination
                       </span>
                       <span className="mt-1 block truncate text-sm font-semibold text-foreground">
-                        {order.destinationCountry || "Not specified"}
+                        {order.destinationCountryName || destinationLabel(order.destinationCountry)}
                       </span>
                     </div>
                     <div className="min-w-0">
@@ -608,12 +612,13 @@ export default function OrdersBoxProcurement() {
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <DetailItem
                       label="Destination"
-                      value={selectedOrder.destinationCountry}
+                      value={selectedOrder.destinationCountryName || destinationLabel(selectedOrder.destinationCountry)}
                     />
                     <DetailItem
                       label="Shipping plan"
-                      value={selectedOrder.shippingPlan}
+                      value={selectedOrder.shippingPlanDisplayName || shippingMethodLabel(selectedOrder.shippingPlan)}
                     />
+                    {selectedOrder.shippingTimeline && <DetailItem label="Estimated shipping" value={selectedOrder.shippingTimeline} />}
                     <DetailItem
                       label="Order category"
                       value={selectedOrder.orderCategory}

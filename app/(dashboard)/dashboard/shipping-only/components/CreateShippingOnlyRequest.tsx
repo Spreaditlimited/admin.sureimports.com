@@ -11,6 +11,7 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
+import { shippingOptionLabel, destinationLabel } from '@/lib/shippingPresentation';
 import { formatShippingPlanDisplay } from '@/lib/formatShippingPlan';
 
 type Customer = {
@@ -395,7 +396,7 @@ export default function CreateShippingOnlyRequest({ onCreated }: { onCreated?: (
                   <option value="">Destination *</option>
                   {countries.map((country) => (
                     <option key={country.pidCountry} value={country.pidCountry}>
-                      {country.countryName || country.pidCountry}
+                      {destinationLabel(country.countryName)}
                     </option>
                   ))}
                 </select>
@@ -408,7 +409,7 @@ export default function CreateShippingOnlyRequest({ onCreated }: { onCreated?: (
                   <option value="">Shipping plan *</option>
                   {shippingPlans.map((plan) => (
                     <option key={plan.pidShippingPlan} value={plan.pidShippingPlan}>
-                      {formatShippingPlanDisplay(plan.shippingPlanName || plan.pidShippingPlan)}
+                      {shippingOptionLabel(plan.shippingPlanName, selectedCountry?.countryName)}
                     </option>
                   ))}
                 </select>

@@ -13,7 +13,9 @@ export async function reserveWalletPayout(input: { pidUser: string; amount: unkn
   return prisma.$transaction(async tx => {
     const funds = await assertWalletSpendable(tx, input.pidUser, amount);
     if (funds.payouts.some(row => holdsWalletFunds(row.status))) throw new WalletFundsError('You already have a pending or processing withdrawal. Cancel the pending request first.');
-    return tx.payoutrequest.create({ data: { ...input, amount, reason: 'Wallet withdrawal request', status: 'pending', xStatus: 'RESERVED', updatedAt: new Date() } });
+    const request = await tx.payoutrequest.create({ data: { ...input, amount, reason: 'Wallet withdrawal request', status: 'pending', xStatus: 'RESERVED', updatedAt: new Date() } });
+    await tx.$executeRaw`INSERT INTO payout_request_notifications (pidPayout) VALUES (${request.pidPayout})`;
+    return request;
   }, txOptions);
 }
 

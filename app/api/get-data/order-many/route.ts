@@ -1,3 +1,4 @@
+import { getShippingPresentation } from '@/lib/shippingPresentationServer';
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma"; // Assuming you have Prisma setup
 
@@ -65,6 +66,7 @@ export async function GET(request: NextRequest) {
   const claimantById = new Map(
     claimants.map((admin) => [admin.pidUser, admin]),
   );
+  const presentation = await getShippingPresentation();
   const ordersWithClaims = orderALL.map((order) => {
     const claimant = order.pidAdmin ? claimantById.get(order.pidAdmin) : null;
     const adminName = claimant
@@ -76,6 +78,9 @@ export async function GET(request: NextRequest) {
 
     return {
       ...order,
+      destinationCountryName: presentation.country(order.destinationCountry),
+      shippingPlanDisplayName: presentation.method(order.shippingPlan),
+      shippingTimeline: presentation.timeline(order.destinationCountry, order.shippingPlan),
       claimedByAdmin: order.pidAdmin
         ? {
             pidAdmin: order.pidAdmin,
