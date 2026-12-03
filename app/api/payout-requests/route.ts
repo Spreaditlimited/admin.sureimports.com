@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 
 export async function GET(request: NextRequest) {
+  const access = await requireAdminServiceAccess('payout_requests', 'view');
+  if (!access.ok) return access.response;
   try {
     const searchParams = request.nextUrl.searchParams;
     
@@ -97,8 +100,6 @@ export async function GET(request: NextRequest) {
       },
       { status: 500 }
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 

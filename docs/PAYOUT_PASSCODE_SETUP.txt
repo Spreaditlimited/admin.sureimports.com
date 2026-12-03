@@ -1,0 +1,57 @@
+Payout approval passcode setup and recovery
+
+Entry points
+- Payout Requests page: Set payout passcode / Set or reset payout passcode.
+- Bulk approval dialog: passcode field with Show/Hide icon and recovery controls.
+- Existing dashboard foundation v1.1.0 owns cards, field geometry, button sizes,
+  colors, dark mode, focus rings and success/error notices. Canonical CSS is unchanged.
+
+Credential behavior
+- ADMIN_PAYOUT_PASSCODE is retained as the initial environment fallback.
+- When no saved hash exists, approval uses that environment value. If neither is
+  configured, approval is blocked until a superadmin sets a passcode.
+- After setup/reset, a bcrypt hash in admin_payout_security takes precedence on
+  every request. The environment value can no longer approve a payout, even after
+  a deployment or restart. No app endpoint can remove the hash or restore fallback.
+- The app never reads, returns or reveals a saved passcode. Reveal controls apply
+  only to the values currently being entered. No Vercel API token is needed.
+- The passcode is shared by payout approvers; it is separate from admin sign-in.
+
+Setup/reset
+- Only an authenticated superadmin or L1 administrator may set/reset it.
+- An email code goes exclusively to that administrator's registered email.
+- The user supplies the six-digit code, new passcode and matching confirmation.
+- New passcodes require 12 characters minimum, maximum 72 UTF-8 bytes, and no
+  leading/trailing spaces. They are never stored or emailed as plaintext.
+- Codes expire after 10 minutes. Five incorrect attempts exhaust a code.
+- Requests are limited to one per minute and five per hour per administrator.
+- Codes bind administrator, email, purpose and credential version using HMAC.
+  They are single-use and all outstanding codes are invalidated on a successful reset.
+- Approval checks allow five incorrect attempts per administrator per 15-minute
+  window, then lock that administrator for 15 minutes. Reset clears lockouts.
+- Authorization and email are rechecked inside the transaction. Failed code
+  attempts are committed, and concurrent confirmations consume the code once.
+- A failed email send invalidates the code without bypassing send throttles.
+- The credential, challenge invalidation and audit event commit atomically.
+- Notification delivery runs after commit; delivery failure cannot undo a reset.
+
+Release
+- Apply prisma/migrations/202612030001_admin_payout_passcode/migration.sql before
+  releasing this admin code. It creates three additive tables; no passcode is seeded.
+- No production migration or passcode change is performed as part of local tests.
+- Before release, verify the signed-in superadmin's registered mailbox is accessible
+  and the existing SMTP configuration is working. The first real email is requested
+  by the owner in the UI; automated tests use synthetic mail only.
+- Production and preview releases must use committed code and hosting Git integration,
+  preserve currently deployed work, and follow the owner's release approval rules.
+- A database outage or missing migration fails closed; it does not enable a fallback
+  default. Keep the security tables when rolling back application code.
+
+Checks
+- tests/payout-passcode.test.cjs: credential precedence, setup/reset, hashing, code
+  binding/reuse/expiry, revocation, throttles, mail failure, concurrency and rollback.
+- tests/payout-passcode-routes.test.cjs: authorization, same origin, body limits,
+  identity binding, confirmation validation and error handling.
+- Existing wallet payout route/reservation tests remain required.
+- Local synthetic browser preview verifies all reveal controls, code request,
+  confirmation submission, success state, and clearing entered secrets.

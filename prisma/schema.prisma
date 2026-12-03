@@ -3164,3 +3164,31 @@ model support_email_receipts {
  notice support_notifications @relation(fields:[noticeId], references:[id], onDelete:Cascade, map:"support_email_notice")
  @@id([noticeId,revision,recipientHash])
 }
+
+model admin_payout_security {
+  id           Int      @id
+  passcodeHash String?  @db.VarChar(100)
+  version      Int     @default(0)
+  updatedBy    String? @db.VarChar(191)
+  updatedAt    DateTime @default(now()) @updatedAt @db.DateTime(3)
+}
+
+model admin_payout_security_admin {
+  pidAdmin          String    @id @db.VarChar(191)
+  challengeJson     String?   @db.Text
+  resetWindowAt     DateTime? @db.DateTime(3)
+  resetSends        Int       @default(0)
+  resetLastSentAt   DateTime? @db.DateTime(3)
+  approvalWindowAt  DateTime? @db.DateTime(3)
+  approvalFailures  Int       @default(0)
+  lockedUntil       DateTime? @db.DateTime(3)
+}
+
+model admin_payout_security_events {
+  id        String   @id @db.VarChar(36)
+  pidAdmin  String   @db.VarChar(191)
+  action    String   @db.VarChar(40)
+  createdAt DateTime @default(now()) @db.DateTime(3)
+
+  @@index([pidAdmin, createdAt], map: "payout_security_actor")
+}

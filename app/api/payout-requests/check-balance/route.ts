@@ -1,6 +1,9 @@
+import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 import { NextRequest, NextResponse } from 'next/server';
 
 export async function POST(request: NextRequest) {
+  const access = await requireAdminServiceAccess('payout_requests', 'view');
+  if (!access.ok) return access.response;
   try {
     const paystackSecretKey = process.env.NEXT_SECRET_PAYSTACK_SECRET_KEY;
 

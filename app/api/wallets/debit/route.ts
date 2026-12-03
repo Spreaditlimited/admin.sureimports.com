@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 import randomGenerator from '@/lib/helpers/randomGenerator';
 import sendWalletDebitEmail from '@/lib/email/sendWalletDebitEmail';
+import { WalletFundsError } from '@/lib/walletReservations';
 import { ensureWallet, recordWalletDebit, syncLegacyWalletDebits } from '@/lib/walletLedger';
 
 const CUSTOMER_ACCOUNTS_SERVICE_KEY = 'customer_accounts';
@@ -91,7 +92,8 @@ export async function POST(request: Request) {
     const now = new Date();
     const pidDebit = `DEB${randomGenerator(12)}`;
 
-    const debit = await prisma.debits.create({
+    const debit = await prisma.$transaction(async (tx) => {
+    const debit = await tx.debits.create({
       data: {
         pidDebit,
         pidUser: user.pidUser,
@@ -115,12 +117,15 @@ export async function POST(request: Request) {
       },
     });
 
-    await recordWalletDebit(prisma, user, {
+    await recordWalletDebit(tx, user, {
       amount,
       reference: `DEBIT:${pidDebit}`,
       description: reason,
       currency: 'NGN',
       date: now,
+    });
+
+    return debit;
     });
 
     const walletBalanceAfterDebit = walletBalanceBeforeDebit - amount;
@@ -148,6 +153,7 @@ export async function POST(request: Request) {
       emailSent,
     });
   } catch (error: unknown) {
+    if (error instanceof WalletFundsError) return NextResponse.json({ statusx: 'FAILED', message: error.message }, { status: error.status });
     const message = error instanceof Error ? error.message : 'Unknown error';
     console.error('Manual wallet debit failed:', error);
     return NextResponse.json(

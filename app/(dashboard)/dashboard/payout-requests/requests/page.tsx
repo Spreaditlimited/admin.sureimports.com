@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
 import React from 'react';
 import PayoutRequestsTable from './components/PayoutRequestsTable';
+import PayoutPasscodeSettings from './components/PayoutPasscodeSettings';
 
 export const metadata: Metadata = {
     title: 'Payout Requests | Admin Dashboard',
@@ -22,6 +23,7 @@ export default function PayoutRequestsPage() {
       </div>
 
       {/* Page Content */}
+      <PayoutPasscodeSettings />
       <PayoutRequestsTable />
       
     </div>

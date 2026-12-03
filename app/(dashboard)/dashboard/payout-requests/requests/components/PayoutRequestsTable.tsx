@@ -38,6 +38,7 @@ const ITEMS_PER_PAGE_OPTIONS = [10, 25, 50, 100];
 export default function PayoutRequestsTable() {
   const [payoutRequests, setPayoutRequests] = useState<PayoutRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [payoutAction, setPayoutAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Pagination state
@@ -98,6 +99,21 @@ export default function PayoutRequestsTable() {
     return () => clearTimeout(handler);
   }, [fetchPayoutRequests]);
 
+  async function updatePayout(pidPayout: string, action: 'cancel' | 'reconcile') {
+    setPayoutAction(pidPayout);
+    try {
+      const response = await fetch(`/api/payout-requests/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pidPayout }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Unable to update withdrawal.');
+      toast.success(action === 'cancel' ? 'Withdrawal cancelled; funds released.' : `Provider status: ${data.data.payout.status}`);
+      setSelectedPayouts(new Set());
+      setSelectAll(false);
+      await fetchPayoutRequests();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Unable to update withdrawal.');
+    } finally { setPayoutAction(null); }
+  }
+
   const fetchUserDetails = async (pidUser: string) => {
     setLoadingUser(true);
     try {
@@ -127,6 +143,7 @@ export default function PayoutRequestsTable() {
   const handleSelectPayout = (pidPayout: string, isChecked: boolean) => {
     const newSelected = new Set(selectedPayouts);
     if (isChecked) {
+      if (newSelected.size >= 10) { toast.error('Process up to 10 withdrawals at a time.'); return; }
       newSelected.add(pidPayout);
     } else {
       newSelected.delete(pidPayout);
@@ -137,7 +154,7 @@ export default function PayoutRequestsTable() {
 
   const handleSelectAll = (isChecked: boolean) => {
     if (isChecked) {
-      const pending = payoutRequests.filter(p => p.status?.toLowerCase() === 'pending').map(p => p.pidPayout);
+      const pending = payoutRequests.filter(p => p.status?.toLowerCase() === 'pending').slice(0, 10).map(p => p.pidPayout);
       setSelectedPayouts(new Set(pending));
       setSelectAll(true);
     } else {
@@ -259,6 +276,10 @@ export default function PayoutRequestsTable() {
             <option value="Pending">Pending Only</option>
             <option value="Paid">Completed (Paid)</option>
             <option value="Cancelled">Cancelled</option>
+            <option value="processing">Processing</option>
+            <option value="otp_required">OTP required</option>
+            <option value="Failed">Failed</option>
+            <option value="Reversed">Reversed</option>
           </select>
 
           <select
@@ -331,6 +352,16 @@ export default function PayoutRequestsTable() {
                           <Eye className="w-3.5 h-3.5" />
                           Details
                         </button>
+                        {isPending && (
+                          <button type="button" disabled={payoutAction !== null} onClick={() => updatePayout(payout.pidPayout, 'cancel')} className="si-button si-button-sm si-button-outline ml-2 inline-flex items-center justify-center border px-3 py-1.5 disabled:opacity-50">
+                            {payoutAction === payout.pidPayout ? 'Updating…' : 'Cancel request'}
+                          </button>
+                        )}
+                        {['processing', 'otp_required', 'needs_review'].includes(payout.status?.toLowerCase() || '') && (
+                          <button type="button" disabled={payoutAction !== null} onClick={() => updatePayout(payout.pidPayout, 'reconcile')} className="si-button si-button-sm si-button-outline ml-2 inline-flex items-center justify-center border px-3 py-1.5 disabled:opacity-50">
+                            {payoutAction === payout.pidPayout ? 'Checking…' : 'Check transfer'}
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );

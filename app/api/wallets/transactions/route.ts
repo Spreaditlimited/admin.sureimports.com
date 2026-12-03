@@ -1,3 +1,4 @@
+import { holdsWalletFunds } from '@/lib/walletReservations';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
@@ -136,6 +137,12 @@ export async function GET(request: NextRequest) {
 
     filteredRows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
+    const payouts = await prisma.payoutrequest.findMany();
+    const reservedByUser = new Map<string, number>();
+    for (const payout of payouts) {
+      if (payout.pidUser && holdsWalletFunds(payout.status)) reservedByUser.set(payout.pidUser, (reservedByUser.get(payout.pidUser) || 0) + Number(payout.amount || 0));
+    }
+
     const customerBalances = wallets
       .map((wallet) => {
         const credits = wallet.transactions
@@ -154,7 +161,8 @@ export async function GET(request: NextRequest) {
           credits,
           debits,
           rawBalance,
-          balance: Math.max(rawBalance, 0),
+          reserved: reservedByUser.get(wallet.pidUser) || 0,
+          balance: Math.max(rawBalance - (reservedByUser.get(wallet.pidUser) || 0), 0),
         };
       })
       .sort((a, b) => b.balance - a.balance);

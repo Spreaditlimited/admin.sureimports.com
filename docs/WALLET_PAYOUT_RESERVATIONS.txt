@@ -1,0 +1,61 @@
+Customer wallet withdrawals
+
+The customer site (sureimports.com) and admin share walletReservations.ts,
+walletPayouts.ts and walletLedger.ts. Keep these modules synchronized.
+
+Accounting
+- Wallet.balance and Transaction retain the ledger balance.
+- Pending, processing, otp_required and needs_review payoutrequest rows reserve
+  their gross amount. Available balance = ledger balance minus reservations.
+- Existing pending requests automatically reserve funds; no data migration is
+  needed. The two owner-confirmed invalid legacy requests were cancelled through
+  a separately authorized production operation. Audit exports remain outside Git.
+- Cancellation changes status only and releases the reservation. It does not
+  create a credit. Only pending requests not submitted can be cancelled.
+- The established fee remains 2%, capped at NGN 2,500. Net kobo rounding retains
+  the prior calculation. No additional customer collection/transfer fee is added.
+
+Concurrency and settlement
+- New reservations, cancellation and wallet writes serialize on the Wallet row.
+- Locking reads of transactions/payouts avoid stale repeatable-read snapshots.
+- Ordinary debits assert spendable balance inside the same transaction as the
+  legacy debit and service payment. Legacy debit replay records existing history;
+  it is internal to walletLedger and cannot be selected by an HTTP caller.
+- Approval claims processing before contacting Paystack and never submits a
+  processing request again. Its immutable reference is used for reconciliation.
+- A timeout, rejection without verified terminal state, malformed response or
+  verification failure leaves processing reserved. Check transfer in admin;
+  never create another transfer for that request to work around an error.
+- Only a verified live transfer matching reference, recipient, NGN and net amount
+  settles. Provider pending/OTP/unknown status is not payment.
+- Success atomically upserts PAYOUT_DEBIT:<request> in debits, writes the matching
+  DEBIT:<pidDebit> ledger entry for the gross amount, updates Wallet.balance and
+  marks the request Paid. Wallet locking and stable identities prevent duplicates.
+- Verified failure releases the hold without a debit. Verified reversal of a
+  newly managed paid withdrawal returns gross funds once while retaining the debit.
+- Confirmed success notifications run after commit. Notification failure cannot
+  undo settlement. Legacy paid reversals require separate manual reconciliation.
+
+Recovery and release
+- The signed existing customer-site Paystack webhook reconciles wallet transfers.
+  Admin Check transfer provides recovery when a webhook is delayed or lost.
+- Keep Paystack pointed at the existing Sure Imports webhook; its wallet handler
+  verifies the signature and then independently verifies the transfer with Paystack.
+- Customer cancellation is owner-bound. Admin approval/cancel/reconcile require
+  payout_requests edit access and same origin; approval also requires the configured
+  payout passcode. No development fallback passcode is accepted.
+- A processing transfer whose reference is not found stays reserved for operator
+  review. Absence alone after a timeout is not proof that no transfer can settle.
+- Release customer-site and admin changes together, via approved Git deployments.
+  Deploy the customer site's spending guards/webhook before enabling the updated
+  admin payout approval flow. Inspect live deployment source/commit before release.
+  No direct Vercel source upload, promotion, or CLI deployment is authorized.
+
+Validation
+- tests/wallet-payout-reservations.test.mjs exercises competing reservations and
+  spending, cancellation, legacy holds, retries, uncertain status, mismatched provider
+  data, gross debit/net transfer, reversals and settlement rollback.
+- tests/wallet-payout-routes.test.cjs exercises admin authorization/origin/passcode,
+  bounded batches, duplicate IDs, cancellation ownership and reconciliation.
+- Existing customer checkout/wallet tests, type checks and local production builds
+  are part of the release checks. Tests use synthetic data and never send real payouts.

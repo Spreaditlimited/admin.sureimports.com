@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import PasscodeInput from './PasscodeInput';
+import PayoutPasscodeSettings from './PayoutPasscodeSettings';
 import { toast } from 'sonner';
 import { AlertCircle, CheckCircle, XCircle, Loader2, Wallet } from 'lucide-react';
 
@@ -98,7 +100,7 @@ export default function ApprovalModal({
       if (data.success) {
         setResults(data.results);
         const failCount = data.results.filter((r: any) => !r.success).length;
-        if (failCount === 0) toast.success(`All transfers completed successfully`);
+        if (failCount === 0) toast.success('Transfer requests processed. Pending transfers remain reserved until Paystack confirms payment.');
         else toast.warning(`Batch completed with ${failCount} failures`);
         setTimeout(onSuccess, 2000);
       } else {
@@ -127,7 +129,7 @@ export default function ApprovalModal({
             <h3 className="text-xl font-bold tracking-tight text-foreground">Approve Bulk Payout</h3>
             <p className="text-xs font-medium text-muted-foreground">Review batch settlement before processing</p>
           </div>
-          <button onClick={onClose} disabled={processing} className="p-2 rounded-md hover:bg-muted text-muted-foreground disabled:opacity-50">
+          <button onClick={onClose} disabled={processing} className="si-button si-button-icon si-button-ghost inline-flex items-center justify-center text-muted-foreground disabled:opacity-50" aria-label="Close payout approval">
             <XCircle className="w-5 h-5" />
           </button>
         </div>
@@ -269,15 +271,16 @@ export default function ApprovalModal({
           {/* Verification */}
           {!results && (
             <div className="pt-4 border-t border-border">
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">Admin Passcode Verification</label>
-              <input
-                type="password"
+              <PasscodeInput
+                key={isOpen ? 'open' : 'closed'}
+                id="payout-approval-passcode"
+                label="Payout approval passcode"
                 value={passcode}
-                onChange={(e) => setPasscode(e.target.value)}
-                placeholder="••••••••"
-                className="w-full px-4 py-3 border border-input rounded-md bg-background text-foreground text-sm font-mono tracking-widest focus:ring-2 focus:ring-ring focus:border-transparent transition-all"
+                onChange={(event) => setPasscode(event.target.value)}
+                autoComplete="current-password"
                 disabled={processing}
               />
+              {!processing && <div className="mt-3"><PayoutPasscodeSettings onSaved={() => setPasscode('')} /></div>}
             </div>
           )}
         </div>
@@ -287,7 +290,7 @@ export default function ApprovalModal({
           <button
             onClick={onClose}
             disabled={processing}
-            className="px-5 py-2 text-sm font-bold text-foreground border border-border bg-background rounded-md hover:bg-muted transition-colors disabled:opacity-50"
+            className="si-button si-button-default si-button-outline inline-flex items-center justify-center border px-5 py-2 disabled:opacity-50"
           >
             {results ? 'Close Modal' : 'Cancel'}
           </button>
@@ -296,7 +299,7 @@ export default function ApprovalModal({
             <button
               onClick={handleApprove}
               disabled={processing || !passcode || !balance || balance.available < totalNetTransfer}
-              className="px-6 py-2 bg-primary text-primary-foreground text-sm font-bold rounded-md hover:bg-primary/90 transition-all shadow-sm disabled:opacity-50 disabled:grayscale flex items-center gap-2"
+              className="si-button si-button-default si-button-primary inline-flex items-center justify-center px-6 py-2 disabled:opacity-50"
             >
               {processing ? (
                 <><Loader2 className="w-4 h-4 animate-spin" /> Executing Batch...</>
