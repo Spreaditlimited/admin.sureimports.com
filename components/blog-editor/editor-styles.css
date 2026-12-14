@@ -1,7 +1,7 @@
 /* Blog Editor Styles */
 
 .blog-editor-container {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  font-family: inherit;
 }
 
 /* Editor Content Area */
