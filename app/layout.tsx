@@ -1,10 +1,13 @@
 import type { Metadata } from "next"
 import { Suspense, type ReactNode } from "react"
+import { Inter } from "next/font/google"
 import "./globals.css"
 import '../design-system/tokens.css';
 import '../design-system/components.css';
 import { AlertProvider } from "./context/AlertContext"
 import Head from "next/head"
+
+const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" })
 
 export const metadata: Metadata = {
   title: "Sure Imports | Admin Dashboard",
@@ -19,7 +22,7 @@ export default function RootLayout({
   children: ReactNode
 }) {
   return (
-    <html data-si-foundation="1" lang="en" suppressHydrationWarning>
+    <html data-si-foundation="1" lang="en" className={inter.variable} suppressHydrationWarning>
 
       <Head>
         <link rel="icon" href="/favicon.ico" />

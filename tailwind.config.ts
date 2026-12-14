@@ -12,7 +12,7 @@ const config: Config = {
     extend: {
       fontFamily: {
         // Enforces a clean, modern typography scale
-        sans: ['Inter', 'system-ui', 'sans-serif'],
+        sans: ['var(--font-inter)', 'Inter', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
         // A bespoke soft shadow for elevated form cards and dropdowns
