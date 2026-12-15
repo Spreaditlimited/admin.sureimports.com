@@ -5,6 +5,7 @@ const nextConfig = {
     serverExternalPackages: ['pdfkit'],
     // Include the dynamically-read font metrics in Vercel's serverless output.
     outputFileTracingIncludes: {
+      '/**': ['./certificates/mysql-ca.crt'],
       '/api/intelligence/reports/[pidReport]/generate': [
         './node_modules/pdfkit/js/data/*.afm',
       ],
