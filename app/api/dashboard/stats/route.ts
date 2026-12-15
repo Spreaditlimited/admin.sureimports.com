@@ -62,6 +62,7 @@ export async function GET() {
       pendingInvoiceClaims,
       exchangeRate,
       pendingPaySupplier,
+      issuedInvoices,
       totalAffiliates,
       totalMessages,
       unreadMessages,
@@ -133,6 +134,11 @@ export async function GET() {
       // Pending pay supplier requests
       prisma.pay_supplier.count({
         where: { status: 'pending' }
+      }),
+
+      // Count invoices that have actually been issued, including ones later paid.
+      prisma.invoices.count({
+        where: { issuedAt: { not: null } },
       }),
 
       // Total affiliates
@@ -224,6 +230,7 @@ export async function GET() {
       completedPayments: completedPaymentCount,
       pendingPayments: pendingPaymentCount,
       pendingPaySupplier,
+      issuedInvoices,
       totalAffiliates,
       totalMessages,
       unreadMessages,

@@ -1,152 +1,224 @@
 "use client"
 
 import { useAuth } from "@/lib/AuthContext"
-import { useEffect, useState } from "react"
-
-interface StatCardProps {
-  title: string
-  value: number | string
-  subtitle: string
-  className?: string
-  isLoading?: boolean
-}
-
-function StatCard({ title, value, subtitle, className = "", isLoading = false }: StatCardProps) {
-  return (
-    <div className={`bg-card border border-border shadow-soft p-6 rounded-lg flex flex-col justify-between ${className}`}>
-      <h3 className="text-sm font-medium text-muted-foreground">{title}</h3>
-      
-      {isLoading ? (
-        <div className="h-9 bg-muted animate-pulse rounded mt-3 w-1/2"></div>
-      ) : (
-        <p className="text-3xl font-bold text-foreground mt-2">
-          {typeof value === 'number' ? value.toLocaleString("en-US") : value}
-        </p>
-      )}
-      
-      <p className="text-xs text-muted-foreground mt-2">{subtitle}</p>
-    </div>
-  )
-}
+import { hasServiceAccess } from "@/lib/accessControl"
+import {
+  ArrowRight,
+  CreditCard,
+  MessageSquare,
+  Package,
+  RefreshCw,
+  ShoppingBag,
+  Users,
+  Wallet,
+} from "lucide-react"
+import type { LucideIcon } from "lucide-react"
+import Link from "next/link"
+import { useCallback, useEffect, useRef, useState } from "react"
+import styles from "./DashboardOverview.module.css"
 
 interface DashboardStats {
   totalCustomers: number
   activeCustomers: number
-  totalOrders: number
   activeOrders: number
-  totalProducts: number
   storeProducts: number
-  totalServices: number
-  totalPayments: number
   completedPayments: number
   pendingPayments: number
   pendingPaySupplier: number
+  issuedInvoices: number
   totalAffiliates: number
-  totalMessages: number
-  unreadMessages: number
-  totalStoreProducts: number
   totalPaySmallSmall: number
   completedPaySmallSmall: number
   totalRevenue: number
   recentOrders: number
 }
 
+const formatCount = new Intl.NumberFormat("en-US")
+const formatNaira = new Intl.NumberFormat("en-NG", {
+  style: "currency",
+  currency: "NGN",
+  maximumFractionDigits: 2,
+})
+
+function StatusCard({
+  label,
+  value,
+  detail,
+  icon: Icon,
+  href,
+}: {
+  label: string
+  value: number | string
+  detail: string
+  icon: LucideIcon
+  href?: string
+}) {
+  const body = (
+    <>
+      <span className={styles.statLabel}><Icon size={18} aria-hidden="true" />{label}</span>
+      <strong className={typeof value === "string" ? styles.moneyValue : undefined}>{typeof value === "number" ? formatCount.format(value) : value}</strong>
+      <span className={styles.statDetail}>{detail}{href && <ArrowRight size={15} aria-hidden="true" />}</span>
+    </>
+  )
+  return href ? (
+    <Link href={href} className={`${styles.stat} ${styles.statLink}`}>{body}</Link>
+  ) : (
+    <div className={styles.stat}>{body}</div>
+  )
+}
+
+function ActionRow({
+  href,
+  title,
+  detail,
+  icon: Icon,
+}: {
+  href: string
+  title: string
+  detail: string
+  icon: LucideIcon
+}) {
+  return (
+    <Link className={styles.action} href={href}>
+      <span className={styles.icon}><Icon size={21} aria-hidden="true" /></span>
+      <span><strong>{title}</strong><small>{detail}</small></span>
+      <ArrowRight size={18} aria-hidden="true" />
+    </Link>
+  )
+}
+
+function SummaryItem({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className={styles.summaryItem}>
+      <span>{label}</span>
+      <strong>{typeof value === "number" ? formatCount.format(value) : value}</strong>
+    </div>
+  )
+}
+
 export function DashboardContent() {
-  const [stats, setStats] = useState<DashboardStats | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-
   const { user } = useAuth()
+  const [stats, setStats] = useState<DashboardStats | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(false)
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null)
+  const requestRef = useRef<AbortController | null>(null)
 
-  // Cleanly abstract the admin check to prevent logic rendering bugs
-  const isAdmin = user?.userEmail === 'nkwochatochukwu@gmail.com' || user?.userEmail === 'atsuemmanuel@gmail.com';
+  const isAdmin = user?.userEmail === "nkwochatochukwu@gmail.com" || user?.userEmail === "atsuemmanuel@gmail.com"
+  const can = (key: Parameters<typeof hasServiceAccess>[0]) =>
+    hasServiceAccess(key, user?.userStatus, user?.serviceKeys || [])
 
-  useEffect(() => {
-    async function fetchStats() {
-      try {
-        const response = await fetch('/api/dashboard/stats')
-        if (response.ok) {
-          const data = await response.json()
-          setStats(data)
-        }
-      } catch (error) {
-        console.error('Failed to fetch dashboard stats:', error)
-      } finally {
-        setIsLoading(false)
-      }
+  const loadStats = useCallback(async () => {
+    requestRef.current?.abort()
+    const controller = new AbortController()
+    requestRef.current = controller
+    setLoading(true)
+    setError(false)
+    try {
+      const response = await fetch("/api/dashboard/stats", {
+        cache: "no-store",
+        signal: controller.signal,
+      })
+      if (!response.ok) throw new Error(`Dashboard statistics returned ${response.status}`)
+      const data = (await response.json()) as DashboardStats
+      if (controller.signal.aborted) return
+      setStats(data)
+      setUpdatedAt(new Date())
+    } catch (cause) {
+      if (controller.signal.aborted) return
+      console.error("Failed to fetch dashboard statistics:", cause)
+      setError(true)
+    } finally {
+      if (!controller.signal.aborted) setLoading(false)
     }
-
-    fetchStats()
   }, [])
 
+  useEffect(() => {
+    void loadStats()
+    return () => requestRef.current?.abort()
+  }, [loadStats])
+
   return (
-    <div className="space-y-6">
-      {isAdmin && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 border-b border-border pb-6">
-          <StatCard
-            title="Total Revenue"
-            value={`₦${(stats?.totalRevenue || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-            subtitle="Completed payments, converted to naira"
-            isLoading={isLoading}
-          />
-          <StatCard
-            title="Total Payments"
-            value={stats?.totalPayments || 0}
-            subtitle={`${stats?.completedPayments || 0} completed · ${stats?.pendingPayments || 0} pending`}
-            isLoading={isLoading}
-          />
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <div>
+          <p className={styles.eyebrow}>Your workspace</p>
+          <h1>{user?.userFirstname ? `Welcome back, ${user.userFirstname}.` : "Welcome to your dashboard."}</h1>
+          <p>See payment activity, orders, customers and work needing attention.</p>
+        </div>
+        <button type="button" className={styles.refresh} onClick={() => void loadStats()} disabled={loading}>
+          <RefreshCw size={16} className={loading ? styles.spinning : undefined} aria-hidden="true" /> Refresh overview
+        </button>
+      </header>
+
+      {error && (
+        <div className={styles.error} role="alert">
+          <div><strong>Dashboard figures are unavailable</strong><p>The statistics could not be loaded. Please try again.</p></div>
+          <button type="button" className={styles.refresh} onClick={() => void loadStats()}>Try again</button>
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCard
-          title="Total Customers"
-          value={stats?.totalCustomers || 0}
-          subtitle="All Registered Customers"
-          isLoading={isLoading}
-        />
-        <StatCard
-          title="Active Customers"
-          value={stats?.activeCustomers || 0}
-          subtitle="Verified Customers"
-          isLoading={isLoading}
-        />
-        <StatCard
-          title="Total Affiliates"
-          value={stats?.totalAffiliates || 0}
-          subtitle="Registered Affiliates"
-          isLoading={isLoading}
-        />
-        <StatCard
-          title="Total Orders"
-          value={stats?.totalOrders || 0}
-          subtitle="All Time Orders"
-          isLoading={isLoading}
-        />
-        <StatCard
-          title="Order Products"
-          value={stats?.totalProducts || 0}
-          subtitle="Products in Orders"
-          isLoading={isLoading}
-        />
-        <StatCard
-          title="Store Products"
-          value={stats?.storeProducts || 0}
-          subtitle="Visible Store Products"
-          isLoading={isLoading}
-        />
-        <StatCard
-          title="PaySmallSmall"
-          value={stats?.totalPaySmallSmall || 0}
-          subtitle={`${stats?.completedPaySmallSmall || 0} Completed`}
-          isLoading={isLoading}
-        />
-        <StatCard
-          title="Recent Orders"
-          value={stats?.recentOrders || 0}
-          subtitle="Last 30 Days"
-          isLoading={isLoading}
-        />
-      </div>
+      {loading && !stats && (
+        <div className={styles.loading} role="status" aria-label="Loading dashboard statistics">
+          {Array.from({ length: 4 }, (_, index) => <div className={styles.skeleton} key={index} />)}
+        </div>
+      )}
+
+      {!loading && !error && stats && (
+        <>
+          <section aria-labelledby="business-overview">
+            <div className={styles.sectionHeading}>
+              <h2 id="business-overview">Business at a glance</h2>
+              {isAdmin && <Link href="/dashboard/financials">View financials <ArrowRight size={16} aria-hidden="true" /></Link>}
+            </div>
+            <div className={styles.stats}>
+              {isAdmin && <StatusCard label="Recorded paid volume" value={formatNaira.format(stats.totalRevenue)} detail="Gross completed payments · current FX" icon={Wallet} href="/dashboard/financials" />}
+              {isAdmin && <StatusCard label="Pending payments" value={stats.pendingPayments} detail="Require payment follow-up" icon={CreditCard} href="/dashboard/financials" />}
+              <StatusCard label="Active orders" value={stats.activeOrders} detail="In the current workflow" icon={Package} />
+              <StatusCard label="Customers" value={stats.totalCustomers} detail="Registered accounts in the database" icon={Users} href={can("customer_accounts") ? "/dashboard/customer-accounts/customers" : undefined} />
+              {isAdmin && <StatusCard label="Completed payments" value={stats.completedPayments} detail="Recorded paid transactions" icon={CreditCard} href="/dashboard/financials" />}
+              <StatusCard label="New orders" value={stats.recentOrders} detail="Created in the last 30 days" icon={ShoppingBag} />
+              <StatusCard label="Issued Invoices" value={stats.issuedInvoices} detail="Issued to customers, including paid" icon={CreditCard} href={can("invoicing") ? "/dashboard/invoicing" : undefined} />
+              <StatusCard label="Shop products" value={stats.storeProducts} detail="Currently visible in the shop" icon={Package} href={can("store_mgt") ? "/dashboard/store/view" : undefined} />
+            </div>
+            <p className={styles.dataNote}>Historical totals reflect records currently available. Activity before the website rebuild may be incomplete.</p>
+          </section>
+
+          <div className={styles.columns}>
+            <section className={styles.panel} aria-labelledby="workspaces-heading">
+              <div className={styles.sectionHeading}><h2 id="workspaces-heading">What would you like to manage?</h2></div>
+              {can("procurement") && <ActionRow href="/dashboard/procurement?status=pending" title="Procurement orders" detail="Review purchases and move customer orders forward." icon={ShoppingBag} />}
+              {can("store_mgt") && <ActionRow href="/dashboard/store-sales" title="Store orders" detail="Follow gadget and vehicle sales through fulfilment." icon={Package} />}
+              {can("pay_supplier") && <ActionRow href="/dashboard/pay-supplier" title="Supplier payments" detail="Review requests to pay suppliers in China." icon={Wallet} />}
+              {!can("procurement") && !can("store_mgt") && !can("pay_supplier") && <p className={styles.updated}>Your assigned workspaces are available in the sidebar.</p>}
+            </section>
+
+            <aside className={styles.panel} aria-labelledby="quick-access-heading">
+              <div className={styles.sectionHeading}><h2 id="quick-access-heading">Quick access</h2></div>
+              {can("customer_accounts") && <Link className={styles.shortcut} href="/dashboard/customer-accounts/customers"><Users size={18} aria-hidden="true" />Customers<ArrowRight size={16} aria-hidden="true" /></Link>}
+              {can("store_mgt") && <Link className={styles.shortcut} href="/dashboard/store/view"><Package size={18} aria-hidden="true" />Store products<ArrowRight size={16} aria-hidden="true" /></Link>}
+              {can("customer_support") && <Link className={styles.shortcut} href="/dashboard/support"><MessageSquare size={18} aria-hidden="true" />Customer support<ArrowRight size={16} aria-hidden="true" /></Link>}
+              {isAdmin && <Link className={styles.shortcut} href="/dashboard/financials"><CreditCard size={18} aria-hidden="true" />Financials<ArrowRight size={16} aria-hidden="true" /></Link>}
+              <div className={styles.help}>
+                <h3>Looking for a specific record?</h3>
+                <p>Use the search field at the top to find an order, customer or invoice.</p>
+              </div>
+            </aside>
+          </div>
+
+          <div className={`${styles.summary} ${styles.summarySingle}`}>
+            <section className={styles.panel} aria-labelledby="business-totals-heading">
+              <div className={styles.sectionHeading}><h2 id="business-totals-heading">Other records</h2></div>
+              <div className={styles.summaryList}>
+                <SummaryItem label="Verified customers" value={stats.activeCustomers} />
+                <SummaryItem label="Affiliates" value={stats.totalAffiliates} />
+                <SummaryItem label="PaySmallSmall plans" value={`${formatCount.format(stats.totalPaySmallSmall)} (${formatCount.format(stats.completedPaySmallSmall)} completed)`} />
+              </div>
+            </section>
+          </div>
+          {updatedAt && <p className={styles.updated} aria-live="polite">Updated {updatedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</p>}
+        </>
+      )}
     </div>
   )
 }
