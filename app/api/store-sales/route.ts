@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { shopCheckoutContacts } from '@/lib/shop/orderWhatsapp';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 
 // Interface for individual product items
@@ -194,6 +195,9 @@ export async function GET(request: NextRequest) {
     }
 
     const refs = Array.from(new Set(allSales.map((sale) => sale.ext1).filter(Boolean)));
+    const checkoutContactByRef = store === 'main'
+      ? await shopCheckoutContacts(refs as string[])
+      : new Map();
     if (refs.length > 0) {
       const payments = await prisma.payments.findMany({
         where: { txRef: { in: refs as string[] } },
@@ -258,12 +262,14 @@ export async function GET(request: NextRequest) {
         fullName: store === 'faya'
           ? firstItem.fullName
           : (userDetails ? `${userDetails.userFirstname || ''} ${userDetails.userLastname || ''}`.trim() || null : null),
-        phone: store === 'faya' ? firstItem.phone : userDetails?.userPhone || null,
+        phone: store === 'faya'
+          ? firstItem.phone
+          : (firstItem.ext1 ? checkoutContactByRef.get(firstItem.ext1)?.whatsappNumber : null) || userDetails?.userPhone || null,
         // Shipping address: Faya uses order.address, Main uses userShippingAddress2 (priority) or userShippingAddress
         address: store === 'faya' ? firstItem.address : mainStoreShippingAddress,
         deliveryOption: store === 'faya' ? firstItem.deliveryOption : null,
         deliveryLocation: store === 'faya' ? firstItem.deliveryLocation : null,
-        userEmail: store === 'faya' ? null : userDetails?.userEmail || null,
+        userEmail: store === 'faya' ? null : userDetails?.userEmail || (firstItem.ext1 ? checkoutContactByRef.get(firstItem.ext1)?.email : null) || null,
         activeTab: store === 'faya' ? firstItem.activeTab : null,
         purchaseType: store === 'faya' ? firstItem.purchaseType : null,
         // Tracking info is stored on payment metadata to avoid clashing with payment method.

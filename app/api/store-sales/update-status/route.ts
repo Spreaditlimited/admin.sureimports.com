@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import sendStoreSalesEmail from '@/lib/email/sendStoreSalesEmail';
 import { sendApprovedWhatsAppStatusTemplate } from '@/lib/notifications/whatsappTemplate';
+import { shopCheckoutContacts } from '@/lib/shop/orderWhatsapp';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 
 // Valid status transitions
@@ -19,6 +20,7 @@ type ChannelReport = {
   status: 'accepted' | 'failed' | 'skipped';
   reason?: 'status_unchanged' | 'no_customer_email' | 'no_phone_number' | 'not_configured' | 'send_failed';
   messageId?: string;
+  source?: 'checkout' | 'profile' | 'faya_order';
 };
 
 export async function POST(request: NextRequest) {
@@ -236,12 +238,24 @@ export async function POST(request: NextRequest) {
     // Calculate order totals
     const totalQuantity = orderItems.reduce((sum, item) => sum + (parseInt(item.quantity) || 0), 0);
     const orderTotal = orderItems.reduce((sum, item) => sum + (parseFloat(item.total_price) || 0), 0);
+    const checkoutContactByRef = store === 'main' && firstItem.ext1
+      ? await shopCheckoutContacts([firstItem.ext1])
+      : new Map();
+    const checkoutContact = firstItem.ext1 ? checkoutContactByRef.get(firstItem.ext1) : null;
+    if (!userEmail && store === 'main') userEmail = checkoutContact?.email || null;
+    const checkoutNumber = checkoutContact?.whatsappNumber || '';
+    const whatsappNumber = store === 'faya'
+      ? (firstItem.phone?.trim() || userDetails?.userPhone?.trim() || '')
+      : (checkoutNumber || userDetails?.userPhone?.trim() || '');
+    const whatsappSource: ChannelReport['source'] = store === 'faya'
+      ? (firstItem.phone?.trim() ? 'faya_order' : userDetails?.userPhone?.trim() ? 'profile' : undefined)
+      : (checkoutNumber ? 'checkout' : userDetails?.userPhone?.trim() ? 'profile' : undefined);
 
     // Report transport acceptance separately from the saved order status.
     // An SMTP or webhook acknowledgement is not proof of inbox delivery.
     let email: ChannelReport = { status: 'skipped', reason: 'status_unchanged' };
     let whatsapp: ChannelReport = { status: 'skipped', reason: 'status_unchanged' };
-    if (statusChanged && userEmail) {
+    if (statusChanged) {
       try {
         const userName = store === 'faya'
           ? (firstItem.fullName || `${userDetails?.userFirstname || ''} ${userDetails?.userLastname || ''}`.trim() || 'Valued Customer')
@@ -253,10 +267,9 @@ export async function POST(request: NextRequest) {
           : (mainStoreShippingAddress || 'N/A');
         const deliveryOption = store === 'faya' ? (firstItem.deliveryOption || 'Standard Delivery') : 'Standard Delivery';
 
-        const whatsappNumber = userDetails?.userPhone?.trim() || '';
         const whatsappConfigured = Boolean(process.env.N8N_WHATSAPP_WEBHOOK_URL);
         const [emailResult, whatsappResult] = await Promise.allSettled([
-          sendStoreSalesEmail({
+          userEmail ? sendStoreSalesEmail({
             userEmail,
             userName,
             orderId,
@@ -269,46 +282,46 @@ export async function POST(request: NextRequest) {
             trackingNumber: trackingNumberEffective,
             trackingCompany: trackingCompany || null,
             orderDate: firstItem.createdAt.toISOString(),
-          }),
+          }) : Promise.resolve(null),
           whatsappConfigured && whatsappNumber
             ? sendApprovedWhatsAppStatusTemplate({
                 requestId: orderId,
                 serviceName: store === 'faya' ? 'Faya Shop' : 'Shop',
                 businessName: store === 'faya' ? 'Faya Shop' : 'Shop',
                 contactPersonFullName: userName,
-                contactEmail: userEmail,
+                contactEmail: userEmail || '',
                 whatsappNumber,
                 status: newStatus,
               })
             : Promise.resolve(),
         ]);
 
-        const emailSent = emailResult.status === 'fulfilled' && emailResult.value.accepted;
-        email = emailSent
-          ? { status: 'accepted', messageId: emailResult.status === 'fulfilled' ? emailResult.value.messageId : undefined }
+        const emailSent = Boolean(userEmail && emailResult.status === 'fulfilled' && emailResult.value?.accepted);
+        email = !userEmail
+          ? { status: 'skipped', reason: 'no_customer_email' }
+          : emailSent
+          ? { status: 'accepted', messageId: emailResult.status === 'fulfilled' ? emailResult.value?.messageId : undefined }
           : { status: 'failed', reason: 'send_failed' };
         whatsapp = !whatsappNumber
           ? { status: 'skipped', reason: 'no_phone_number' }
           : !whatsappConfigured
             ? { status: 'skipped', reason: 'not_configured' }
             : whatsappResult.status === 'fulfilled'
-              ? { status: 'accepted' }
-              : { status: 'failed', reason: 'send_failed' };
+              ? { status: 'accepted', source: whatsappSource }
+              : { status: 'failed', reason: 'send_failed', source: whatsappSource };
 
         if (emailSent) {
           console.log(`📧 SMTP accepted customer status email for order ${orderId} (${orderItems.length} items) [${store.toUpperCase()}]`);
-        } else {
+        } else if (userEmail) {
           console.warn(`⚠️ Customer status email failed for order ${orderId}; status was updated`);
+        } else {
+          console.warn(`⚠️ No customer email address found for order ${orderId} [${store.toUpperCase()}]`);
         }
         if (whatsapp.status === 'failed') console.warn(`⚠️ WhatsApp webhook failed for order ${orderId}; status was updated`);
       } catch (emailError: any) {
         email = { status: 'failed', reason: 'send_failed' };
         console.error(`❌ Email sending error for order ${orderId}:`, emailError.message);
       }
-    } else if (statusChanged) {
-      email = { status: 'skipped', reason: 'no_customer_email' };
-      whatsapp = { status: 'skipped', reason: 'no_customer_email' };
-      console.warn(`⚠️ No email address found for order ${orderId} [${store.toUpperCase()}]`);
     }
 
     return NextResponse.json({

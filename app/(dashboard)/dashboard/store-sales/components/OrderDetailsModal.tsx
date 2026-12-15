@@ -47,6 +47,23 @@ interface OrderDetailsModalProps {
   store: 'main';
 }
 
+type NotificationReport = {
+  statusChanged: boolean;
+  notifications: {
+    email: { status: 'accepted' | 'failed' | 'skipped'; reason?: string; messageId?: string };
+    whatsapp: { status: 'accepted' | 'failed' | 'skipped'; reason?: string; source?: string };
+  };
+};
+
+function reportLabel(status: string, reason?: string) {
+  if (status === 'accepted') return 'Accepted by provider';
+  if (status === 'failed') return 'Sending failed';
+  if (reason === 'no_phone_number') return 'Skipped: no WhatsApp number';
+  if (reason === 'no_customer_email') return 'Skipped: no customer email';
+  if (reason === 'not_configured') return 'Skipped: webhook not configured';
+  return 'Skipped: status unchanged';
+}
+
 const STATUS_OPTIONS = ['PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'COMPLETED'];
 
 const STATUS_CONFIG: Record<string, { theme: string; icon: any }> = {
@@ -63,6 +80,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onStatusUpda
   const [trackingCompany, setTrackingCompany] = useState(order.trackingCompany || '');
   const [isUpdating, setIsUpdating] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
+  const [notificationReport, setNotificationReport] = useState<NotificationReport | null>(null);
 
   if (!isOpen) return null;
 
@@ -123,9 +141,9 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onStatusUpda
             duration: 15000,
           });
         }
+        setNotificationReport({ statusChanged: Boolean(data.statusChanged), notifications: data.notifications });
         setShowConfirmation(false);
         onStatusUpdate();
-        onClose();
       } else {
         toast.error(data.message || 'Status synchronization failed');
       }
@@ -353,21 +371,40 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onStatusUpda
             </div>
           </div>
 
+          {notificationReport && (
+            <div role="status" className="mt-6 rounded-xl border border-border bg-muted/30 p-4 text-sm">
+              <h4 className="font-semibold text-foreground">{notificationReport.statusChanged ? 'Status saved · notification report' : 'Order details saved'}</h4>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-lg border border-border bg-card p-3">
+                  <p className="font-medium text-foreground">Email</p>
+                  <p className="mt-1 text-muted-foreground">{reportLabel(notificationReport.notifications.email.status, notificationReport.notifications.email.reason)}</p>
+                  {notificationReport.notifications.email.messageId && <p className="mt-1 break-all text-xs text-muted-foreground">SMTP ID: {notificationReport.notifications.email.messageId}</p>}
+                </div>
+                <div className="rounded-lg border border-border bg-card p-3">
+                  <p className="font-medium text-foreground">WhatsApp</p>
+                  <p className="mt-1 text-muted-foreground">{reportLabel(notificationReport.notifications.whatsapp.status, notificationReport.notifications.whatsapp.reason)}</p>
+                  {notificationReport.notifications.whatsapp.source && <p className="mt-1 text-xs text-muted-foreground">Number from {notificationReport.notifications.whatsapp.source === 'faya_order' ? 'order' : notificationReport.notifications.whatsapp.source}.</p>}
+                </div>
+              </div>
+              <p className="mt-3 text-xs text-muted-foreground">Provider acceptance confirms the handoff, not inbox or WhatsApp delivery.</p>
+            </div>
+          )}
+
           <div className="flex justify-end gap-3 mt-6 pt-6 border-t border-border/50">
             <button
               onClick={onClose}
               className="px-6 py-2.5 text-[10px] font-bold text-foreground bg-card border border-border rounded-lg hover:bg-muted uppercase tracking-widest transition-colors"
             >
-              Abort Sync
+              {notificationReport ? 'Close report' : 'Cancel'}
             </button>
-            <button
+            {!notificationReport && <button
               onClick={() => setShowConfirmation(true)}
               disabled={isUpdating}
               className="px-6 py-2.5 text-[10px] font-bold text-primary-foreground bg-primary rounded-lg shadow-sm hover:bg-primary/90 uppercase tracking-widest transition-colors disabled:opacity-50 flex items-center gap-2"
             >
               {isUpdating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
               Commit State
-            </button>
+            </button>}
           </div>
         </div>
       </div>
