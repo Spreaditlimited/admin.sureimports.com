@@ -224,7 +224,8 @@ const ComponentsAccordionsBasic = () => {
         );
       }
     } catch (error: any) {
-      console.log(error.message);
+      console.error('Pay supplier status update failed', error);
+      toast.error('Could not update the payment status. Please try again.');
     } finally {
       //setLoading(false);
     }
