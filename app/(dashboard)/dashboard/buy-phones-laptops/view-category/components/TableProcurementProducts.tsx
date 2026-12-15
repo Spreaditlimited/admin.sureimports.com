@@ -235,21 +235,31 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
               });
         
               // GET & PROCESS RESPONSE FROM API
-              const data: ApiResponse = await res.json();
+              const data: any = await res.json().catch(() => null);
+              if (!data) {
+                toast.error('Could not update the order. Please try again.');
+                return;
+              }
+              const result = data.responsex || data;
+              if (!res.ok && result.status !== 'ACTION_FAILED' && result.statusx !== 'ACTION_FAILED') {
+                toast.error(result.message || 'Could not update the order. Please try again.');
+                return;
+              }
         
-              if (data.responsex.status == 'SUCCESS'){navigateWithAlert('/dashboard/procurement?status='+newStatus, 'success', 'Process update was successful, order has been moved to '+newStatus);}
-              if (data.responsex.status == 'SUCCESS_MESSAGE'){navigateWithAlert('/dashboard', 'success', 'Message has been successfuly sent to customer. '+newStatus);}
-              if (data.responsex.status == 'SUCCESSX') {
-                toast.success(data.responsex.message);
+              if ((result.statusx || result.status) == 'SUCCESS'){navigateWithAlert('/dashboard/procurement?status='+newStatus, 'success', 'Process update was successful, order has been moved to '+newStatus);}
+              if ((result.statusx || result.status) == 'SUCCESS_MESSAGE'){navigateWithAlert('/dashboard', 'success', 'Message has been successfuly sent to customer. '+newStatus);}
+              if ((result.statusx || result.status) == 'SUCCESSX') {
+                toast.success(result.message);
               }
-              if (data.responsex.status == 'ACTION_FAILED') {
-                toast.warning(data.responsex.message);
+              if ((result.statusx || result.status) == 'ACTION_FAILED') {
+                toast.warning(result.message);
               }
-              if (data.responsex.status == 'EMPTY_BANK_PAYMENT_DETAILS') {
-                toast.warning(data.responsex.message);
+              if ((result.statusx || result.status) == 'EMPTY_BANK_PAYMENT_DETAILS') {
+                toast.warning(result.message);
               }
       } catch (error: any) {
-          console.log(error.message);
+          console.error('Procurement status update failed', error);
+          toast.error('Could not update the order. Please try again.');
       } finally {
         //setLoading(false);
       }

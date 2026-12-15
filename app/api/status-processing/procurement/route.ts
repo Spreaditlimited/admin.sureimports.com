@@ -5,7 +5,7 @@ import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 import { partnerOperationalTransition } from '@/lib/partners/operational-transition';
 import { AdjustmentError } from '@/lib/partners/adjustments';
 // app/api/upload/route.ts
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
 import { random } from 'lodash';
 import getFileExt from '@/app/utils/fileExt';
 import fileFilter from '@/utils/fileFilter';
@@ -16,7 +16,6 @@ import xMail from '@/lib/email/xMail2';
 import { sendApprovedWhatsAppStatusTemplate } from '@/lib/notifications/whatsappTemplate';
 import { reconcileManualProcurementBankPayment } from '@/lib/procurement/manualBankPayment';
 
-const prisma = new PrismaClient();
 
 
 export async function POST(request: Request) {

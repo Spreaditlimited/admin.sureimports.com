@@ -294,7 +294,11 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
         body: formData,
       });
 
-      const data:any = await res.json();
+      const data: any = await res.json().catch(() => null);
+      if (!data || (!res.ok && data.statusx !== 'ACTION_FAILED')) {
+        toast.error(data?.message || 'Could not update the order. Please try again.');
+        return;
+      }
 
       if (data.statusx == 'SUCCESS') navigateWithAlert('/dashboard/procurement?status='+nextAction, 'success', 'Process update was successful, order has been moved to '+nextAction);
       if (data.statusx == 'SUCCESS_MESSAGE') navigateWithAlert('/dashboard', 'success', 'Message has been successfuly sent to customer. '+nextAction);
@@ -304,7 +308,8 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
       if (data.statusx == 'EMPTY_TRACKING_DATA') toast.warning(data.message);
       
     } catch (error: any) {
-        console.log(error.message);
+      console.error('Procurement status update failed', error);
+      toast.error('Could not update the order. Please try again.');
     }
   }
 
