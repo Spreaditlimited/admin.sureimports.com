@@ -128,6 +128,7 @@ const store: MenuItem[] = [
     serviceKey: "store_mgt",
     submenu: [
       { title: "View Products", path: "/dashboard/store/view" },
+      { title: "Wholesale Phones", path: "/dashboard/store/wholesale" },
       { title: "Add Products", path: "/dashboard/store/add" },
       { title: "Store Orders", path: "/dashboard/store-sales" },
     ],

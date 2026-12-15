@@ -1,0 +1,590 @@
+[
+  {
+    "offerId": "LT-05",
+    "model": "Redmi A7 Pro",
+    "modelSlug": "redmi-a7-pro",
+    "ramStorage": "4+128GB",
+    "colors": [
+      "Black",
+      "Green",
+      "Orange"
+    ],
+    "supplierUsd": "118",
+    "supplierNote": "Charger included.",
+    "variantConfirmationRequired": false,
+    "sourceRow": 5,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-10",
+    "model": "POCO X8 Pro 5G",
+    "modelSlug": "poco-x8-pro",
+    "ramStorage": "12+512GB",
+    "colors": [
+      "Black",
+      "Green",
+      "White",
+      "Yellow"
+    ],
+    "supplierUsd": "404",
+    "supplierNote": "NFC",
+    "variantConfirmationRequired": false,
+    "sourceRow": 10,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-11",
+    "model": "POCO C85 4G",
+    "modelSlug": "poco-c85",
+    "ramStorage": "6+128GB",
+    "colors": [
+      "Black",
+      "Blue",
+      "Gold"
+    ],
+    "supplierUsd": "127",
+    "supplierNote": "",
+    "variantConfirmationRequired": false,
+    "sourceRow": 11,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-12",
+    "model": "POCO C85 4G",
+    "modelSlug": "poco-c85",
+    "ramStorage": "8+256GB",
+    "colors": [
+      "Black",
+      "Blue",
+      "Gold",
+      "Green",
+      "Purple"
+    ],
+    "supplierUsd": "158",
+    "supplierNote": "",
+    "variantConfirmationRequired": false,
+    "sourceRow": 12,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-14",
+    "model": "POCO C81 Pro 4G",
+    "modelSlug": "poco-c81-pro",
+    "ramStorage": "4+128GB",
+    "colors": [
+      "Black",
+      "Gold"
+    ],
+    "supplierUsd": "123",
+    "supplierNote": "",
+    "variantConfirmationRequired": false,
+    "sourceRow": 14,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-17",
+    "model": "Redmi Note 17 4G",
+    "modelSlug": "redmi-note-17",
+    "ramStorage": "8+256GB",
+    "colors": [
+      "Black",
+      "Blue",
+      "Purple",
+      "Tea"
+    ],
+    "supplierUsd": "240",
+    "supplierNote": "Charger included.",
+    "variantConfirmationRequired": false,
+    "sourceRow": 17,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-18",
+    "model": "Redmi Note 17 5G",
+    "modelSlug": "redmi-note-17-5g",
+    "ramStorage": "8+256GB",
+    "colors": [
+      "Black",
+      "Blue",
+      "Purple"
+    ],
+    "supplierUsd": "265",
+    "supplierNote": "Charger included.",
+    "variantConfirmationRequired": false,
+    "sourceRow": 18,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-19",
+    "model": "POCO F9 Pro 5G",
+    "modelSlug": "poco-f9-pro",
+    "ramStorage": "12+256GB",
+    "colors": [
+      "Black",
+      "White",
+      "Green"
+    ],
+    "supplierUsd": "575",
+    "supplierNote": "NFC",
+    "variantConfirmationRequired": false,
+    "sourceRow": 19,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-20",
+    "model": "POCO F9 Pro 5G",
+    "modelSlug": "poco-f9-pro",
+    "ramStorage": "12+512GB",
+    "colors": [
+      "Black",
+      "White",
+      "Green"
+    ],
+    "supplierUsd": "625",
+    "supplierNote": "NFC",
+    "variantConfirmationRequired": false,
+    "sourceRow": 20,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-24",
+    "model": "Redmi Note 17",
+    "modelSlug": "redmi-note-17",
+    "ramStorage": "4+128GB",
+    "colors": [
+      "Black",
+      "Blue",
+      "Purple"
+    ],
+    "supplierUsd": "175",
+    "supplierNote": "Charger included.",
+    "variantConfirmationRequired": false,
+    "sourceRow": 24,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-25",
+    "model": "Redmi Note 17",
+    "modelSlug": "redmi-note-17",
+    "ramStorage": "6+128GB",
+    "colors": [
+      "Black",
+      "Purple"
+    ],
+    "supplierUsd": "186",
+    "supplierNote": "Charger included.",
+    "variantConfirmationRequired": false,
+    "sourceRow": 25,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-27",
+    "model": "Redmi Note 17 Pro 5G",
+    "modelSlug": "redmi-note-17-pro-5g",
+    "ramStorage": "12+256GB",
+    "colors": [
+      "Black",
+      "Blue",
+      "Orange"
+    ],
+    "supplierUsd": "345",
+    "supplierNote": "Charger included.",
+    "variantConfirmationRequired": false,
+    "sourceRow": 27,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-28",
+    "model": "Redmi Note 17 Pro Max",
+    "modelSlug": "redmi-note-17-pro-max-5g",
+    "ramStorage": "8+256GB",
+    "colors": [
+      "Black",
+      "Green",
+      "Purple",
+      "Violet",
+      "White"
+    ],
+    "supplierUsd": "365",
+    "supplierNote": "Charger included.",
+    "variantConfirmationRequired": false,
+    "sourceRow": 28,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-29",
+    "model": "Redmi Note 17 Pro Max",
+    "modelSlug": "redmi-note-17-pro-max-5g",
+    "ramStorage": "12+256GB",
+    "colors": [
+      "Black",
+      "Blush",
+      "Green",
+      "Purple",
+      "White"
+    ],
+    "supplierUsd": "395",
+    "supplierNote": "Charger included.",
+    "variantConfirmationRequired": false,
+    "sourceRow": 29,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-34",
+    "model": "Redmi A7 Pro",
+    "modelSlug": "redmi-a7-pro",
+    "ramStorage": "4+64GB",
+    "colors": [
+      "Black",
+      "Blue",
+      "Green",
+      "Orange"
+    ],
+    "supplierUsd": "101",
+    "supplierNote": "",
+    "variantConfirmationRequired": false,
+    "sourceRow": 34,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-35",
+    "model": "Redmi 17",
+    "modelSlug": "redmi-17",
+    "ramStorage": "6+256GB",
+    "colors": [
+      "Black",
+      "Blue",
+      "Purple"
+    ],
+    "supplierUsd": "186",
+    "supplierNote": "",
+    "variantConfirmationRequired": true,
+    "sourceRow": 35,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-36",
+    "model": "Redmi Note 17",
+    "modelSlug": "redmi-note-17",
+    "ramStorage": "6+256GB",
+    "colors": [
+      "Black"
+    ],
+    "supplierUsd": "215",
+    "supplierNote": "",
+    "variantConfirmationRequired": false,
+    "sourceRow": 36,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-37",
+    "model": "Redmi Note 17",
+    "modelSlug": "redmi-note-17",
+    "ramStorage": "8+256GB",
+    "colors": [
+      "Black",
+      "Purple",
+      "Tea"
+    ],
+    "supplierUsd": "242",
+    "supplierNote": "NFC",
+    "variantConfirmationRequired": false,
+    "sourceRow": 37,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-38",
+    "model": "Redmi Note 17 Pro 5G",
+    "modelSlug": "redmi-note-17-pro-5g",
+    "ramStorage": "6+256GB",
+    "colors": [
+      "Black",
+      "Blue"
+    ],
+    "supplierUsd": "280",
+    "supplierNote": "",
+    "variantConfirmationRequired": false,
+    "sourceRow": 38,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-39",
+    "model": "Redmi Note 17 Pro 5G",
+    "modelSlug": "redmi-note-17-pro-5g",
+    "ramStorage": "8+512GB",
+    "colors": [
+      "Blue",
+      "Purple"
+    ],
+    "supplierUsd": "365",
+    "supplierNote": "",
+    "variantConfirmationRequired": false,
+    "sourceRow": 39,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-40",
+    "model": "Redmi Note 17 Pro Max",
+    "modelSlug": "redmi-note-17-pro-max-5g",
+    "ramStorage": "8+512GB",
+    "colors": [
+      "Black",
+      "Green",
+      "White"
+    ],
+    "supplierUsd": "420",
+    "supplierNote": "",
+    "variantConfirmationRequired": false,
+    "sourceRow": 40,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-43",
+    "model": "POCO C71",
+    "modelSlug": "poco-c71",
+    "ramStorage": "4+64GB",
+    "colors": [
+      "Black",
+      "Blue",
+      "Gold"
+    ],
+    "supplierUsd": "97",
+    "supplierNote": "",
+    "variantConfirmationRequired": true,
+    "sourceRow": 43,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-44",
+    "model": "POCO C71",
+    "modelSlug": "poco-c71",
+    "ramStorage": "4+128GB",
+    "colors": [
+      "Black",
+      "Blue",
+      "Gold"
+    ],
+    "supplierUsd": "111",
+    "supplierNote": "",
+    "variantConfirmationRequired": false,
+    "sourceRow": 44,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-46",
+    "model": "POCO C95",
+    "modelSlug": "poco-c95",
+    "ramStorage": "8+256GB",
+    "colors": [
+      "Black",
+      "Blue",
+      "Green"
+    ],
+    "supplierUsd": "183",
+    "supplierNote": "NO B20",
+    "variantConfirmationRequired": true,
+    "sourceRow": 46,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-47",
+    "model": "POCO X8",
+    "modelSlug": "poco-x8",
+    "ramStorage": "6+128GB",
+    "colors": [
+      "Black",
+      "Orange",
+      "White"
+    ],
+    "supplierUsd": "225",
+    "supplierNote": "",
+    "variantConfirmationRequired": false,
+    "sourceRow": 47,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-49",
+    "model": "POCO X8",
+    "modelSlug": "poco-x8",
+    "ramStorage": "12+256GB",
+    "colors": [
+      "Black",
+      "Orange",
+      "White"
+    ],
+    "supplierUsd": "305",
+    "supplierNote": "",
+    "variantConfirmationRequired": false,
+    "sourceRow": 49,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-50",
+    "model": "POCO X8S",
+    "modelSlug": "poco-x8s",
+    "ramStorage": "8+256GB",
+    "colors": [
+      "Black",
+      "Blue",
+      "White"
+    ],
+    "supplierUsd": "345",
+    "supplierNote": "",
+    "variantConfirmationRequired": false,
+    "sourceRow": 50,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-51",
+    "model": "POCO X8S",
+    "modelSlug": "poco-x8s",
+    "ramStorage": "12+512GB",
+    "colors": [
+      "Black",
+      "Blue",
+      "White"
+    ],
+    "supplierUsd": "425",
+    "supplierNote": "",
+    "variantConfirmationRequired": false,
+    "sourceRow": 51,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-52",
+    "model": "POCO X8 Pro 5G",
+    "modelSlug": "poco-x8-pro",
+    "ramStorage": "8+256GB",
+    "colors": [
+      "Black",
+      "Green",
+      "Yellow"
+    ],
+    "supplierUsd": "360",
+    "supplierNote": "NFC (EU)",
+    "variantConfirmationRequired": false,
+    "sourceRow": 52,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-53",
+    "model": "POCO X8 Pro Max",
+    "modelSlug": "poco-x8-pro-max",
+    "ramStorage": "12+256GB",
+    "colors": [
+      "Black",
+      "Blue"
+    ],
+    "supplierUsd": "445",
+    "supplierNote": "",
+    "variantConfirmationRequired": false,
+    "sourceRow": 53,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-54",
+    "model": "POCO X8 Pro Max",
+    "modelSlug": "poco-x8-pro-max",
+    "ramStorage": "12+512GB",
+    "colors": [
+      "Black",
+      "Orange",
+      "White"
+    ],
+    "supplierUsd": "500",
+    "supplierNote": "",
+    "variantConfirmationRequired": false,
+    "sourceRow": 54,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-55",
+    "model": "POCO F8 Pro",
+    "modelSlug": "poco-f8-pro",
+    "ramStorage": "12+256GB",
+    "colors": [
+      "Blue",
+      "Silver"
+    ],
+    "supplierUsd": "445",
+    "supplierNote": "",
+    "variantConfirmationRequired": false,
+    "sourceRow": 55,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-57",
+    "model": "POCO F8 Ultra",
+    "modelSlug": "poco-f8-ultra",
+    "ramStorage": "12+256GB",
+    "colors": [
+      "Black",
+      "Blue"
+    ],
+    "supplierUsd": "605",
+    "supplierNote": "",
+    "variantConfirmationRequired": false,
+    "sourceRow": 57,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-58",
+    "model": "POCO F8 Ultra",
+    "modelSlug": "poco-f8-ultra",
+    "ramStorage": "16+512GB",
+    "colors": [
+      "Black",
+      "Blue"
+    ],
+    "supplierUsd": "650",
+    "supplierNote": "",
+    "variantConfirmationRequired": false,
+    "sourceRow": 58,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-59",
+    "model": "POCO F9 Ultra",
+    "modelSlug": "poco-f9-ultra",
+    "ramStorage": "12+1TB",
+    "colors": [
+      "Black",
+      "Red"
+    ],
+    "supplierUsd": "993",
+    "supplierNote": "",
+    "variantConfirmationRequired": false,
+    "sourceRow": 59,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-65",
+    "model": "Xiaomi MIX Flip",
+    "modelSlug": "xiaomi-mix-flip",
+    "ramStorage": "12+512GB",
+    "colors": [
+      "Black"
+    ],
+    "supplierUsd": "450",
+    "supplierNote": "Last stock.",
+    "variantConfirmationRequired": false,
+    "sourceRow": 65,
+    "sourceDate": "2026-12-14"
+  },
+  {
+    "offerId": "LT-68",
+    "model": "Redmi Note 14S",
+    "modelSlug": "redmi-note-14s",
+    "ramStorage": "8+256GB",
+    "colors": [
+      "Black",
+      "Blue",
+      "Purple"
+    ],
+    "supplierUsd": "183",
+    "supplierNote": "Charger not included.",
+    "variantConfirmationRequired": false,
+    "sourceRow": 68,
+    "sourceDate": "2026-12-14"
+  }
+]

@@ -24,6 +24,7 @@ const pageTitles: Record<string, string> = {
   "/dashboard/customer-accounts/customers": "Customers",
   "/dashboard/customer-accounts/transactions": "Wallet Transactions",
   "/dashboard/exchange-rates": "Exchange Rates",
+  "/dashboard/store/wholesale": "Wholesale Phones",
   "/dashboard/invoicing/quotation-builder": "Quotation Builder",
   "/dashboard/financials": "Payments",
   "/dashboard/form-template/create": "Create Form Template",
