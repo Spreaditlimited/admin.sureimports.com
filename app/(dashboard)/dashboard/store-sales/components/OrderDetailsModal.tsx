@@ -102,7 +102,27 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onStatusUpda
       const data = await response.json();
 
       if (data.statusx === 'SUCCESS') {
-        toast.success(`Workflow transitioned to ${newStatus}`);
+        const emailStatus = data.notifications?.email?.status;
+        const whatsappStatus = data.notifications?.whatsapp?.status;
+        const whatsappNote = whatsappStatus === 'accepted'
+          ? 'WhatsApp webhook accepted the update; delivery is not confirmed.'
+          : whatsappStatus === 'failed'
+            ? 'WhatsApp webhook failed.'
+            : 'No WhatsApp update was sent.';
+
+        if (!data.statusChanged) {
+          toast.info('Order details saved. Status unchanged; no status notification sent.');
+        } else if (emailStatus === 'accepted') {
+          toast.success(`Order moved to ${newStatus}. Customer email accepted by SMTP.`, {
+            description: `${whatsappNote}${data.notifications.email.messageId ? ` SMTP ID: ${data.notifications.email.messageId}` : ''}`,
+            duration: 9000,
+          });
+        } else {
+          toast.warning(`Order moved to ${newStatus}, but customer email was not sent.`, {
+            description: `${emailStatus === 'skipped' ? 'No customer email address was found.' : 'SMTP sending failed or could not be confirmed.'} ${whatsappNote}`,
+            duration: 15000,
+          });
+        }
         setShowConfirmation(false);
         onStatusUpdate();
         onClose();
@@ -362,7 +382,9 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onStatusUpda
             <div className="space-y-2">
               <h4 className="text-sm font-bold text-foreground uppercase tracking-widest">Confirm Workflow Shift</h4>
               <p className="text-[11px] text-muted-foreground leading-relaxed px-2">
-                Transitioning this node from <span className="font-bold text-foreground">{order.status}</span> to <span className="font-bold text-primary">{newStatus}</span> will log the event and trigger automated subscriber notifications.
+                {newStatus === order.status
+                  ? 'Save the tracking details. The status is unchanged, so no status notification will be sent.'
+                  : <>Move this order from <span className="font-bold text-foreground">{order.status}</span> to <span className="font-bold text-primary">{newStatus}</span>. The result will show whether email and WhatsApp accepted the update.</>}
               </p>
             </div>
             <div className="flex gap-3 pt-2">

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 
 // Interface for individual product items
 interface ProductItem {
@@ -54,6 +55,9 @@ function groupSalesByOrderId(sales: any[]): Map<string, any[]> {
 
 export async function GET(request: NextRequest) {
   try {
+    const access = await requireAdminServiceAccess('store_mgt', 'view');
+    if (!access.ok) return access.response;
+
     const searchParams = request.nextUrl.searchParams;
 
     // Pagination parameters

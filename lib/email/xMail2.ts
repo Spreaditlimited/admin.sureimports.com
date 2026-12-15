@@ -44,7 +44,7 @@ export default async function xMail({
   }) as any;
 
   try {
-    await sendEmail(xEmail, xTitle, mail, attachments);
+    return await sendEmail(xEmail, xTitle, mail, attachments);
   } catch (error) {
     if (throwOnError) {
       throw error;

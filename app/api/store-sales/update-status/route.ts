@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import sendStoreSalesEmail from '@/lib/email/sendStoreSalesEmail';
 import { sendApprovedWhatsAppStatusTemplate } from '@/lib/notifications/whatsappTemplate';
+import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 
 // Valid status transitions
 const VALID_STATUSES = ['PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'COMPLETED'];
@@ -14,8 +15,17 @@ interface ProductItem {
   total_price: string;
 }
 
+type ChannelReport = {
+  status: 'accepted' | 'failed' | 'skipped';
+  reason?: 'status_unchanged' | 'no_customer_email' | 'no_phone_number' | 'not_configured' | 'send_failed';
+  messageId?: string;
+};
+
 export async function POST(request: NextRequest) {
   try {
+    const access = await requireAdminServiceAccess('store_mgt', 'edit');
+    if (!access.ok) return access.response;
+
     const body = await request.json();
     const { orderId, newStatus, trackingNumber, trackingCompany, store = 'main' } = body;
 
@@ -81,6 +91,7 @@ export async function POST(request: NextRequest) {
 
     const firstItem = orderItems[0];
     const previousStatus = firstItem.status;
+    const statusChanged = orderItems.some(item => item.status !== newStatus);
 
     // Build update data: keep store_sales.ext2 reserved for payment method.
     const updateData: any = {
@@ -226,8 +237,11 @@ export async function POST(request: NextRequest) {
     const totalQuantity = orderItems.reduce((sum, item) => sum + (parseInt(item.quantity) || 0), 0);
     const orderTotal = orderItems.reduce((sum, item) => sum + (parseFloat(item.total_price) || 0), 0);
 
-    // Send ONE email notification for the entire order (non-blocking)
-    if (userEmail) {
+    // Report transport acceptance separately from the saved order status.
+    // An SMTP or webhook acknowledgement is not proof of inbox delivery.
+    let email: ChannelReport = { status: 'skipped', reason: 'status_unchanged' };
+    let whatsapp: ChannelReport = { status: 'skipped', reason: 'status_unchanged' };
+    if (statusChanged && userEmail) {
       try {
         const userName = store === 'faya'
           ? (firstItem.fullName || `${userDetails?.userFirstname || ''} ${userDetails?.userLastname || ''}`.trim() || 'Valued Customer')
@@ -239,7 +253,9 @@ export async function POST(request: NextRequest) {
           : (mainStoreShippingAddress || 'N/A');
         const deliveryOption = store === 'faya' ? (firstItem.deliveryOption || 'Standard Delivery') : 'Standard Delivery';
 
-        const [emailResult] = await Promise.allSettled([
+        const whatsappNumber = userDetails?.userPhone?.trim() || '';
+        const whatsappConfigured = Boolean(process.env.N8N_WHATSAPP_WEBHOOK_URL);
+        const [emailResult, whatsappResult] = await Promise.allSettled([
           sendStoreSalesEmail({
             userEmail,
             userName,
@@ -254,28 +270,44 @@ export async function POST(request: NextRequest) {
             trackingCompany: trackingCompany || null,
             orderDate: firstItem.createdAt.toISOString(),
           }),
-          sendApprovedWhatsAppStatusTemplate({
-            requestId: orderId,
-            serviceName: store === 'faya' ? 'Faya Shop' : 'Shop',
-            businessName: store === 'faya' ? 'Faya Shop' : 'Shop',
-            contactPersonFullName: userName,
-            contactEmail: userEmail,
-            whatsappNumber: userDetails?.userPhone || '',
-            status: newStatus,
-          }),
+          whatsappConfigured && whatsappNumber
+            ? sendApprovedWhatsAppStatusTemplate({
+                requestId: orderId,
+                serviceName: store === 'faya' ? 'Faya Shop' : 'Shop',
+                businessName: store === 'faya' ? 'Faya Shop' : 'Shop',
+                contactPersonFullName: userName,
+                contactEmail: userEmail,
+                whatsappNumber,
+                status: newStatus,
+              })
+            : Promise.resolve(),
         ]);
 
-        const emailSent = emailResult.status === 'fulfilled' ? emailResult.value : false;
+        const emailSent = emailResult.status === 'fulfilled' && emailResult.value.accepted;
+        email = emailSent
+          ? { status: 'accepted', messageId: emailResult.status === 'fulfilled' ? emailResult.value.messageId : undefined }
+          : { status: 'failed', reason: 'send_failed' };
+        whatsapp = !whatsappNumber
+          ? { status: 'skipped', reason: 'no_phone_number' }
+          : !whatsappConfigured
+            ? { status: 'skipped', reason: 'not_configured' }
+            : whatsappResult.status === 'fulfilled'
+              ? { status: 'accepted' }
+              : { status: 'failed', reason: 'send_failed' };
 
         if (emailSent) {
-          console.log(`📧 Email notification sent to ${userEmail} for order ${orderId} (${orderItems.length} items) [${store.toUpperCase()}]`);
+          console.log(`📧 SMTP accepted customer status email for order ${orderId} (${orderItems.length} items) [${store.toUpperCase()}]`);
         } else {
-          console.warn(`⚠️ Email notification failed for order ${orderId}, but status was updated`);
+          console.warn(`⚠️ Customer status email failed for order ${orderId}; status was updated`);
         }
+        if (whatsapp.status === 'failed') console.warn(`⚠️ WhatsApp webhook failed for order ${orderId}; status was updated`);
       } catch (emailError: any) {
+        email = { status: 'failed', reason: 'send_failed' };
         console.error(`❌ Email sending error for order ${orderId}:`, emailError.message);
       }
-    } else {
+    } else if (statusChanged) {
+      email = { status: 'skipped', reason: 'no_customer_email' };
+      whatsapp = { status: 'skipped', reason: 'no_customer_email' };
       console.warn(`⚠️ No email address found for order ${orderId} [${store.toUpperCase()}]`);
     }
 
@@ -284,6 +316,8 @@ export async function POST(request: NextRequest) {
       message: `Order status updated to ${newStatus} (${updatedCount} item(s))`,
       data: { orderId, updatedCount, newStatus },
       previousStatus,
+      statusChanged,
+      notifications: { email, whatsapp },
       store,
     });
   } catch (error: any) {

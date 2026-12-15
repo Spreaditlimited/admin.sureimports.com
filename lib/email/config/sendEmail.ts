@@ -44,9 +44,14 @@ const sendEmail = async (to: string, subject: string, html: string, attachments?
       attachments,
     });
 
+    if (!info.accepted?.length) {
+      throw new Error('SMTP did not accept any recipient');
+    }
+
     console.log('✅ Email sent successfully');
     console.log('📬 Message ID:', info.messageId);
     console.log('📨 Response:', info.response);
+    return info.messageId as string;
   } catch (error) {
     console.error('❌ Error sending email:', error);
     if (error instanceof Error) {

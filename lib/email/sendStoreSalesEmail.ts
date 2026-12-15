@@ -32,7 +32,7 @@ const STATUS_SUBJECTS: Record<string, string> = {
   COMPLETED: 'Order Completed - Thank You!',
 };
 
-export default async function sendStoreSalesEmail(data: StoreSalesEmailData): Promise<boolean> {
+export default async function sendStoreSalesEmail(data: StoreSalesEmailData): Promise<{ accepted: boolean; messageId?: string }> {
   try {
     console.log('🔄 Starting store sales email sending process...');
     console.log('📧 Email data:', {
@@ -61,7 +61,7 @@ export default async function sendStoreSalesEmail(data: StoreSalesEmailData): Pr
     // Validate email address
     if (!userEmail || !userEmail.includes('@')) {
       console.error('❌ Invalid email address:', userEmail);
-      return false;
+      return { accepted: false };
     }
 
     const subjectPrefix = STATUS_SUBJECTS[orderStatus] || 'Order Update';
@@ -111,7 +111,7 @@ export default async function sendStoreSalesEmail(data: StoreSalesEmailData): Pr
   ${trackingCompany ? `<b>Tracking Company:</b> ${trackingCompany}<br />` : ''}
 </div>`;
 
-    await xMail({
+    const smtpReceipt = await xMail({
       xEmail: userEmail,
       xTitle: subject,
       xBodyTitle: `Order Update - ${orderStatus}`,
@@ -119,10 +119,12 @@ export default async function sendStoreSalesEmail(data: StoreSalesEmailData): Pr
       xBody2: details,
       xButtonTitle: 'View Order',
       xButtonLink: 'https://sureimports.com/dashboard/orders',
+      // The caller must know when SMTP rejects this message.
+      throwOnError: true,
     });
 
     console.log(`✅ Store sales email sent successfully to ${userEmail} (Order: ${orderId}, ${products.length} items, Status: ${orderStatus})`);
-    return true;
+    return { accepted: true, messageId: smtpReceipt };
   } catch (error) {
     console.error('❌ Error sending store sales email:', error);
     if (error instanceof Error) {
@@ -132,6 +134,6 @@ export default async function sendStoreSalesEmail(data: StoreSalesEmailData): Pr
         name: error.name,
       });
     }
-    return false;
+    return { accepted: false };
   }
 }
