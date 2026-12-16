@@ -30,12 +30,6 @@ function generatePidUser() {
   return `USR-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 }
 
-export async function ensureUsersBusinessNameColumn() {
-  await prisma.$executeRawUnsafe(
-    `ALTER TABLE users ADD COLUMN IF NOT EXISTS businessName VARCHAR(191) NULL`,
-  );
-}
-
 async function getUserBusinessName(pidUser: string) {
   const rows = (await prisma.$queryRawUnsafe(
     `SELECT businessName FROM users WHERE pidUser = ? LIMIT 1`,
@@ -74,7 +68,6 @@ export async function quickCreateCustomer(input: QuickCreateCustomerInput): Prom
   const businessName = String(input?.businessName || '').trim();
   const sendSetupLink = input?.sendSetupLink !== false;
 
-  await ensureUsersBusinessNameColumn();
 
   if (!firstName) {
     throw Object.assign(new Error('First name is required'), { statusCode: 400 });
