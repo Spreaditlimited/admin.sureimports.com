@@ -1,0 +1,87 @@
+{
+  "checkedAt": "2026-12-15",
+  "offers": {
+    "LT-05": [
+      {"retailer":"SLOT","amountNgn":179900,"url":"https://slot.ng/categories/xiaomi"},
+      {"retailer":"Pointek","amountNgn":189900,"url":"https://www.pointekonline.com/product-category/mobile-phones/xiaomi/"},
+      {"retailer":"Jumia Xiaomi Store","amountNgn":169299,"url":"https://www.jumia.com.ng/mlp-xiaomi-store/"}
+    ],
+    "LT-10": [
+      {"retailer":"Konga","amountNgn":640000,"url":"https://www.konga.com/product/xiaomi-poco-x8-pro-5g-6-59-512gb-rom-12gb-ram-dual-sim-fingerprint-6500mah-white-6974328"},
+      {"retailer":"Jumia","amountNgn":760000,"url":"https://www.jumia.com.ng/mobile-phones/poco/"}
+    ],
+    "LT-11": [
+      {"retailer":"Jumia POCO Store","amountNgn":178172,"url":"https://www.jumia.com.ng/mlp-poco-store/"},
+      {"retailer":"Konga","amountNgn":320000,"url":"https://www.konga.com/category/smartphones-7539?color=Not+Applicable&is_pay_on_delivery=1"}
+    ],
+    "LT-12": [
+      {"retailer":"SLOT","amountNgn":226700,"url":"https://slot.ng/brands/poco"},
+      {"retailer":"Jumia POCO Store","amountNgn":205999,"url":"https://www.jumia.com.ng/mlp-poco-store/"}
+    ],
+    "LT-14": [
+      {"retailer":"SLOT","amountNgn":174000,"url":"https://slot.ng/brands/poco"},
+      {"retailer":"Jumia POCO Store","amountNgn":166948,"url":"https://www.jumia.com.ng/mlp-poco-store/"}
+    ],
+    "LT-17": [
+      {"retailer":"SLOT","amountNgn":429900,"url":"https://slot.ng/categories/redmi-note-17-series"},
+      {"retailer":"Pointek","amountNgn":429900,"url":"https://www.pointekonline.com/product/redmi-note-17-8gb-256gb/"},
+      {"retailer":"Jumia Xiaomi Store","amountNgn":399996,"url":"https://www.jumia.com.ng/mlp-xiaomi-store/"}
+    ],
+    "LT-25": [
+      {"retailer":"SLOT","amountNgn":379200,"url":"https://slot.ng/categories/redmi-note-17-series"},
+      {"retailer":"Pointek","amountNgn":379200,"url":"https://www.pointekonline.com/product-category/mobile-phones/xiaomi/"},
+      {"retailer":"Jumia Xiaomi Store","amountNgn":356999,"url":"https://www.jumia.com.ng/xiaomi-redmi-note-17-6.99-6gb-128gb-dual-sim-7700mah-fhd-amoled-display-black-420386249.html"}
+    ],
+    "LT-28": [
+      {"retailer":"SLOT","amountNgn":699800,"url":"https://slot.ng/categories/redmi-note-17-series"},
+      {"retailer":"Pointek","amountNgn":699800,"url":"https://www.pointekonline.com/product-category/mobile-phones/xiaomi/"},
+      {"retailer":"Konga","amountNgn":688300,"url":"https://www.konga.com/product/xiaomi-redmi-note-17-pro-max-5g-dual-sim-6-83-8gb-ram-256gb-rom-10000mah-cloud-blush-7055926"}
+    ],
+    "LT-34": [
+      {"retailer":"SLOT","amountNgn":169900,"url":"https://slot.ng/categories/xiaomi"},
+      {"retailer":"Pointek","amountNgn":179900,"url":"https://www.pointekonline.com/product-category/mobile-phones/xiaomi/"},
+      {"retailer":"Jumia Xiaomi Store","amountNgn":153359,"url":"https://www.jumia.com.ng/mlp-xiaomi-store/"}
+    ],
+    "LT-35": [
+      {"retailer":"SLOT","amountNgn":335500,"url":"https://slot.ng/categories/xiaomi"},
+      {"retailer":"Pointek","amountNgn":335500,"url":"https://www.pointekonline.com/product-category/mobile-phones/xiaomi/"},
+      {"retailer":"Jumia Xiaomi Store","amountNgn":319386,"url":"https://www.jumia.com.ng/mlp-xiaomi-store/"}
+    ],
+    "LT-37": [
+      {"retailer":"SLOT","amountNgn":429900,"url":"https://slot.ng/categories/redmi-note-17-series"},
+      {"retailer":"Pointek","amountNgn":429900,"url":"https://www.pointekonline.com/product/redmi-note-17-8gb-256gb/"},
+      {"retailer":"Jumia Xiaomi Store","amountNgn":399996,"url":"https://www.jumia.com.ng/mlp-xiaomi-store/"}
+    ],
+    "LT-39": [
+      {"retailer":"SLOT","amountNgn":639500,"url":"https://slot.ng/categories/redmi-note-17-series"},
+      {"retailer":"Pointek","amountNgn":639500,"url":"https://www.pointekonline.com/product-category/mobile-phones/xiaomi/"},
+      {"retailer":"Jumia Xiaomi Store","amountNgn":607829,"url":"https://www.jumia.com.ng/xiaomi-redmi-note-17-pro-5g-6.83-8gb-512gb-dual-sim-8340mah-fhd-amoled-display-satin-orange-420423217.html"}
+    ],
+    "LT-40": [
+      {"retailer":"SLOT","amountNgn":766400,"url":"https://slot.ng/categories/xiaomi"},
+      {"retailer":"Pointek","amountNgn":766400,"url":"https://www.pointekonline.com/product-category/mobile-phones/xiaomi/"},
+      {"retailer":"Konga","amountNgn":754000,"url":"https://www.konga.com/product/xiaomi-redmi-note-17-pro-max-8gb-ram-512gb-rom-10000mah-black-7059719"}
+    ],
+    "LT-43": [
+      {"retailer":"SLOT","amountNgn":155000,"url":"https://slot.ng/products/poco-c71-4gb-64gb"},
+      {"retailer":"Jumia POCO Store","amountNgn":163482,"url":"https://www.jumia.com.ng/mlp-poco-store/"}
+    ],
+    "LT-44": [
+      {"retailer":"SLOT","amountNgn":193900,"url":"https://slot.ng/brands/poco"},
+      {"retailer":"Jumia","amountNgn":164999,"url":"https://www.jumia.com.ng/smartphones/poco/"},
+      {"retailer":"Konga","amountNgn":169999,"url":"https://www.konga.com/category/smartphones-7539?color=Not+Applicable&is_pay_on_delivery=1"}
+    ],
+    "LT-52": [
+      {"retailer":"Konga","amountNgn":600000,"url":"https://www.konga.com/product/xiaomi-poco-x8-pro-5g-6-59-256gb-rom-8gb-ram-dual-sim-fingerprint-6500mah-green-6987561"},
+      {"retailer":"Jumia","amountNgn":670000,"url":"https://www.jumia.com.ng/android-phones/poco/"}
+    ],
+    "LT-54": [
+      {"retailer":"Konga","amountNgn":850000,"url":"https://www.konga.com/product/xiaomi-poco-x8-pro-max-5g-6-83-512gb-rom-12gb-ram-dual-sim-fingerprint-8500mah-blue-7000989"},
+      {"retailer":"Jumia","amountNgn":850000,"url":"https://www.jumia.com.ng/mobile-phones/poco/"}
+    ],
+    "LT-58": [
+      {"retailer":"Konga","amountNgn":1200000,"url":"https://www.konga.com/product/xiaomi-poco-f8-ultra-5g-6-9-512gb-rom-16gb-ram-dual-sim-fingerprint-6500mah-black-6903226"},
+      {"retailer":"Jumia","amountNgn":1350000,"url":"https://www.jumia.com.ng/f8-ultra-5g-6.9-512gb-rom-16gb-ram-dual-sim-6500mah-black-poco-mpg12089831.html"}
+    ]
+  }
+}
