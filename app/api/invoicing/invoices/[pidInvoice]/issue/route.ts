@@ -4,6 +4,7 @@ import { canAdminAccessInvoiceCreatedBy, createOrGetInvoiceAccessToken, ensureIn
 import { sendInvoiceIssuedNotification } from '@/lib/notifications/invoicing';
 import { getCustomerInvoiceBaseUrl } from '../../../_lib/customerInvoiceBaseUrl';
 import { parseInvoiceLinkedRequestId } from '@/lib/invoiceLinkedService';
+import { randomUUID } from 'node:crypto';
 import { createInvoicePdfBuffer, invoicePdfFilename } from '@/lib/invoicing/invoicePdf';
 import { loadInvoiceDocument } from '@/lib/invoicing/loadInvoiceDocument';
 
@@ -38,6 +39,20 @@ export async function POST(
     }
 
     const linkedService = parseInvoiceLinkedRequestId(existing.linkedRequestId);
+    if (linkedService.type === 'wholesale-carton') {
+      const requests = await prisma.$queryRaw<Array<{pidUser:string;status:string;invoiceId:string|null;acceptedQuoteVersion:number|null}>>`
+        SELECT pidUser,status,invoiceId,acceptedQuoteVersion FROM wholesale_carton_requests WHERE id=${linkedService.id}`;
+      const carton = requests[0];
+      if (!carton || carton.pidUser !== existing.pidUser || carton.invoiceId !== pidInvoice ||
+          carton.status !== 'INVOICE_DRAFT' || !carton.acceptedQuoteVersion) {
+        return NextResponse.json({ statusx: 'ERROR', message: 'Wholesale request is not ready for invoicing.' }, { status: 409 });
+      }
+      const quotes = await prisma.$queryRaw<Array<{grandTotalNgn:string;status:string}>>`
+        SELECT grandTotalNgn,status FROM wholesale_carton_quotes WHERE requestId=${linkedService.id} AND version=${carton.acceptedQuoteVersion}`;
+      if (quotes[0]?.status !== 'ACCEPTED' || Number(quotes[0].grandTotalNgn) !== Number(existing.grandTotal)) {
+        return NextResponse.json({ statusx: 'ERROR', message: 'Invoice total must match the customer-approved wholesale quote.' }, { status: 409 });
+      }
+    }
     if (linkedService.type === 'corporate-gift') {
       if (!existing.pidQuotation) {
         return NextResponse.json({ statusx: 'ERROR', message: 'Create and send a linked quotation before issuing this corporate sourcing invoice.' }, { status: 400 });
@@ -80,6 +95,11 @@ export async function POST(
         where: { pidShippingOnly: linkedService.id },
         data: { status: 'invoiced', updatedAt: new Date() },
       });
+    }
+    if (linkedService.type === 'wholesale-carton') {
+      await prisma.$executeRaw`UPDATE wholesale_carton_requests SET status='INVOICED',updatedAt=NOW(3) WHERE id=${linkedService.id} AND invoiceId=${pidInvoice}`;
+      await prisma.$executeRaw`INSERT INTO wholesale_carton_events (id,requestId,actorType,actorId,eventType,detail)
+        VALUES (${randomUUID()},${linkedService.id},'ADMIN',${admin.pidUser},'INVOICE_ISSUED',${JSON.stringify({pidInvoice,invoiceNumber:updated.invoiceNumber})})`;
     }
 
     await writeAuditLog({

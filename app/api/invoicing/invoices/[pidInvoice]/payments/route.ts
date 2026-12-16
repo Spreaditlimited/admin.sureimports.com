@@ -13,6 +13,7 @@ import {
 import { getCustomerInvoiceBaseUrl } from '../../../_lib/customerInvoiceBaseUrl';
 import { sendReceiptNotification } from '@/lib/notifications/invoicing';
 import { parseInvoiceLinkedRequestId } from '@/lib/invoiceLinkedService';
+import { markWholesaleCartonPaid } from '@/lib/wholesaleCartonLifecycle';
 import { appendBusinessName, getUserBusinessName } from '@/lib/userBusinessName';
 import { recordPaidShippingCommission } from '@/lib/affiliate/shippingCommissions';
 import { sendAffiliateAccountNotification } from '@/lib/affiliate/emailNotifications';
@@ -174,6 +175,9 @@ export async function POST(
             where: { pidShippingOnly: linkedService.id },
             data: { status: 'paid', updatedAt: new Date() },
           });
+        }
+        if (linkedService.type === 'wholesale-carton') {
+          await markWholesaleCartonPaid(tx, linkedService.id, pidInvoice);
         }
       }
 

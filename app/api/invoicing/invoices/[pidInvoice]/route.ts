@@ -183,6 +183,7 @@ export async function PATCH(
 
     const existing = await prisma.invoices.findUnique({ where: { pidInvoice }, include: { items: true } });
     if (existing?.linkedRequestId?.startsWith('vehicle:')) return NextResponse.json({ message: 'Vehicle quotations are fixed order snapshots. Manage this order in the Vehicles workspace.' }, { status: 409 });
+    if (existing?.linkedRequestId?.startsWith('wholesale-carton:')) return NextResponse.json({ message: 'This invoice is fixed to the customer-approved wholesale quote. Create a new quote if pricing changes.' }, { status: 409 });
     if (!existing) {
       return NextResponse.json({ statusx: 'ERROR', message: 'Invoice not found' }, { status: 404 });
     }

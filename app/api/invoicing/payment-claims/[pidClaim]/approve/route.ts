@@ -19,6 +19,7 @@ import {
   unauthorized,
 } from "../../../_lib/invoicing";
 import { parseInvoiceLinkedRequestId } from "@/lib/invoiceLinkedService";
+import { markWholesaleCartonPaid } from "@/lib/wholesaleCartonLifecycle";
 import { getCustomerInvoiceBaseUrl } from "../../../_lib/customerInvoiceBaseUrl";
 import { sendReceiptNotification } from "@/lib/notifications/invoicing";
 import {
@@ -197,6 +198,9 @@ export async function POST(
               where: { pidShippingOnly: linkedService.id },
               data: { status: "paid", updatedAt: new Date() },
             });
+          }
+          if (linkedService.type === "wholesale-carton") {
+            await markWholesaleCartonPaid(tx, linkedService.id, claim.pidInvoice);
           }
         }
 

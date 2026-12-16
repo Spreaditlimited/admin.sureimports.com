@@ -6,6 +6,7 @@ import { invoicePayPalEnvironment, invoicePayPalRequest } from '@/lib/invoicing/
 import { confirmInvoicePayPalCheckout } from '@/lib/invoicing/paypalCheckout';
 import { notifyInvoicePayPalPayment } from '@/lib/invoicing/paypalNotifications';
 import { reverseAffiliateConversions } from '@/lib/affiliate/reversals';
+import { reconcileWholesaleCartonInvoice } from '@/lib/wholesaleCartonLifecycle';
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
@@ -29,6 +30,7 @@ export async function POST(request: Request) {
     const checkout = rows[0];
     if (event === 'CHECKOUT.ORDER.APPROVED' || event === 'PAYMENT.CAPTURE.COMPLETED') {
       const result = await confirmInvoicePayPalCheckout(checkout.id);
+      if (result.status === 'PAID') await reconcileWholesaleCartonInvoice(checkout.pidInvoice);
       if (result.status === 'PAID') after(() => notifyInvoicePayPalPayment(checkout.id));
     } else if (['PAYMENT.CAPTURE.REFUNDED', 'PAYMENT.CAPTURE.REVERSED'].includes(event) || event === 'CUSTOMER.DISPUTE.CREATED') {
       // Preserve the original invoice/receipt for audit. Refund allocation and

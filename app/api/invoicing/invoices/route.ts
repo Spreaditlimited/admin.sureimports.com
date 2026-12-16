@@ -265,6 +265,10 @@ export async function POST(request: NextRequest) {
       ? encodeShippingOnlyLinkedRequestId(String(linkedShippingOnlyId))
       : linkedRequestId;
 
+    if (String(normalizedLinkedRequestId || '').startsWith('wholesale-carton:')) {
+      return NextResponse.json({ statusx: 'ERROR', message: 'Create wholesale invoices from the accepted carton request.' }, { status: 409 });
+    }
+
     if (normalizedLinkedRequestId && !linkedShippingOnlyId) {
       const gift = await prisma.corporate_gift_request.findUnique({
         where: { pidRequest: normalizedLinkedRequestId },

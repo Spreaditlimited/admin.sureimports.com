@@ -4,6 +4,7 @@ import { invoicePayPalEnvironment, invoicePayPalRequest } from './paypalClient';
 import { assertInvoicePayPalOrder, invoiceMatchesPayPalQuote, invoicePayPalAmountMinor } from './paypalPolicy';
 import { createUniqueReceiptNumber, derivePaymentStatus } from '@/app/api/invoicing/_lib/invoicing';
 import { parseInvoiceLinkedRequestId } from '@/lib/invoiceLinkedService';
+import { markWholesaleCartonPaid } from '@/lib/wholesaleCartonLifecycle';
 import { recordPaidShippingCommission } from '@/lib/affiliate/shippingCommissions';
 
 type Checkout = {
@@ -116,6 +117,7 @@ export async function confirmInvoicePayPalCheckout(checkoutId: string, accessTok
         const linked = parseInvoiceLinkedRequestId(invoice.linkedRequestId);
         if (linked.type === 'shipping-only') await tx.shipping_only.updateMany({ where: { pidShippingOnly: linked.id }, data: { status: 'paid', updatedAt: now } });
         if (linked.type === 'corporate-gift') await tx.corporate_gift_request.updateMany({ where: { pidRequest: linked.id }, data: { status: 'Paid' } });
+        if (linked.type === 'wholesale-carton') await markWholesaleCartonPaid(tx, linked.id, invoice.pidInvoice);
         await recordPaidShippingCommission(tx, { pidInvoice: invoice.pidInvoice, grossAmount: invoice.grandTotal });
       }
     }

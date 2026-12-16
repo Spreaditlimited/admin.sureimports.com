@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import offers from '@/lib/wholesale-phone-offers.json';
 import NegotiationWatchlist from './NegotiationWatchlist';
+import Link from 'next/link';
 
 type Offer=typeof offers[number];
 type Pricing={draftAllowanceNgn:string;draftMarkupNgn:string;publishedRateNgnPerUsd:string|null;publishedAllowanceNgn:string|null;publishedMarkupNgn:string|null;publishedAt:string|null};
@@ -36,7 +37,7 @@ export default function WholesaleManager({initialRate}:{initialRate:number}){
  const live=settings.publishedAt?cart(Number(publishedOverride||sourcePrice),Number(settings.publishedRateNgnPerUsd),Number(settings.publishedAllowanceNgn),Number(settings.publishedMarkupNgn)):null;
  async function call(url:string,method:string,body?:unknown){setBusy(true);setNotice('');try{const response=await fetch(url,{method,headers:body?{'content-type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined});const data=await response.json();setNotice(data.message||'Saved.');if(response.ok)await load();return response.ok}catch{setNotice('Could not reach the admin service.');return false}finally{setBusy(false)}}
  return <div className="space-y-6">
-  <div className="px-1"><p className="text-xs font-bold uppercase tracking-[.16em] text-primary">Store management</p><h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">Wholesale phone shop</h1><p className="mt-1 text-sm text-muted-foreground">Manage supplier-based prices. Nigerian retail comparisons and negotiation flags stay inside admin.</p></div>
+  <div className="flex flex-wrap items-start justify-between gap-4 px-1"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-primary">Store management</p><h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">Wholesale phone shop</h1><p className="mt-1 text-sm text-muted-foreground">Manage supplier-based prices. Nigerian retail comparisons and negotiation flags stay inside admin.</p></div><Link href="/dashboard/store/wholesale/requests" className="rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground">Carton requests</Link></div>
   {notice&&<div role="status" className="rounded-xl border border-border bg-card px-4 py-3 text-sm">{notice}</div>}
   <NegotiationWatchlist rate={rate} allowanceNgn={Number(settings.draftAllowanceNgn)} markupNgn={Number(settings.draftMarkupNgn)} overrides={overrides} benchmarks={benchmarks} />
   <section className="rounded-xl border border-border bg-card p-5 shadow-soft"><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-semibold">Wholesale pricing review</h2><p className="mt-1 text-sm text-muted-foreground">The public shop uses the last published snapshot. Saving a draft does not change customer prices.</p></div><span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">{settings.publishedAt?'Published '+new Date(settings.publishedAt).toLocaleDateString('en-GB'):'No reviewed price yet'}</span></div>
