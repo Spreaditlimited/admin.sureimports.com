@@ -1,5 +1,5 @@
 // app/api/upload/route.ts
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '@/lib/prisma';
 import { random } from 'lodash';
 import getFileExt from '@/app/utils/fileExt'
 import fileFilter from '@/app/utils/fileFilter'
@@ -8,7 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { generateSlug } from '@/app/utils/slugGenerator'
 import bcrypt from "bcryptjs"
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 
 //export async function POST(request: Request) {

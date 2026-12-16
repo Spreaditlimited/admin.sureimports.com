@@ -1,9 +1,9 @@
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '@/lib/prisma';
 import { NextResponse } from 'next/server';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 import { lockShopRate, syncRmbShopPrices } from '@/lib/shop/rmb-pricing.mjs';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 
 export async function PUT(request: Request) {

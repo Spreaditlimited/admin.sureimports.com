@@ -14,6 +14,12 @@ function databaseUrlWithAbsoluteCertificate(value: string | undefined) {
 
 const datasourceUrl = databaseUrlWithAbsoluteCertificate(process.env.DATABASE_URL)
 
+export function createPrismaClient() {
+  return new PrismaClient({
+    ...(datasourceUrl ? { datasources: { db: { url: datasourceUrl } } } : {}),
+  })
+}
+
 export const prisma =
   globalForPrisma.prisma ||
   new PrismaClient({

@@ -47,6 +47,8 @@ interface EditProductProps {
   rmbPricing?: { supplierRmb: number; markupRmb: number; rate: number }
 }
 
+const knownBrands = ['hp', 'dell', 'asus', 'acer', 'lenovo', 'apple', 'samsung', 'google', 'microsoft'];
+
 export const EditProductPage: React.FC<EditProductProps> = ({ product, rmbPricing, rate }) => {
     const [rmbEnabled, setRmbEnabled] = useState(Boolean(rmbPricing));
     const useRmb = Boolean(rmbPricing) || rmbEnabled;
@@ -63,7 +65,10 @@ export const EditProductPage: React.FC<EditProductProps> = ({ product, rmbPricin
     const [pidProduct, setPidProduct] = useState(product.pidProduct);
     const [productName, setProductName] = useState(product.productName);
     const [productCategory, setProductCategory] = useState(product.productCategory);
-    const [productBrand, setProductBrand] = useState(product.productBrand);
+    const [productBrand, setProductBrand] = useState(() => {
+        const normalized = product.productBrand?.trim().toLowerCase();
+        return knownBrands.includes(normalized) ? normalized : product.productBrand;
+    });
     const [productPrice, setProductPrice] = useState(product.productPrice);
     const [productMOQ, setProductMOQ] = useState(product.productMOQ);
     const [affiliatePayout, setAffiliatePayout] = useState(product.affiliatePayout);
@@ -179,6 +184,9 @@ export const EditProductPage: React.FC<EditProductProps> = ({ product, rmbPricin
                                 <option value="samsung">SAMSUNG</option>
                                 <option value="google">GOOGLE</option>
                                 <option value="microsoft">MICROSOFT</option>
+                                {!knownBrands.includes(productBrand) && productBrand && (
+                                    <option value={productBrand}>{productBrand}</option>
+                                )}
                             </select>
                         </div>
                     </div>

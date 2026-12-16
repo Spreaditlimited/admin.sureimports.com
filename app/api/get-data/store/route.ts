@@ -1,5 +1,5 @@
 // app/api/upload/route.ts
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '@/lib/prisma';
 import { random } from 'lodash';
 import getFileExt from '@/app/utils/fileExt';
 import fileFilter from '@/utils/fileFilter';
@@ -7,7 +7,7 @@ import randomGenerator from '@/lib/helpers/randomGenerator';
 import { NextRequest, NextResponse } from 'next/server';
 import { generateSlug } from '@/utils/slugGenerator';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 function normalizeStoreProductImage(value: unknown) {
   if (typeof value !== 'string') return null;

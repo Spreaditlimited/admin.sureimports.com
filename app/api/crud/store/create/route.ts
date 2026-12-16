@@ -1,5 +1,5 @@
 // app/api/upload/route.ts
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '@/lib/prisma';
 import { random } from 'lodash';
 import getFileExt from '@/app/utils/fileExt'
 import fileFilter from '@/app/utils/fileFilter'
@@ -12,7 +12,7 @@ import { uploadBufferToCloudinary } from '@/lib/cloudinary/upload';
 import { createStoreWithRmbPricing, parseRmbSource } from '@/lib/shop/rmb-pricing.mjs';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 
 export async function POST(request: Request) {

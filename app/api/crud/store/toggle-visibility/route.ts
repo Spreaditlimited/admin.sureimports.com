@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '@/lib/prisma';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 export async function PATCH(request: NextRequest) {
   try {
