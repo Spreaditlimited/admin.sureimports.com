@@ -12,7 +12,7 @@ export async function POST(request:Request,context:{params:Promise<{id:string;qu
  const {id,quoteId}=await context.params;
  const row=await getCartonRequest(id);
  if(!row)return NextResponse.json({message:'Request not found.'},{status:404});
- if(['INVOICE_REQUESTED','INVOICED','PAYMENT_PENDING','PAID','PROCESSING','SHIPPED','COMPLETED','CANCELLED'].includes(row.status))return NextResponse.json({message:'Request can no longer be repriced.'},{status:409});
+ if(row.invoiceId||['INVOICE_DRAFT','INVOICED','PAYMENT_PENDING','PAID','PROCESSING','SHIPPED','COMPLETED','CANCELLED'].includes(row.status))return NextResponse.json({message:'Request can no longer be repriced.'},{status:409});
  const quotes=await prisma.$queryRaw<Array<{version:number;status:string;grandTotalNgn:string}>>`SELECT version,status,grandTotalNgn FROM wholesale_carton_quotes WHERE id=${quoteId} AND requestId=${id}`;
  const quote=quotes[0];if(!quote||quote.status!=='DRAFT')return NextResponse.json({message:'Draft quote not found.'},{status:404});
  return sendDraftQuote({id,quoteId,version:quote.version,requestNumber:row.requestNumber,customerEmail:row.customerEmail,customerName:row.customerName,grandTotalNgn:Number(quote.grandTotalNgn),adminId:access.admin.pidUser});

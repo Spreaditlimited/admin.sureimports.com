@@ -22,7 +22,7 @@ export async function POST(request:Request,context:{params:Promise<{id:string}>}
  try{
   const requestRow=await getCartonRequest(id);
   if(!requestRow)return NextResponse.json({message:'Request not found.'},{status:404});
-  if(['INVOICE_REQUESTED','INVOICED','PAYMENT_PENDING','PAID','PROCESSING','SHIPPED','COMPLETED','CANCELLED'].includes(requestRow.status))return NextResponse.json({message:'This request cannot be repriced in its current stage.'},{status:409});
+  if(requestRow.invoiceId||['INVOICE_DRAFT','INVOICED','PAYMENT_PENDING','PAID','PROCESSING','SHIPPED','COMPLETED','CANCELLED'].includes(requestRow.status))return NextResponse.json({message:'This request cannot be repriced in its current stage.'},{status:409});
   const selected=parseJson<CartonLine[]>(requestRow.selections);
   const supplier=parseJson<SupplierLine[]>(requestRow.supplierSnapshot);
   if(input.supplierUsd.length!==selected.length||supplier.length!==selected.length)return NextResponse.json({message:'Enter one supplier price for each carton row.'},{status:400});
@@ -38,8 +38,8 @@ export async function POST(request:Request,context:{params:Promise<{id:string}>}
   const {phoneTotalNgn,grandTotalNgn}=calculated;
   const quoteId=randomUUID();
   const version=await prisma.$transaction(async tx=>{
-   const locked=await tx.$queryRaw<Array<{status:string}>>`SELECT status FROM wholesale_carton_requests WHERE id=${id} FOR UPDATE`;
-   if(!locked[0]||['INVOICE_REQUESTED','INVOICED','PAYMENT_PENDING','PAID','PROCESSING','SHIPPED','COMPLETED','CANCELLED'].includes(locked[0].status))throw Error('Request changed while preparing the quote');
+   const locked=await tx.$queryRaw<Array<{status:string;invoiceId:string|null}>>`SELECT status,invoiceId FROM wholesale_carton_requests WHERE id=${id} FOR UPDATE`;
+   if(!locked[0]||locked[0].invoiceId||['INVOICE_DRAFT','INVOICED','PAYMENT_PENDING','PAID','PROCESSING','SHIPPED','COMPLETED','CANCELLED'].includes(locked[0].status))throw Error('Request changed while preparing the quote');
    const draft=await tx.$queryRaw<Array<{id:string}>>`SELECT id FROM wholesale_carton_quotes WHERE requestId=${id} AND status='DRAFT' LIMIT 1`;
    if(draft.length)throw Error('A draft quote already exists. Send or resolve it before making another.');
    const rows=await tx.$queryRaw<Array<{nextVersion:number}>>`SELECT COALESCE(MAX(version),0)+1 AS nextVersion FROM wholesale_carton_quotes WHERE requestId=${id}`;
@@ -59,8 +59,11 @@ export async function sendDraftQuote(input:{id:string;quoteId:string;version:num
   `<p>Hello ${input.customerName.replace(/[&<>"']/g,'')},</p><p>Your carton review is complete. The proposed total including delivery is ₦${input.grandTotalNgn.toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})}. Review the itemised quote in your account and explicitly approve it before we issue an invoice.</p><p><a href="${base}/dashboard/orders?view=wholesale">Review and respond</a></p>`);}
  catch(error){console.error('Wholesale quote email failed',{id:input.id,version:input.version,error});return NextResponse.json({message:'Quote saved as a draft, but email failed. Retry sending from this request.',draftQuoteId:input.quoteId},{status:502})}
  await prisma.$transaction(async tx=>{
-  await tx.$queryRaw`SELECT id FROM wholesale_carton_requests WHERE id=${input.id} FOR UPDATE`;
-  await tx.$executeRaw`UPDATE wholesale_carton_quotes SET status='SUPERSEDED' WHERE requestId=${input.id} AND status='SENT'`;
+  const requestRows=await tx.$queryRaw<Array<{invoiceId:string|null;status:string}>>`SELECT invoiceId,status FROM wholesale_carton_requests WHERE id=${input.id} FOR UPDATE`;
+  if(!requestRows[0]||requestRows[0].invoiceId||['INVOICE_DRAFT','INVOICED','PAID','PROCESSING','SHIPPED','COMPLETED','CANCELLED'].includes(requestRows[0].status))throw Error('Request changed before the quote could be published.');
+  const draft=await tx.$queryRaw<Array<{status:string}>>`SELECT status FROM wholesale_carton_quotes WHERE id=${input.quoteId} AND requestId=${input.id} FOR UPDATE`;
+  if(draft[0]?.status!=='DRAFT')throw Error('The quote draft was already sent or discarded.');
+  await tx.$executeRaw`UPDATE wholesale_carton_quotes SET status='SUPERSEDED' WHERE requestId=${input.id} AND status IN ('SENT','ACCEPTED')`;
   await tx.$executeRaw`UPDATE wholesale_carton_quotes SET status='SENT',sentAt=NOW(3) WHERE id=${input.quoteId} AND status='DRAFT'`;
   await tx.$executeRaw`UPDATE wholesale_carton_requests SET status='QUOTE_SENT',currentQuoteVersion=${input.version},acceptedQuoteVersion=NULL,updatedAt=NOW(3) WHERE id=${input.id}`;
   await tx.$executeRaw`INSERT INTO wholesale_carton_events (id,requestId,actorType,actorId,eventType,detail) VALUES (${randomUUID()},${input.id},'ADMIN',${input.adminId},'QUOTE_SENT',${JSON.stringify({version:input.version,grandTotalNgn:input.grandTotalNgn})})`;
