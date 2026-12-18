@@ -731,6 +731,9 @@ model payments {
   xStatus         String?
   createdAt       DateTime? @default(now())
   updatedAt       DateTime?
+  @@index([createdAt])
+  @@index([txID])
+
 }
 
 model debits {
@@ -1783,6 +1786,8 @@ model payment_ledger_entries {
   @@index([customerReference, occurredAt])
   @@index([providerReference])
   @@index([processingStatus, updatedAt])
+  @@index([sourceSystem, occurredAt])
+
 }
 
 model payment_ledger_events {
@@ -2300,6 +2305,8 @@ model invoice_payment_claims {
   @@index([pidUser])
   @@index([status])
   @@index([claimedAt])
+  @@index([status, claimedAt])
+
 }
 
 model invoice_items {

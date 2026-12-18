@@ -1,15 +1,12 @@
-import FinancialsTable from './components/FinancialsTable';
-
-export default function FinancialsPage() {
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-1 px-1">
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">Financials</h1>
-        <p className="text-sm text-muted-foreground">
-          Unified payment ledger across legacy payments, invoice payments, and pending invoice claims.
-        </p>
-      </div>
-      <FinancialsTable />
-    </div>
-  );
+import FinancialsTable from "./components/FinancialsTable";
+import { isPaymentPeriod } from "@/lib/financials/payment-policy";
+export default async function FinancialsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ period?: string }>;
+}) {
+  const { period } = await searchParams;
+  const initialPeriod =
+    period && isPaymentPeriod(period) && period !== "custom" ? period : "all";
+  return <FinancialsTable initialPeriod={initialPeriod} />;
 }

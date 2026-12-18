@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     }
 
     const user = await prisma.admin.findUnique({ where: { userEmail } });
-    if (!user) {
+    if (!user || typeof user.userPassword !== "string" || !user.userPassword) {
       return NextResponse.json(
         { message: "Invalid credentials" },
         { status: 401 },
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
 
     const isPasswordValid = await bcrypt.compare(
       userPassword,
-      user.userPassword as string,
+      user.userPassword,
     );
     if (!isPasswordValid) {
       return NextResponse.json(
