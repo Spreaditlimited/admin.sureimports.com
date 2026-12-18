@@ -74,7 +74,7 @@ export const EditProductPage: React.FC<EditProductProps> = ({ product, rmbPricin
     const [productMOQ, setProductMOQ] = useState(product.productMOQ);
     const [affiliatePayout, setAffiliatePayout] = useState(product.affiliatePayout);
     const [superAffiliatePayout, setSuperAffiliatePayout] = useState(product.superAffiliatePayout);
-    const [productCondition, setProductCondition] = useState(product.productCondition);
+    const [productCondition, setProductCondition] = useState(product.productCondition === 'REFURBISHED' ? 'PRE_OWNED' : product.productCondition);
     const [warrantyPeriod, setWarrantyPeriod] = useState(product.warrantyPeriod);
     const [productDescription, setProductDescription] = useState(product.productDescription);
     const [productFeatures, setProductFeatures] = useState(product.productFeature);
@@ -281,8 +281,7 @@ export const EditProductPage: React.FC<EditProductProps> = ({ product, rmbPricin
                             className="w-full px-3 py-2.5 text-sm border border-input rounded-md bg-background focus:ring-2 focus:ring-ring"
                         >
                             <option value="BRAND_NEW">Brand New</option>
-                            <option value="PRE_OWNED">Pre-Owned</option>
-                            <option value="REFURBISHED">Refurbished</option>
+                            <option value="PRE_OWNED">Pre-owned</option>
                             <option value="OPEN_BOX">Open Box</option>
                         </select>
                     </div>

@@ -96,7 +96,7 @@ async function updateListing(request: Request) {
 
     affiliatePayout: parseFloat(affiliatePayout),
     superAffiliatePayout: parseFloat(superAffiliatePayout),
-    productCondition: productCondition,
+    productCondition: productCondition === 'REFURBISHED' ? 'PRE_OWNED' : productCondition,
     warrantyPeriod: warrantyPeriod,
 
     updatedAt: new Date(),

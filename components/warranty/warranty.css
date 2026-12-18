@@ -509,3 +509,32 @@
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
+
+.wc-fez-panel > .wc-actions {
+  margin-top: 0.75rem;
+}
+.wc-fez-panel h4 {
+  font-weight: 700;
+  font-size: 1.05rem;
+  margin-bottom: 0.75rem;
+}
+.wc-fez-job {
+  border-top: 1px solid hsl(var(--border));
+  margin-top: 1rem;
+  padding-top: 1rem;
+  overflow-wrap: anywhere;
+}
+.wc-fez-job > * + * {
+  margin-top: 0.75rem;
+}
+.wc-fez-panel fieldset {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.wc-fez-panel .si-button {
+  white-space: normal;
+  height: auto;
+  min-height: 44px;
+  text-align: center;
+}

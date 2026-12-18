@@ -105,6 +105,7 @@ export function warrantyEndpoints(db: PrismaClient, resolve: WarrantyResolver) {
         notificationsEnabled:
           process.env.WARRANTY_NOTIFICATIONS_ENABLED === '1',
         videoEnabled: process.env.WARRANTY_VIDEO_ENABLED === '1',
+        fezEnabled: process.env.WARRANTY_FEZ_ENABLED === '1',
       })),
     purchases: (request: Request) =>
       warrantyRun(request, resolve, async (actor) => ({

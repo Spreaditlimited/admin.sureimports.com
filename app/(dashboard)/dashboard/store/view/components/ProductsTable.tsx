@@ -235,7 +235,7 @@ export default function ProductsTable() {
             <select value={condition} onChange={(e) => { setCondition(e.target.value); setPage(1); }} className="w-full px-3 py-2 text-xs border border-input rounded bg-background">
               <option value="">Condition All</option>
               <option value="BRAND_NEW">Brand New</option>
-              <option value="REFURBISHED">Refurbished</option>
+              <option value="PRE_OWNED">Pre-owned</option>
             </select>
           </div>
           <div className="space-y-1.5">

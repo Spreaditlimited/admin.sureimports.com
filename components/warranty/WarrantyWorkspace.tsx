@@ -1,4 +1,5 @@
 'use client';
+import FezWarrantyPanel from './FezWarrantyPanel';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -266,7 +267,9 @@ export default function WarrantyWorkspace({
     [dirty, setDirty] = useState(false),
     [staff, setStaff] = useState<Staff[]>([]),
     [canEdit, setCanEdit] = useState(!admin),
-    [sendingEnabled, setSendingEnabled] = useState(false);
+    [sendingEnabled, setSendingEnabled] = useState(false),
+    [fezEnabled, setFezEnabled] = useState(false),
+    [videoEnabled, setVideoEnabled] = useState(false);
   const selectedRef = useRef('');
   async function loadList() {
     const data = await api(base + '/claims');
@@ -274,6 +277,8 @@ export default function WarrantyWorkspace({
     setCanEdit(data.canEdit);
     setStaff(data.staff || []);
     setSendingEnabled(data.notificationsEnabled);
+    setFezEnabled(data.fezEnabled);
+    setVideoEnabled(data.videoEnabled);
   }
   async function loadCase(id: string) {
     const data = await api(base + '/claims/' + id);
@@ -647,6 +652,7 @@ export default function WarrantyWorkspace({
                       </label>
                     )}
                     {detail.canEdit &&
+                      videoEnabled &&
                       !terminal(detail.claim.stage) &&
                       !detail.files.some(
                         (file) => file.resourceType === 'video',
@@ -840,6 +846,19 @@ export default function WarrantyWorkspace({
                       require agreement.
                     </p>
                   </section>
+                  {admin && fezEnabled && (
+                    <section data-si-card="" className="wc-card">
+                      <FezWarrantyPanel
+                        claimId={detail.claim.id}
+                        stage={detail.claim.stage}
+                        canEdit={detail.canEdit}
+                        revision={detail.claim.revision}
+                        onRefresh={async () => {
+                          await Promise.all([loadCase(selected), loadList()]);
+                        }}
+                      />
+                    </section>
+                  )}
                   {admin && (
                     <AdminActions
                       key={detail.claim.id + ':' + detail.claim.revision}

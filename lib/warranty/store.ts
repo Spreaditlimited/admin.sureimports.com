@@ -407,6 +407,19 @@ export function warrantyStore(db: PrismaClient) {
             409,
             'This case has changed. Reload before saving.',
           );
+        if (
+          process.env.WARRANTY_FEZ_ENABLED === '1' &&
+          !['note', 'reply', 'assign'].includes(action)
+        ) {
+          const [booking] = await tx.$queryRaw<
+            Array<{ id: string }>
+          >`SELECT id FROM warranty_fez_jobs WHERE claimId=${id} AND status IN ('BOOK_QUEUED','BOOKING','UNCERTAIN') LIMIT 1`;
+          if (booking)
+            throw new WarrantyError(
+              409,
+              'A Fez booking is queued or needs reconciliation. Resolve that request before changing costs, eligibility, shipments or stages.',
+            );
+        }
         const e = await entitlement(tx, c.entitlementId);
         const note = () => text(input.note, 'case update', 4000, 10);
         let internal = false,

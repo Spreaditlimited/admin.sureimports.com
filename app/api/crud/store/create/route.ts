@@ -126,7 +126,7 @@ export async function POST(request: Request) {
 
         affiliatePayout: parseFloat(affiliatePayout),
         superAffiliatePayout: parseFloat(superAffiliatePayout),
-        productCondition: productCondition,
+        productCondition: productCondition === 'REFURBISHED' ? 'PRE_OWNED' : productCondition,
         warrantyPeriod: warrantyPeriod,
 
         createdAt: new Date(),

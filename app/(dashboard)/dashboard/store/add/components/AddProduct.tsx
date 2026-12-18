@@ -245,8 +245,7 @@ const Page = ({ rate }: { rate: number }) => {
                         >
                             <option value="">Select Condition</option>
                             <option value="BRAND_NEW">Brand New</option>
-                            <option value="PRE_OWNED">Pre-Owned</option>
-                            <option value="REFURBISHED">Refurbished</option>
+                            <option value="PRE_OWNED">Pre-owned</option>
                             <option value="OPEN_BOX">Open Box</option>
                         </select>
                     </div>
