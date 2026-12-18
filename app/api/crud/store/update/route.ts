@@ -1,3 +1,6 @@
+import { parseListingContent, saveListingContent } from '@/lib/commerce-content/listing-store';
+import { listingKey } from '@/lib/commerce-content/listing';
+import { ContentConflict } from '@/lib/commerce-content/store';
 // app/api/upload/route.ts
 import { createPrismaClient } from '@/lib/prisma';
 import { random } from 'lodash';
@@ -14,11 +17,19 @@ import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 const prisma = createPrismaClient();
 
 
-export async function POST(request: Request) {
+async function updateListing(request: Request) {
         const access = await requireAdminServiceAccess('store_mgt', 'edit');
         if (!access.ok) return access.response;
 
+        if(request.headers.get('origin') !== new URL(request.url).origin) return NextResponse.json({message:'Use the admin listing form.'},{status:403});
         const formData = await request.formData();
+        let listingContent;
+        try { listingContent = parseListingContent(formData.get('listingContent')); }
+        catch { return NextResponse.json({statusx:'INVALID_INPUT',message:'Complete or reload the listing content before saving.'},{status:400}); }
+        for(const field of ['productDescription','productFeatures','productSpecification']) {
+          const value=formData.get(field);
+          if(typeof value!=='string'||!value.trim()||value.length>30000)return NextResponse.json({statusx:'INVALID_INPUT',message:'Provide the product overview, key features and specifications.'},{status:400});
+        }
         const productImage = formData.get('file') as File;
         const pidProduct = formData.get('pidProduct') as string;
         const productName = formData.get('productName') as string;
@@ -106,7 +117,7 @@ export async function POST(request: Request) {
   }
 
   if (imageStatus == 'NO') {
-    await prisma.$transaction((tx) => updateStoreWithRmbPricing(tx, pidProduct, updateData, rmbSource));
+    await prisma.$transaction(async tx => { await updateStoreWithRmbPricing(tx, pidProduct, updateData, rmbSource); await saveListingContent(tx, listingKey('retail', pidProduct), listingContent, access.admin.pidUser); });
 
     //RETURN SUCCESS CONTENT UPLOAD
     return NextResponse.json(
@@ -147,12 +158,12 @@ export async function POST(request: Request) {
         overwrite: true,
       });
 
-      await prisma.$transaction((tx) => updateStoreWithRmbPricing(tx, pidProduct, {
+      await prisma.$transaction(async tx => { await updateStoreWithRmbPricing(tx, pidProduct, {
           ...updateData,
           productImage: uploadResult.publicId,
           productImageType: fileType,
           productImageExt: fileExt,
-        }, rmbSource));
+        }, rmbSource); await saveListingContent(tx, listingKey('retail', pidProduct), listingContent, access.admin.pidUser); });
 
       //RETURN SUCCESS ON FILE UPLOAD
       return NextResponse.json(
@@ -160,12 +171,7 @@ export async function POST(request: Request) {
         { status: 200 },
       );
     } catch (error) {
-      //CATCH ANY ERRORS ON FAILED UPLOAD
-          return NextResponse.json(
-            { statusx:'IMAGE_UPLOAD_FAILED', message: 'Product Uploaded but failed image upload, please contact your admin for issue resolution. ERROR::' +
-              error,},
-            { status: 401 },
-          );
+      return NextResponse.json({statusx:'SAVE_FAILED',message:error instanceof ContentConflict ? error.message : 'The product could not be saved. Reload and retry; no partial listing was saved.'},{status:error instanceof ContentConflict || (error as {code?:string}).code==='P2002'?409:400});
     }
     ///////////// IMAGE UPLOAD TO R2 STOPS /////////////
   }
@@ -174,3 +180,5 @@ export async function POST(request: Request) {
 
   //END
 }
+
+export async function POST(request:Request){try{return await updateListing(request);}catch(error){return NextResponse.json({statusx:'SAVE_FAILED',message:error instanceof ContentConflict?error.message:'The product could not be saved. Reload and retry; no partial listing was saved.'},{status:error instanceof ContentConflict || (error as {code?:string}).code==='P2002'?409:400});}}

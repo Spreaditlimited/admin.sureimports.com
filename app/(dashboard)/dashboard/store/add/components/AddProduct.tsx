@@ -16,6 +16,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import ImageBox2 from '@/componentsx/ImageBox2';
+import ListingContentFields from '@/components/commerce/ListingContentFields';
 
 const Page = ({ rate }: { rate: number }) => {
     const [rmbEnabled, setRmbEnabled] = useState(false);
@@ -51,12 +52,15 @@ const Page = ({ rate }: { rate: number }) => {
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
+        const listingContent = new FormData(e.currentTarget).get('listingContent');
+        if (typeof listingContent !== 'string' || !listingContent) return toast.error('Wait for listing content to load before saving.');
         if (!file) return toast.error('Please select a product image');
         
         setIsLoading(true);
         const formData = new FormData();
         formData.append('file', file);
         formData.append('pidProduct', pidProduct);
+        formData.append('listingContent', listingContent);
         formData.append('productName', productName);
         formData.append('productCategory', productCategory);
         formData.append('productBrand', productBrand);
@@ -297,6 +301,7 @@ const Page = ({ rate }: { rate: number }) => {
                             <div className="space-y-1.5">
                                 <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Key Features</label>
                                 <textarea
+                                    required
                                     value={productFeatures}
                                     onChange={(e) => setProductFeatures(e.target.value)}
                                     rows={4}
@@ -305,12 +310,13 @@ const Page = ({ rate }: { rate: number }) => {
                                 />
                             </div>
                             <div className="space-y-1.5">
-                                <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Pay Small Small Details</label>
+                                <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Product specifications</label>
                                 <textarea
+                                    required
                                     value={productSpecification}
                                     onChange={(e) => setProductSpecification(e.target.value)}
                                     rows={4}
-                                    placeholder="Installment payment specifications..."
+                                    placeholder="Storage, memory, display, connectivity and other confirmed specifications..."
                                     className="w-full px-4 py-3 text-xs border border-input rounded-md bg-background resize-none focus:ring-2 focus:ring-ring"
                                 />
                             </div>
@@ -318,6 +324,8 @@ const Page = ({ rate }: { rate: number }) => {
                     </div>
                 </div>
             </div>
+
+            <ListingContentFields kind="retail" id={pidProduct} isNew/>
 
             {/* ACTION BAR */}
             <div className="flex flex-col sm:flex-row items-center justify-between gap-6 px-1">

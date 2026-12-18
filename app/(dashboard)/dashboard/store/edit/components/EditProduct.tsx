@@ -17,6 +17,7 @@ import {
   EyeOff
 } from 'lucide-react';
 import ImageBox2 from '@/componentsx/ImageBox2';
+import ListingContentFields from '@/components/commerce/ListingContentFields';
 
 type Product = {
   pidProduct: string
@@ -85,12 +86,15 @@ export const EditProductPage: React.FC<EditProductProps> = ({ product, rmbPricin
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
+        const listingContent = new FormData(e.currentTarget).get('listingContent');
+        if (typeof listingContent !== 'string' || !listingContent) return toast.error('Wait for listing content to load before saving.');
         setIsLoading(true);
         toast.info('Synchronizing product updates...');
 
         const formData = new FormData();
         if (file) formData.append('file', file);
         formData.append('pidProduct', pidProduct);
+        formData.append('listingContent', listingContent);
         formData.append('productName', productName);
         formData.append('productCategory', productCategory);
         formData.append('productBrand', productBrand);
@@ -333,6 +337,7 @@ export const EditProductPage: React.FC<EditProductProps> = ({ product, rmbPricin
                             <div className="space-y-1.5">
                                 <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Feature Highlights</label>
                                 <textarea
+                                    required
                                     value={productFeatures}
                                     onChange={(e) => setProductFeatures(e.target.value)}
                                     rows={4}
@@ -340,8 +345,9 @@ export const EditProductPage: React.FC<EditProductProps> = ({ product, rmbPricin
                                 />
                             </div>
                             <div className="space-y-1.5">
-                                <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Financial Terms (Pay Small Small)</label>
+                                <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Product specifications</label>
                                 <textarea
+                                    required
                                     value={productSpecification}
                                     onChange={(e) => setProductSpecification(e.target.value)}
                                     rows={4}
@@ -352,6 +358,8 @@ export const EditProductPage: React.FC<EditProductProps> = ({ product, rmbPricin
                     </div>
                 </div>
             </div>
+
+            <ListingContentFields kind="retail" id={pidProduct}/>
 
             {/* PERSISTENT ACTION BAR */}
             <div className="flex flex-col sm:flex-row items-center justify-between gap-6 px-1">

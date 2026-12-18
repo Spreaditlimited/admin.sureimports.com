@@ -93,7 +93,7 @@
   padding: 15px 0;
   font-size: 14px;
 }
-.va-tabs button[aria-pressed="true"] {
+.va-tabs button[aria-pressed='true'] {
   border-bottom: 3px solid hsl(var(--primary));
   font-weight: 650;
 }
@@ -148,7 +148,7 @@
   font-size: 12px;
   margin: 15px 0;
 }
-.va-panel input:not([type="checkbox"]),
+.va-panel input:not([type='checkbox']),
 .va-panel select,
 .va-panel textarea {
   background-color: hsl(var(--background));
@@ -204,7 +204,7 @@
   width: 100%;
   background: hsl(var(--card));
 }
-.va-order-list button[aria-pressed="true"] {
+.va-order-list button[aria-pressed='true'] {
   border-color: hsl(var(--primary));
   background: hsl(var(--muted));
 }
@@ -351,7 +351,7 @@
 .va-tabs button {
   color: hsl(var(--muted-foreground));
 }
-.va-tabs button[aria-pressed="true"] {
+.va-tabs button[aria-pressed='true'] {
   color: hsl(var(--foreground));
 }
 .va-filters {
@@ -395,7 +395,7 @@
 .va-panel {
   margin: 0 0 24px;
 }
-.va-panel input:not([type="checkbox"]),
+.va-panel input:not([type='checkbox']),
 .va-panel select,
 .va-panel textarea {
   color: hsl(var(--foreground));
@@ -408,7 +408,7 @@
 .va-panel textarea::placeholder {
   color: hsl(var(--muted-foreground));
 }
-.va-panel input[type="checkbox"] {
+.va-panel input[type='checkbox'] {
   accent-color: hsl(var(--primary));
 }
 .va-order-list button {
@@ -418,7 +418,7 @@
 .va-order-list button:hover {
   background: hsl(var(--muted) / 0.4);
 }
-.va-order-list button[aria-pressed="true"] {
+.va-order-list button[aria-pressed='true'] {
   border-color: hsl(var(--primary));
   background: hsl(var(--muted));
 }
@@ -435,7 +435,7 @@
 .va-order-list span {
   font-size: 12px;
 }
-.va-orders-layout:not([data-selected="true"]) {
+.va-orders-layout:not([data-selected='true']) {
   grid-template-columns: 1fr;
 }
 .va-order-list strong,
@@ -508,4 +508,92 @@
   .va-update-history {
     max-height: 20rem;
   }
+}
+
+/* Vehicle editing keeps gallery controls and save actions in the shared foundation. */
+.vehicle-editor {
+  min-width: 0;
+}
+.vehicle-editor-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 0;
+  margin-bottom: 1rem;
+  background: hsl(var(--card));
+  border-bottom: 1px solid hsl(var(--border));
+}
+.vehicle-editor [data-vehicle-gallery] label.si-button {
+  flex-direction: row;
+  margin: 0;
+  gap: 0.5rem;
+}
+.vehicle-editor [data-vehicle-gallery] input[type='file'].sr-only {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+}
+.vehicle-editor [data-vehicle-gallery] h3 {
+  margin: 0;
+}
+.vehicle-editor [data-vehicle-gallery] p {
+  margin: 0;
+}
+.vehicle-editor .vehicle-configurations > summary {
+  margin-bottom: 1rem;
+}
+.va-tabs {
+  overflow-x: auto;
+}
+.va-tabs > button {
+  flex-shrink: 0;
+}
+@media (max-width: 640px) {
+  .vehicle-editor {
+    padding: 1rem;
+  }
+  .vehicle-editor-bar {
+    top: 0;
+  }
+  .vehicle-editor .va-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.vehicle-editor-bar h2 {
+  margin: 0;
+}
+
+/* Second visual pass: keep navigation and actions readable at narrow widths. */
+.vehicle-section-nav { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.25rem; }
+.vehicle-section-nav button { min-height: 44px; padding: .5rem .8rem; border: 1px solid hsl(var(--border)); border-radius: 8px; font-size: 13px; font-weight: 600; background: hsl(var(--background)); }
+.vehicle-section-nav button:hover { background: hsl(var(--muted)); }
+.vehicle-editor :is(#vehicle-photos, #vehicle-overview, #vehicle-buying, #vehicle-configurations) { scroll-margin-top: 8rem; }
+.vehicle-editor .listing-content-fields label { margin: 0; }
+.vehicle-editor .listing-content-fields summary { min-height: 28px; }
+.va-workspace button:disabled { cursor: not-allowed; }
+@media (max-width: 640px) {
+ .va-tabs { gap: 1rem; flex-wrap: wrap; }
+ .va-tabs button { font-size: 13px; padding: .65rem 0; }
+ .va-heading { gap: .75rem; margin-bottom: 1rem; }
+ .va-header-actions { gap: .5rem; }
+ .va-count { font-size: 12px; padding: .5rem .75rem; }
+ .vehicle-editor { padding: .75rem; }
+ .vehicle-editor-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; padding: .5rem 0; }
+ .vehicle-editor-bar > div { display: contents; }
+ .vehicle-editor-bar > div > button { grid-column: 1; grid-row: 1; justify-self: start; padding: .5rem; }
+ .vehicle-editor-bar > div > div { grid-column: 1 / -1; grid-row: 2; }
+ .vehicle-editor-bar > button { grid-column: 2; grid-row: 1; }
+ .vehicle-editor-bar h2 { font-size: 16px; }
+ .vehicle-editor-bar p { font-size: 12px; }
+ .vehicle-editor [data-si-card] { padding: .75rem; }
+ .vehicle-editor :is(#vehicle-photos, #vehicle-overview, #vehicle-buying, #vehicle-configurations) { scroll-margin-top: 9rem; }
+ .vehicle-section-nav { gap: .35rem; }
+ .vehicle-section-nav button { flex: 1 1 auto; }
 }

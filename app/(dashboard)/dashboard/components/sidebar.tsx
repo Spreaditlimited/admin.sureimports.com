@@ -41,7 +41,7 @@ interface MenuItem {
   icon: React.ElementType;
   path: string;
   serviceKey?: ServiceKey;
-  submenu?: { title: string; path: string }[];
+  submenu?: { title: string; path: string; serviceKey?: ServiceKey }[];
 }
 
 // --- Menu Configurations ---
@@ -128,6 +128,8 @@ const store: MenuItem[] = [
     serviceKey: "store_mgt",
     submenu: [
       { title: "View Products", path: "/dashboard/store/view" },
+      { title: "Shop Content", path: "/dashboard/store/content" },
+      ...(process.env.NEXT_PUBLIC_WARRANTY_ENABLED === "1" ? [{ title: "Warranty claims", path: "/dashboard/store/warranty", serviceKey: "warranty_claims" as const }] : []),
       { title: "Wholesale Phones", path: "/dashboard/store/wholesale" },
       { title: "Add Products", path: "/dashboard/store/add" },
       { title: "Store Orders", path: "/dashboard/store-sales" },
@@ -368,7 +370,7 @@ export function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
               className={`overflow-hidden transition-all duration-300 ease-in-out ${isSubmenuOpen || isCollapsed ? "max-h-96" : "max-h-0"}`}
             >
               <div className={isCollapsed ? "p-1" : "py-1"}>
-                {item.submenu?.map((subitem) => {
+                {item.submenu?.filter(subitem => canAccess(subitem.serviceKey)).map((subitem) => {
                   const isSubActive = pathname === subitem.path;
                   return (
                     <a

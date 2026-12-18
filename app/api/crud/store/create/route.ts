@@ -1,3 +1,6 @@
+import { parseListingContent, saveListingContent } from '@/lib/commerce-content/listing-store';
+import { listingKey } from '@/lib/commerce-content/listing';
+import { ContentConflict } from '@/lib/commerce-content/store';
 // app/api/upload/route.ts
 import { createPrismaClient } from '@/lib/prisma';
 import { random } from 'lodash';
@@ -19,7 +22,15 @@ export async function POST(request: Request) {
 
         const access = await requireAdminServiceAccess('store_mgt', 'edit');
         if (!access.ok) return access.response;
+        if(request.headers.get('origin') !== new URL(request.url).origin) return NextResponse.json({message:'Use the admin listing form.'},{status:403});
         const formData = await request.formData();
+        let listingContent;
+        try { listingContent = parseListingContent(formData.get('listingContent')); }
+        catch { return NextResponse.json({statusx:'INVALID_INPUT',message:'Complete or reload the listing content before saving.'},{status:400}); }
+        for(const field of ['productDescription','productFeatures','productSpecification']) {
+          const value=formData.get(field);
+          if(typeof value!=='string'||!value.trim()||value.length>30000)return NextResponse.json({statusx:'INVALID_INPUT',message:'Provide the product overview, key features and specifications.'},{status:400});
+        }
         let rmbSource;
         try { rmbSource = parseRmbSource(formData); }
         catch { return NextResponse.json({ statusx: 'INVALID_INPUT', message: 'Enter a positive supplier RMB price and non-negative RMB markup.' }, { status: 400 }); }
@@ -97,7 +108,7 @@ export async function POST(request: Request) {
       overwrite: true,
     });
 
-    const product = await prisma.$transaction(tx => createStoreWithRmbPricing(tx, {
+    const product = await prisma.$transaction(async tx => { const product = await createStoreWithRmbPricing(tx, {
         pidProduct: pidProduct,
         productName: productName,
         productSlug: productSlug,
@@ -119,7 +130,7 @@ export async function POST(request: Request) {
         warrantyPeriod: warrantyPeriod,
 
         createdAt: new Date(),
-      }, rmbSource));
+      }, rmbSource); await saveListingContent(tx, listingKey('retail', pidProduct), listingContent, access.admin.pidUser); return product; });
 
     if (product && product.id) {
       return NextResponse.json(
@@ -133,10 +144,7 @@ export async function POST(request: Request) {
       { status: 401 },
     );
   } catch (error) {
-    return NextResponse.json(
-      { statusx:'IMAGE_UPLOAD_FAILED', message: 'Product image upload failed, please contact your admin for issue resolution. ERROR::'+error},
-      { status: 401 },
-    );
+    return NextResponse.json({statusx:'SAVE_FAILED',message: error instanceof ContentConflict ? error.message : 'The product could not be saved. Reload and retry; no partial listing was saved.'}, {status:error instanceof ContentConflict || (error as {code?:string}).code==='P2002' ? 409 : 400});
   }
  
 
