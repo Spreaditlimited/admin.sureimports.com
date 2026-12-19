@@ -44,8 +44,10 @@ export default async function AffiliatesPage({ searchParams }: {
     </header>
     <section className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
       <form action="/dashboard/affiliates" className="flex flex-col gap-3 border-b border-border p-5 sm:flex-row sm:items-end">
-        <label className="flex-1 text-sm font-medium text-foreground">Search affiliates
+        <label htmlFor="affiliate-search" className="flex min-w-0 flex-1 flex-col gap-2 text-sm font-medium text-foreground">Search affiliates
           <AdminSearchInput
+              id="affiliate-search"
+              aria-label="Search affiliates"
               showAction={false}
               name="q"
               defaultValue={query}
