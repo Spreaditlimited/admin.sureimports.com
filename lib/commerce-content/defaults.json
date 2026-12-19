@@ -5539,5 +5539,17 @@
       "socialTitle": "",
       "socialDescription": ""
     }
+  },
+  {
+    "key": "reviews.retail.phones",
+    "title": "Shop phone reviews",
+    "area": "shop",
+    "route": "/shop",
+    "data": {
+      "heading": "What our customers say",
+      "description": "Customer experiences, shared on Google.",
+      "overallRatingLabel": "Overall Sure Imports rating",
+      "emptyMessage": "Read our customers’ experiences directly on Google."
+    }
   }
 ]
