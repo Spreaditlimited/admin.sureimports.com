@@ -1,6 +1,6 @@
-import React from 'react';
-import Link from 'next/link';
-
+import React from "react";
+import Link from "next/link";
+import { adminButtons } from "@/lib/ui/admin-buttons";
 interface Props {
   label: string;
   link?: any;
@@ -20,34 +20,18 @@ const RadLinkButton: React.FC<Props> = ({
   id,
   classx,
   reacticon,
-  value,
   onClick,
-  onChange,
-}) => {
-  const classprops =
-    'item-center mb-[25px] h-[49px] gap-2 text-base font-medium lg:w-[203px] bg-indigo-800 text-base font-semibold text-white hover:bg-indigo-700 inline-flex items-center justify-center whitespace-nowrap rounded-xl text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50';
-  return (
-    <div>
-      {/* SUBMIT & CANCEL BUTTON */}
-      <Link href={link}>
-        <div className="mx-auto">
-          <button
-            type="button"
-            onClick={onClick}
-            onChange={onChange}
-            className={
-              classprops +
-              classx +
-              'item-center mb-[25px] h-[49px] gap-2 p-3 text-base font-medium lg:w-[203px]'
-            }
-          >
-            <span className="text-2xl">{reacticon}</span>
-            {label}
-          </button>
-        </div>
-      </Link>
-    </div>
-  );
-};
-
+}) => (
+  <Link
+    href={link}
+    id={id}
+    onClick={onClick}
+    className={`${adminButtons.primary} ${classx || ""}`}
+  >
+    <span aria-hidden="true" className="text-lg">
+      {reacticon}
+    </span>
+    {label}
+  </Link>
+);
 export default RadLinkButton;

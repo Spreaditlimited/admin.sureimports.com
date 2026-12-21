@@ -38,6 +38,7 @@ export function fezConfiguration(source: NodeJS.ProcessEnv = process.env) {
     "FEZ_WEBHOOK_ENABLED",
     "FEZ_DELIVERIES_ENABLED",
     "FEZ_DELIVERY_BOOKING_ENABLED",
+    "FEZ_DELIVERY_EMAILS_ENABLED",
   ])
     if (source[key] && !["0", "1"].includes(source[key]!))
       throw new FezConfigurationError(`${key} must be 0 or 1.`);

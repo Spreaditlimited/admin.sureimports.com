@@ -1,4 +1,5 @@
 "use client";
+import FezTrackingDetails from "./FezTrackingDetails";
 import { adminButtons } from "@/lib/ui/admin-buttons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Truck, RefreshCw, PackageCheck } from "lucide-react";
@@ -19,6 +20,13 @@ type Job = {
   quoteTotalMinor: number | null;
   quoteExpiresAt: string | null;
   trackingId: string | null;
+  trackingUrl: string | null;
+  notificationEmail: string | null;
+  notification: {
+    status: string;
+    sentAt: string | null;
+    lastError: string | null;
+  } | null;
   providerStatus: string | null;
   lastError: string | null;
   attemptedAt: string | null;
@@ -27,9 +35,17 @@ type Data = {
   orderId: string;
   kind?: string;
   relatedReference?: string | null;
+  source?: {
+    type: string;
+    id: string;
+    status: string;
+    ready: boolean;
+    reason: string;
+  } | null;
   items: { productName: string; quantity: string; status?: string }[];
   recipient: FezContact;
   valueNaira: string;
+  description?: string;
   bookingEnabled: boolean;
   canEdit: boolean;
   canBook: boolean;
@@ -90,7 +106,12 @@ function ContactFields({
           [
             ["name", "Contact name"],
             ["phone", "Phone number"],
-            ["email", "Email address (optional)"],
+            [
+              "email",
+              label !== "Pickup from"
+                ? "Email for tracking updates"
+                : "Email address (optional)",
+            ],
             ["city", "City"],
           ] as const
         ).map(([key, title]) => (
@@ -137,14 +158,16 @@ function ContactFields({
 export default function ShopFezPanel({
   orderId,
   status,
+  initialOpen = false,
 }: {
   orderId: string;
   status: string;
+  initialOpen?: boolean;
 }) {
   const [data, setData] = useState<Data | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [open, setOpen] = useState(false),
+    [open, setOpen] = useState(initialOpen),
     [pickup, setPickup] = useState(empty),
     [recipient, setRecipient] = useState(empty),
     [weight, setWeight] = useState(""),
@@ -176,13 +199,15 @@ export default function ShopFezPanel({
         setRecipient({ ...empty, ...d.recipient });
         setValue(d.valueNaira);
         setDescription(
-          d.items
-            .map(
-              (i: { productName: string; quantity: string }) =>
-                i.quantity + " × " + i.productName,
-            )
-            .join("; ")
-            .slice(0, 300),
+          (
+            d.description ||
+            d.items
+              .map(
+                (i: { productName: string; quantity: string }) =>
+                  i.quantity + " × " + i.productName,
+              )
+              .join("; ")
+          ).slice(0, 300),
         );
         setPickup({ ...empty, ...d.configuration?.pickup });
         initialised.current = true;
@@ -237,8 +262,8 @@ export default function ShopFezPanel({
   }
   const active = data?.jobs.find((j) => j.status !== "CANCELLED"),
     canPrepare =
-      data?.kind === "GENERAL" ||
-      status === "GENERAL" ||
+      ((data?.kind === "GENERAL" || status === "GENERAL") &&
+        (!data?.source || data.source.ready)) ||
       (data?.kind === "STORE"
         ? data.items.every((i) => i.status === "DELIVERED")
         : status === "DELIVERED");
@@ -269,6 +294,23 @@ export default function ShopFezPanel({
               : "Arrange delivery"}
         </button>
       </div>
+      {data?.source && (
+        <div className="rounded-lg border border-border bg-muted/30 p-3 text-sm">
+          <p className="font-medium">
+            {data.source.type === "PROCUREMENT"
+              ? "Procurement order"
+              : "Shipping request"}{" "}
+            · {data.source.id}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Fez delivery is linked to this order. Its international tracking
+            details remain separate.
+          </p>
+          {!data.source.ready && (
+            <p className="mt-2 text-sm">{data.source.reason}</p>
+          )}
+        </div>
+      )}
       {error && (
         <p role="alert" data-si-notice="error">
           {error}
@@ -348,6 +390,24 @@ export default function ShopFezPanel({
                         {j.providerStatus}
                       </span>
                     </p>
+                  )}
+                  {j.trackingUrl && (
+                    <FezTrackingDetails
+                      trackingUrl={j.trackingUrl}
+                      notificationEmail={
+                        j.notificationEmail || j.input.recipient.email || ""
+                      }
+                      notification={j.notification}
+                      canEdit={data.canEdit}
+                      busy={busy}
+                      onEmail={(email) =>
+                        act("email", {
+                          jobId: j.id,
+                          email,
+                          confirmedEmail: true,
+                        })
+                      }
+                    />
                   )}
                   {j.status === "UNCERTAIN" && (
                     <p data-si-notice="warning" className="text-sm">
@@ -460,12 +520,13 @@ export default function ShopFezPanel({
               <>
                 <p className="text-sm text-muted-foreground">
                   {data.kind === "GENERAL"
-                    ? "Review the sender, recipient and complete packed parcel. Add any related order reference in the delivery workspace."
+                    ? "Review the sender, recipient and complete packed parcel before requesting a quote."
                     : "This booking covers every product in this order. Enter the weight of the complete packed parcel. Phone IMEIs must be saved before booking."}
                 </p>
                 {!canPrepare && (
                   <p className="text-sm text-muted-foreground">
-                    Mark the products Arrived before requesting delivery.
+                    {data.source?.reason ||
+                      "Mark the products Arrived before requesting delivery."}
                   </p>
                 )}
                 <ContactFields
@@ -573,10 +634,9 @@ export default function ShopFezPanel({
             )}
             <p className="text-xs leading-5 text-muted-foreground">
               Standalone deliveries show Fez’s reported status. When Fez
-              confirms delivery for a linked store order, it is automatically
-              marked Delivered. Booking alone does not mark it Delivered or
-              change customer payments. Carrier cancellations must be arranged
-              with Fez.
+              confirms delivery, the linked order is updated automatically.
+              Booking alone does not mark an order delivered or change customer
+              payments. Carrier cancellations must be arranged with Fez.
             </p>
           </div>
         ))}

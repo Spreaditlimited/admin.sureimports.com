@@ -1,0 +1,102 @@
+/* Sure Imports interaction preference, shared by the main website and admin.
+   Keep normal field borders and semantic validation; replace prominent focus
+   rings with surface changes and keyboard-only text emphasis. */
+@media not (forced-colors: active) {
+  html[data-si-foundation]
+    body
+    :is(
+      button,
+      a,
+      input,
+      select,
+      textarea,
+      [tabindex],
+      [contenteditable='true']
+    ):is(:focus, :focus-visible) {
+    outline: none !important;
+    box-shadow: none !important;
+  }
+
+  html[data-si-foundation]
+    body
+    :is(input, select, textarea):focus:not([data-si-unstyled]):not(
+      [type='checkbox']
+    ):not([type='radio']):not([type='range']):not([type='color']):not(
+      [type='file']
+    ):not([aria-invalid='true']):not([data-invalid='true']):not(
+      [class~='border-destructive']
+    ):not([class~='border-red-500']):not([class~='border-red-600']) {
+    border-color: var(--si-control-border) !important;
+  }
+
+  html[data-si-foundation]
+    body
+    :is(
+      [data-si-focus-container],
+      [data-si-search-field],
+      .vehicle-faq-search,
+      [class*='focus-within:ring'],
+      [class*='focus-within:outline']
+    ):focus-within {
+    outline: none !important;
+    box-shadow: none !important;
+  }
+
+  html[data-si-foundation]
+    body
+    :is(input, select, textarea):focus-visible:not([data-si-unstyled]):not(
+      [type='checkbox']
+    ):not([type='radio']):not([type='range']):not([type='color']):not(
+      [type='file']
+    ) {
+    background-color: var(--si-inset) !important;
+  }
+
+  html[data-si-foundation]
+    body
+    :is(
+      [data-si-focus-container],
+      [data-si-search-field],
+      .vehicle-faq-search
+    ):has(:focus-visible) {
+    background-color: var(--si-inset);
+  }
+
+  html[data-si-foundation]
+    body
+    :is([data-si-focus-container], [data-si-search-field], .vehicle-faq-search)
+    > input:focus-visible {
+    background: transparent !important;
+  }
+
+  html[data-si-foundation] body :is(button, a, [role='button']):focus-visible {
+    text-decoration-line: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.22em;
+    filter: brightness(0.9);
+  }
+
+  html[data-si-foundation].dark
+    body
+    :is(button, a, [role='button']):focus-visible {
+    filter: brightness(1.1);
+  }
+}
+
+/* Respect Windows/high-contrast keyboard focus rather than removing it. */
+@media (forced-colors: active) {
+  html[data-si-foundation]
+    body
+    :is(
+      button,
+      a,
+      input,
+      select,
+      textarea,
+      [tabindex],
+      [contenteditable='true']
+    ):focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+  }
+}

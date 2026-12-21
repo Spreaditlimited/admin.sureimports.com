@@ -1,23 +1,23 @@
-'use client';
-import { Badge } from '@/components/ui/badge';
-import VehicleGalleryEditor, { VehiclePhoto } from './VehicleGalleryEditor';
-import CommerceEditor from '../store/content/CommerceEditor';
-import ListingContentFields from '@/components/commerce/ListingContentFields';
+"use client";
+import { Badge } from "@/components/ui/badge";
+import VehicleGalleryEditor, { VehiclePhoto } from "./VehicleGalleryEditor";
+import CommerceEditor from "../store/content/CommerceEditor";
+import ListingContentFields from "@/components/commerce/ListingContentFields";
 import {
   AdminSearchInput,
   AdminSearchButton,
-} from '@/components/search/AdminSearchInput';
-import { VehiclePlanAdmin, VehiclePlanSettings } from './VehiclePlanAdmin';
+} from "@/components/search/AdminSearchInput";
+import { VehiclePlanAdmin, VehiclePlanSettings } from "./VehiclePlanAdmin";
 import {
   DEFAULT_PLAN_SETTINGS,
   planSchedule,
   moneyMinor,
   type PlanSettings,
   type VehiclePlan,
-} from '@/lib/vehicles/installments';
-import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
-import { Search, RefreshCcw, ExternalLink, Package } from 'lucide-react';
+} from "@/lib/vehicles/installments";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { Search, RefreshCcw, ExternalLink, Package } from "lucide-react";
 import {
   type VehicleModel,
   type VehicleSpec,
@@ -27,8 +27,8 @@ import {
   STAGE_LABELS,
   VEHICLE_STAGES,
   naira,
-} from '@/lib/vehicles/policy';
-import './vehicles-admin.css';
+} from "@/lib/vehicles/policy";
+import "./vehicles-admin.css";
 
 type Order = {
   plan: VehiclePlan | null;
@@ -74,47 +74,57 @@ type Order = {
 };
 const freshVariant = (): VehicleSpec => ({
   id: crypto.randomUUID(),
-  name: 'New configuration',
+  name: "New configuration",
   manufacturerRmb: null,
   lengthMm: null,
   widthMm: null,
   heightMm: null,
   batteryKwh: null,
   rangeKm: null,
-  rangeStandard: '',
+  rangeStandard: "",
   seats: null,
   cargoM3: null,
   priceConfirmed: false,
   specificationsConfirmed: false,
-  source: '',
+  source: "",
 });
 function scrollVehicleSection(id: string) {
   const target = document.getElementById(id);
   if (!target) return;
   if (target instanceof HTMLDetailsElement) target.open = true;
-  const scroller = target.closest('main.admin-theme-surface');
+  const scroller = target.closest("main.admin-theme-surface");
   if (!(scroller instanceof HTMLElement)) return;
-  const bar = document.querySelector('.vehicle-editor-bar');
-  const offset = id === 'vehicle-workspace-title' ? 16 : (bar?.getBoundingClientRect().height || 0) + 16;
-  scroller.scrollTo({ top: scroller.scrollTop + target.getBoundingClientRect().top - scroller.getBoundingClientRect().top - offset, behavior: 'smooth' });
+  const bar = document.querySelector(".vehicle-editor-bar");
+  const offset =
+    id === "vehicle-workspace-title"
+      ? 16
+      : (bar?.getBoundingClientRect().height || 0) + 16;
+  scroller.scrollTo({
+    top:
+      scroller.scrollTop +
+      target.getBoundingClientRect().top -
+      scroller.getBoundingClientRect().top -
+      offset,
+    behavior: "smooth",
+  });
 }
 export default function VehicleAdminWorkspace() {
-  const [search, setSearch] = useState('');
-  const [paymentFilter, setPaymentFilter] = useState('');
-  const [status, setStatus] = useState('');
-  const [filter, setFilter] = useState({ search: '', status: '' });
-  const [tab, setTab] = useState('catalogue');
+  const [search, setSearch] = useState("");
+  const [paymentFilter, setPaymentFilter] = useState("");
+  const [status, setStatus] = useState("");
+  const [filter, setFilter] = useState({ search: "", status: "" });
+  const [tab, setTab] = useState("catalogue");
   const [models, setModels] = useState<VehicleModel[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [rates, setRates] = useState<Rates>({ ngnPerRmb: 0, ngnPerCbm: 0 });
   const [planSettings, setPlanSettings] = useState<PlanSettings>(
     DEFAULT_PLAN_SETTINGS,
   );
-  const [markup, setMarkup] = useState('20');
+  const [markup, setMarkup] = useState("20");
   const [canEditPricing, setCanEditPricing] = useState(false);
   const [edit, setEdit] = useState<VehicleModel | null>(null);
-  const [vehicleSearch, setVehicleSearch] = useState('');
-  const [vehicleVisibility, setVehicleVisibility] = useState('all');
+  const [vehicleSearch, setVehicleSearch] = useState("");
+  const [vehicleVisibility, setVehicleVisibility] = useState("all");
   const [dirty, setDirty] = useState(false);
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [canEditCatalogue, setCanEditCatalogue] = useState(false);
@@ -122,23 +132,23 @@ export default function VehicleAdminWorkspace() {
     null,
   );
   const [originalSlug, setOriginalSlug] = useState<string | null>(null);
-  const [orderId, setOrderId] = useState('');
+  const [orderId, setOrderId] = useState("");
   const order = orders.find((o) => o.id === orderId);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const load = useCallback(async () => {
     setLoading(true);
-    setError('');
+    setError("");
     try {
       const responses = await Promise.all([
-        fetch('/api/vehicles/catalogue'),
-        fetch('/api/vehicles/orders'),
+        fetch("/api/vehicles/catalogue"),
+        fetch("/api/vehicles/orders"),
       ]);
       const [c, o] = await Promise.all(responses.map((r) => r.json()));
       if (responses.some((r) => !r.ok))
-        throw new Error(c.message || o.message || 'Unable to load vehicles.');
+        throw new Error(c.message || o.message || "Unable to load vehicles.");
       setModels(c.models);
       setCanEditCatalogue(c.canEditCatalogue === true);
       setRates(c.rates);
@@ -157,17 +167,17 @@ export default function VehicleAdminWorkspace() {
   }, [load]);
   async function action(url: string, body: unknown) {
     setBusy(true);
-    setError('');
-    setNotice('');
+    setError("");
+    setNotice("");
     try {
       const r = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
       const data = await r.json();
-      if (!r.ok) throw new Error(data.message || 'Unable to save.');
-      setNotice('Saved successfully.');
+      if (!r.ok) throw new Error(data.message || "Unable to save.");
+      setNotice("Saved successfully.");
       await load();
       return true;
     } catch (e) {
@@ -191,12 +201,12 @@ export default function VehicleAdminWorkspace() {
     );
   };
   function leaveEditor() {
-    if (dirty && !window.confirm('Discard unsaved vehicle changes?'))
+    if (dirty && !window.confirm("Discard unsaved vehicle changes?"))
       return false;
     setEdit(null);
     setDirty(false);
-    setError('');
-    scrollVehicleSection('vehicle-workspace-title');
+    setError("");
+    scrollVehicleSection("vehicle-workspace-title");
     return true;
   }
   function switchTab(next: string) {
@@ -208,33 +218,33 @@ export default function VehicleAdminWorkspace() {
       `${model.name} ${model.category} ${model.powertrain}`
         .toLowerCase()
         .includes(vehicleSearch.trim().toLowerCase()) &&
-      (vehicleVisibility === 'all' ||
-        model.published === (vehicleVisibility === 'published')),
+      (vehicleVisibility === "all" ||
+        model.published === (vehicleVisibility === "published")),
   );
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
-      event.returnValue = '';
+      event.returnValue = "";
     };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
   const filteredOrders = orders.filter(
     (o) =>
       (!filter.status || o.status === filter.status) &&
       (!paymentFilter ||
-        (paymentFilter === 'plans'
+        (paymentFilter === "plans"
           ? !!o.plan
-          : paymentFilter === 'review'
+          : paymentFilter === "review"
             ? [
-                'CANCELLATION_REQUESTED',
-                'REFUND_PENDING',
-                'PAYMENT_REVIEW',
-              ].includes(o.plan?.status || '')
-            : paymentFilter === 'overdue'
+                "CANCELLATION_REQUESTED",
+                "REFUND_PENDING",
+                "PAYMENT_REVIEW",
+              ].includes(o.plan?.status || "")
+            : paymentFilter === "overdue"
               ? !!o.plan?.terms &&
-                o.plan.status === 'ACTIVE' &&
+                o.plan.status === "ACTIVE" &&
                 planSchedule(
                   o.plan.terms,
                   o.plan.activatedAt,
@@ -252,23 +262,23 @@ export default function VehicleAdminWorkspace() {
       <div className="va-heading">
         <div>
           <h1 id="vehicle-workspace-title">
-            {tab === 'orders'
-              ? 'Vehicle orders'
-              : tab === 'settings'
-                ? 'Vehicle settings'
-                : 'Vehicles'}
+            {tab === "orders"
+              ? "Vehicle orders"
+              : tab === "settings"
+                ? "Vehicle settings"
+                : "Vehicles"}
           </h1>
           <p>
-            {tab === 'orders'
-              ? 'Review enquiries, quotations, payments and shipments.'
-              : tab === 'settings'
-                ? 'Manage shared shop copy, pricing and payment settings.'
-                : 'Choose a vehicle to manage its photos, description, buying guide and specifications.'}
+            {tab === "orders"
+              ? "Review enquiries, quotations, payments and shipments."
+              : tab === "settings"
+                ? "Manage shared shop copy, pricing and payment settings."
+                : "Choose a vehicle to manage its photos, description, buying guide and specifications."}
           </p>
         </div>
         <div className="va-header-actions">
           <div className="va-count">
-            {tab === 'orders'
+            {tab === "orders"
               ? `${filteredOrders.length} requests`
               : `${models.length} vehicles`}
           </div>
@@ -282,7 +292,7 @@ export default function VehicleAdminWorkspace() {
           </a>
         </div>
       </div>
-      {tab === 'orders' && (
+      {tab === "orders" && (
         <div className="va-stats">
           <div>
             <small>Requests loaded</small>
@@ -291,7 +301,7 @@ export default function VehicleAdminWorkspace() {
           <div>
             <small>Awaiting quotation</small>
             <strong>
-              {orders.filter((o) => o.status === 'ENQUIRY').length}
+              {orders.filter((o) => o.status === "ENQUIRY").length}
             </strong>
           </div>
           <div>
@@ -301,7 +311,7 @@ export default function VehicleAdminWorkspace() {
                 (n, o) =>
                   n +
                   (o.invoice?.paymentClaims.filter(
-                    (c) => c.status === 'PENDING_CONFIRMATION',
+                    (c) => c.status === "PENDING_CONFIRMATION",
                   ).length || 0),
                 0,
               )}
@@ -321,22 +331,22 @@ export default function VehicleAdminWorkspace() {
       <div className="va-tabs" aria-label="Vehicle management">
         <button
           disabled={busy || uploadingPhotos}
-          aria-pressed={tab === 'catalogue'}
-          onClick={() => switchTab('catalogue')}
+          aria-pressed={tab === "catalogue"}
+          onClick={() => switchTab("catalogue")}
         >
           Vehicles
         </button>
         <button
           disabled={busy || uploadingPhotos}
-          aria-pressed={tab === 'orders'}
-          onClick={() => switchTab('orders')}
+          aria-pressed={tab === "orders"}
+          onClick={() => switchTab("orders")}
         >
           Orders & enquiries
         </button>
         <button
           disabled={busy || uploadingPhotos}
-          aria-pressed={tab === 'settings'}
-          onClick={() => switchTab('settings')}
+          aria-pressed={tab === "settings"}
+          onClick={() => switchTab("settings")}
         >
           Storefront & settings
         </button>
@@ -352,13 +362,13 @@ export default function VehicleAdminWorkspace() {
         </p>
       )}
       {loading && <p>Loading vehicle workspace…</p>}
-      {tab === 'settings' && (
+      {tab === "settings" && (
         <>
           <form
             className="va-panel"
             onSubmit={(event) => {
               event.preventDefault();
-              void action('/api/vehicles/settings', {
+              void action("/api/vehicles/settings", {
                 markupPercent: Number(markup),
               });
             }}
@@ -391,7 +401,7 @@ export default function VehicleAdminWorkspace() {
                 busy ||
                 loading ||
                 !canEditPricing ||
-                markup === '' ||
+                markup === "" ||
                 Number(markup) === (rates.markupPercent ?? 20)
               }
             >
@@ -414,7 +424,7 @@ export default function VehicleAdminWorkspace() {
               className="si-button si-button-default si-button-outline"
               disabled={busy || !canEditCatalogue}
               onClick={() =>
-                action('/api/vehicles/catalogue', { action: 'import' })
+                action("/api/vehicles/catalogue", { action: "import" })
               }
             >
               Import supplied vehicle catalogue
@@ -430,25 +440,25 @@ export default function VehicleAdminWorkspace() {
           </details>
         </>
       )}
-      {tab === 'catalogue' && (
+      {tab === "catalogue" && (
         <>
           {!edit && (
             <>
               <div className="flex flex-wrap items-end justify-between gap-4 py-4">
                 <div className="flex min-w-0 flex-wrap gap-3">
-                  <label className="block text-sm font-medium">
+                  <label className="flex w-full min-w-0 flex-col gap-2 text-sm font-medium sm:w-72">
                     Find a vehicle
-                    <input
-                      className="mt-2 block w-full min-w-0 px-3 py-2.5 sm:w-72"
+                    <AdminSearchInput
+                      showAction={false}
                       placeholder="Name, category or powertrain"
                       value={vehicleSearch}
                       onChange={(e) => setVehicleSearch(e.target.value)}
                     />
                   </label>
-                  <label className="block text-sm font-medium">
+                  <label className="flex min-w-0 flex-col gap-2 text-sm font-medium">
                     Visibility
                     <select
-                      className="mt-2 block px-3 py-2.5"
+                      className="block px-3 py-2.5"
                       value={vehicleVisibility}
                       onChange={(e) => setVehicleVisibility(e.target.value)}
                     >
@@ -465,14 +475,14 @@ export default function VehicleAdminWorkspace() {
                     setOriginalSlug(null);
                     setOriginalUpdatedAt(null);
                     setDirty(false);
-                    setError('');
-                    setNotice('');
+                    setError("");
+                    setNotice("");
                     setEdit({
-                      slug: '',
-                      name: '',
-                      category: '',
-                      powertrain: 'Electric',
-                      description: '',
+                      slug: "",
+                      name: "",
+                      category: "",
+                      powertrain: "Electric",
+                      description: "",
                       images: [],
                       youtubeUrls: [],
                       published: false,
@@ -502,13 +512,13 @@ export default function VehicleAdminWorkspace() {
                       );
                       setEdit(structuredClone(model));
                       setDirty(false);
-                      setError('');
-                      setNotice('');
+                      setError("");
+                      setNotice("");
                       document
-                        .getElementById('vehicle-workspace-title')
+                        .getElementById("vehicle-workspace-title")
                         ?.scrollIntoView({
-                          block: 'start',
-                          behavior: 'smooth',
+                          block: "start",
+                          behavior: "smooth",
                         });
                     }}
                   >
@@ -528,19 +538,19 @@ export default function VehicleAdminWorkspace() {
                           style={
                             model.published
                               ? {
-                                  color: 'var(--si-success)',
-                                  backgroundColor: 'var(--si-success-soft)',
-                                  borderColor: 'var(--si-success)',
+                                  color: "var(--si-success)",
+                                  backgroundColor: "var(--si-success-soft)",
+                                  borderColor: "var(--si-success)",
                                 }
                               : undefined
                           }
                         >
-                          {model.published ? 'Published' : 'Draft'}
+                          {model.published ? "Published" : "Draft"}
                         </Badge>
                       </div>
                       <h2 className="text-lg font-semibold">{model.name}</h2>
                       <p className="text-sm text-muted-foreground">
-                        {model.images.length} photos · {model.variants.length}{' '}
+                        {model.images.length} photos · {model.variants.length}{" "}
                         configurations
                       </p>
                       <span className="inline-block text-sm font-semibold text-primary">
@@ -567,14 +577,14 @@ export default function VehicleAdminWorkspace() {
               onSubmit={async (e) => {
                 e.preventDefault();
                 const listingContent = new FormData(e.currentTarget).get(
-                  'listingContent',
+                  "listingContent",
                 );
-                if (typeof listingContent !== 'string' || !listingContent) {
-                  setError('Wait for listing content to load before saving.');
+                if (typeof listingContent !== "string" || !listingContent) {
+                  setError("Wait for listing content to load before saving.");
                   return;
                 }
                 if (
-                  await action('/api/vehicles/catalogue', {
+                  await action("/api/vehicles/catalogue", {
                     model: edit,
                     originalSlug,
                     originalUpdatedAt,
@@ -597,12 +607,12 @@ export default function VehicleAdminWorkspace() {
                     ← All vehicles
                   </button>
                   <div>
-                    <h2>{edit.name || 'New vehicle'}</h2>
+                    <h2>{edit.name || "New vehicle"}</h2>
                     <p className="text-sm text-muted-foreground">
                       {dirty
-                        ? 'Unsaved changes'
-                        : 'Photos, content and configurations'}{' '}
-                      · {edit.published ? 'Published' : 'Draft'}
+                        ? "Unsaved changes"
+                        : "Photos, content and configurations"}{" "}
+                      · {edit.published ? "Published" : "Draft"}
                     </p>
                   </div>
                 </div>
@@ -613,14 +623,28 @@ export default function VehicleAdminWorkspace() {
                     busy || uploadingPhotos || loading || !canEditCatalogue
                   }
                 >
-                  {busy ? 'Saving…' : 'Save vehicle'}
+                  {busy ? "Saving…" : "Save vehicle"}
                 </button>
               </div>
-              <nav className="vehicle-section-nav" aria-label="Vehicle editor sections">
-                {[['vehicle-photos', 'Photos'], ['vehicle-overview', 'Overview'], ['vehicle-buying', 'Buying information'], ['vehicle-configurations', 'Configurations']].map(([id, text]) => (
-                  <button type="button" key={id} onClick={() => {
-                    scrollVehicleSection(id);
-                  }}>{text}</button>
+              <nav
+                className="vehicle-section-nav"
+                aria-label="Vehicle editor sections"
+              >
+                {[
+                  ["vehicle-photos", "Photos"],
+                  ["vehicle-overview", "Overview"],
+                  ["vehicle-buying", "Buying information"],
+                  ["vehicle-configurations", "Configurations"],
+                ].map(([id, text]) => (
+                  <button
+                    type="button"
+                    key={id}
+                    onClick={() => {
+                      scrollVehicleSection(id);
+                    }}
+                  >
+                    {text}
+                  </button>
                 ))}
               </nav>
               <fieldset
@@ -639,7 +663,11 @@ export default function VehicleAdminWorkspace() {
                     setDirty(true);
                   }}
                 />
-                <section id="vehicle-overview" data-si-card="" className="p-5 sm:p-6">
+                <section
+                  id="vehicle-overview"
+                  data-si-card=""
+                  className="p-5 sm:p-6"
+                >
                   <h3 className="text-lg font-semibold">Vehicle overview</h3>
                   <div className="va-fields">
                     <label>
@@ -682,7 +710,7 @@ export default function VehicleAdminWorkspace() {
                           setEdit({ ...edit, powertrain: e.target.value })
                         }
                       >
-                        {['Electric', 'Hybrid', 'Petrol', 'Diesel'].map((t) => (
+                        {["Electric", "Hybrid", "Petrol", "Diesel"].map((t) => (
                           <option key={t}>{t}</option>
                         ))}
                       </select>
@@ -705,12 +733,12 @@ export default function VehicleAdminWorkspace() {
                     <label>
                       YouTube demo links · one per line
                       <textarea
-                        value={edit.youtubeUrls.join('\n')}
+                        value={edit.youtubeUrls.join("\n")}
                         onChange={(e) =>
                           setEdit({
                             ...edit,
                             youtubeUrls: e.target.value
-                              .split('\n')
+                              .split("\n")
                               .filter(Boolean),
                           })
                         }
@@ -729,7 +757,7 @@ export default function VehicleAdminWorkspace() {
                   </label>
                 </section>
                 <ListingContentFields
-                  key={originalSlug ?? 'new'}
+                  key={originalSlug ?? "new"}
                   kind="vehicle"
                   canEdit={canEditCatalogue}
                   id={edit.slug}
@@ -769,10 +797,10 @@ export default function VehicleAdminWorkspace() {
                         <label>
                           Supplier price currency
                           <select
-                            value={v.priceCurrency || 'RMB'}
+                            value={v.priceCurrency || "RMB"}
                             onChange={(e) =>
                               updateVariant(i, {
-                                priceCurrency: e.target.value as 'RMB' | 'USD',
+                                priceCurrency: e.target.value as "RMB" | "USD",
                                 priceConfirmed: false,
                                 referenceOnly: false,
                               })
@@ -782,7 +810,7 @@ export default function VehicleAdminWorkspace() {
                             <option value="USD">USD (US dollar)</option>
                           </select>
                         </label>
-                        {v.priceCurrency === 'USD' && (
+                        {v.priceCurrency === "USD" && (
                           <>
                             <label>
                               Supplier price (USD)
@@ -790,11 +818,11 @@ export default function VehicleAdminWorkspace() {
                                 type="number"
                                 min="0.01"
                                 step="0.01"
-                                value={v.manufacturerUsd ?? ''}
+                                value={v.manufacturerUsd ?? ""}
                                 onChange={(e) =>
                                   updateVariant(i, {
                                     manufacturerUsd:
-                                      e.target.value === ''
+                                      e.target.value === ""
                                         ? null
                                         : Number(e.target.value),
                                   })
@@ -825,11 +853,11 @@ export default function VehicleAdminWorkspace() {
                                   type="number"
                                   min={v.manufacturerUsd || 0.01}
                                   step="0.01"
-                                  value={v.manufacturerUsdMax ?? ''}
+                                  value={v.manufacturerUsdMax ?? ""}
                                   onChange={(e) =>
                                     updateVariant(i, {
                                       manufacturerUsdMax:
-                                        e.target.value === ''
+                                        e.target.value === ""
                                           ? null
                                           : Number(e.target.value),
                                     })
@@ -842,20 +870,20 @@ export default function VehicleAdminWorkspace() {
                         <div className="va-fields">
                           {(
                             [
-                              ['manufacturerRmb', 'Manufacturer price (RMB)'],
-                              ['lengthMm', 'Exterior length (mm)'],
-                              ['widthMm', 'Exterior width (mm)'],
-                              ['heightMm', 'Exterior height (mm)'],
-                              ['batteryKwh', 'Battery (kWh)'],
-                              ['rangeKm', 'Stated range (km)'],
-                              ['seats', 'Seats'],
-                              ['cargoM3', 'Interior cargo capacity (m³)'],
+                              ["manufacturerRmb", "Manufacturer price (RMB)"],
+                              ["lengthMm", "Exterior length (mm)"],
+                              ["widthMm", "Exterior width (mm)"],
+                              ["heightMm", "Exterior height (mm)"],
+                              ["batteryKwh", "Battery (kWh)"],
+                              ["rangeKm", "Stated range (km)"],
+                              ["seats", "Seats"],
+                              ["cargoM3", "Interior cargo capacity (m³)"],
                             ] as const
                           )
                             .filter(
                               ([key]) =>
-                                key !== 'manufacturerRmb' ||
-                                v.priceCurrency !== 'USD',
+                                key !== "manufacturerRmb" ||
+                                v.priceCurrency !== "USD",
                             )
                             .map(([key, label]) => (
                               <label key={key}>
@@ -864,11 +892,11 @@ export default function VehicleAdminWorkspace() {
                                   type="number"
                                   min="0.01"
                                   step="any"
-                                  value={v[key] ?? ''}
+                                  value={v[key] ?? ""}
                                   onChange={(e) =>
                                     updateVariant(i, {
                                       [key]:
-                                        e.target.value === ''
+                                        e.target.value === ""
                                           ? null
                                           : Number(e.target.value),
                                     })
@@ -902,7 +930,7 @@ export default function VehicleAdminWorkspace() {
                             Dimension reference URL
                             <input
                               type="url"
-                              value={v.dimensionsSource || ''}
+                              value={v.dimensionsSource || ""}
                               onChange={(e) =>
                                 updateVariant(i, {
                                   dimensionsSource: e.target.value,
@@ -913,7 +941,7 @@ export default function VehicleAdminWorkspace() {
                           <label>
                             Dimension / model-year note
                             <textarea
-                              value={v.dimensionsNote || ''}
+                              value={v.dimensionsNote || ""}
                               onChange={(e) =>
                                 updateVariant(i, {
                                   dimensionsNote: e.target.value,
@@ -951,8 +979,8 @@ export default function VehicleAdminWorkspace() {
                           {price
                             ? `${price.cbm.toFixed(3)} CBM · Vehicle ${naira(price.vehicleNgn)} + shipping ${naira(price.shippingNgn)} = ${naira(price.totalNgn)} estimated landed`
                             : reference
-                              ? `Indicative vehicle: ${naira(reference.minNgn)} – ${naira(reference.maxNgn)}. Shipping: ${reference.shippingNgn == null ? 'pending dimensions/rate' : naira(reference.shippingNgn)}. Confirm an exact configuration before invoicing.`
-                              : 'Complete the supplier price, exterior dimensions and central rates to calculate a price.'}
+                              ? `Indicative vehicle: ${naira(reference.minNgn)} – ${naira(reference.maxNgn)}. Shipping: ${reference.shippingNgn == null ? "pending dimensions/rate" : naira(reference.shippingNgn)}. Confirm an exact configuration before invoicing.`
+                              : "Complete the supplier price, exterior dimensions and central rates to calculate a price."}
                         </p>
                       </fieldset>
                     );
@@ -977,14 +1005,14 @@ export default function VehicleAdminWorkspace() {
           )}
         </>
       )}
-      {tab === 'orders' && (
+      {tab === "orders" && (
         <>
           <form
             className="va-filters"
             onSubmit={(e) => {
               e.preventDefault();
               setFilter({ search, status });
-              setOrderId('');
+              setOrderId("");
             }}
           >
             <label className="va-search">
@@ -1006,7 +1034,7 @@ export default function VehicleAdminWorkspace() {
                 <option value="">All stages</option>
                 {Object.entries(STAGE_LABELS)
                   .filter(
-                    ([key]) => key !== 'UPDATE' && !key.startsWith('PLAN_'),
+                    ([key]) => key !== "UPDATE" && !key.startsWith("PLAN_"),
                   )
                   .map(([key, label]) => (
                     <option key={key} value={key}>
@@ -1038,7 +1066,7 @@ export default function VehicleAdminWorkspace() {
           <div className="va-toolbar">
             <p>
               {filteredOrders.length} request
-              {filteredOrders.length === 1 ? '' : 's'}
+              {filteredOrders.length === 1 ? "" : "s"}
             </p>
             <button
               type="button"
@@ -1046,7 +1074,7 @@ export default function VehicleAdminWorkspace() {
               onClick={() => void load()}
               disabled={loading || busy}
             >
-              <RefreshCcw size={16} className={loading ? 'animate-spin' : ''} />
+              <RefreshCcw size={16} className={loading ? "animate-spin" : ""} />
               Sync
             </button>
           </div>
@@ -1058,8 +1086,8 @@ export default function VehicleAdminWorkspace() {
                   <h2>No vehicle requests found</h2>
                   <p>
                     {filter.search || filter.status
-                      ? 'Try another search or choose all stages.'
-                      : 'Customer vehicle requests will appear here.'}
+                      ? "Try another search or choose all stages."
+                      : "Customer vehicle requests will appear here."}
                   </p>
                 </div>
               )}
@@ -1071,7 +1099,7 @@ export default function VehicleAdminWorkspace() {
                 >
                   <small>
                     {STAGE_LABELS[o.status] || o.status}
-                    {o.plan ? ' · Pay Small Small' : ''}
+                    {o.plan ? " · Pay Small Small" : ""}
                   </small>
                   <strong>{o.vehicleName}</strong>
                   <span>
@@ -1100,25 +1128,25 @@ export default function VehicleAdminWorkspace() {
                   </p>
                   <p>{order.quantity} vehicle(s) · Arrival: Lagos</p>
                   {order.notes && <p>Customer note: {order.notes}</p>}
-                  {order.status === 'ENQUIRY' && (
+                  {order.status === "ENQUIRY" && (
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();
                         const f = new FormData(e.currentTarget);
                         void action(`/api/vehicles/orders/${order.id}`, {
-                          action: 'quote',
+                          action: "quote",
                           ...Object.fromEntries(f),
                         });
                       }}
                     >
                       <h3>
                         Issue a Naira quotation
-                        {order.plan ? ' · Pay Small Small' : ''}
+                        {order.plan ? " · Pay Small Small" : ""}
                       </h3>
                       {order.plan && (
                         <>
                           <p>
-                            Includes a {planSettings.feePercent}% fee and{' '}
+                            Includes a {planSettings.feePercent}% fee and{" "}
                             {planSettings.depositPercent}% deposit, payable
                             within {planSettings.durationDays} days. Procurement
                             starts after full payment.
@@ -1182,8 +1210,8 @@ export default function VehicleAdminWorkspace() {
                       {order.invoice.paymentClaims.map((c) => (
                         <div className="va-payment" key={c.pidClaim}>
                           <strong>
-                            {naira(Number(c.claimedAmount))} ·{' '}
-                            {c.status.replaceAll('_', ' ')}
+                            {naira(Number(c.claimedAmount))} ·{" "}
+                            {c.status.replaceAll("_", " ")}
                           </strong>
                           <p>Bank reference: {c.paymentReference}</p>
                           <p>{c.note}</p>
@@ -1196,11 +1224,11 @@ export default function VehicleAdminWorkspace() {
                               Download private payment proof ↗
                             </a>
                           )}
-                          {order.plan && c.status === 'APPROVED' && (
+                          {order.plan && c.status === "APPROVED" && (
                             <div>
                               {order.reversals?.find(
                                 (r) => r.claimId === c.pidClaim,
-                              )?.status === 'CONFIRMED' ? (
+                              )?.status === "CONFIRMED" ? (
                                 <p>
                                   Bank credit reversed. The original receipt
                                   remains in the audit history.
@@ -1213,23 +1241,23 @@ export default function VehicleAdminWorkspace() {
                                     const pending =
                                       order.reversals?.find(
                                         (r) => r.claimId === c.pidClaim,
-                                      )?.status === 'REQUESTED';
+                                      )?.status === "REQUESTED";
                                     void action(
                                       `/api/vehicles/orders/${order.id}/reversal`,
                                       {
-                                        action: pending ? 'confirm' : 'request',
+                                        action: pending ? "confirm" : "request",
                                         claimId: c.pidClaim,
-                                        reason: f.get('reason'),
-                                        reference: f.get('reference'),
+                                        reason: f.get("reason"),
+                                        reference: f.get("reference"),
                                         bankReversalConfirmed:
-                                          f.get('confirmed') === 'on',
+                                          f.get("confirmed") === "on",
                                       },
                                     );
                                   }}
                                 >
                                   {order.reversals?.find(
                                     (r) => r.claimId === c.pidClaim,
-                                  )?.status === 'REQUESTED' ? (
+                                  )?.status === "REQUESTED" ? (
                                     <>
                                       <p>
                                         A different finance reviewer must
@@ -1285,25 +1313,25 @@ export default function VehicleAdminWorkspace() {
                               )}
                             </div>
                           )}
-                          {c.status === 'PENDING_CONFIRMATION' && (
+                          {c.status === "PENDING_CONFIRMATION" && (
                             <form
                               onSubmit={(e) => {
                                 e.preventDefault();
                                 const form = new FormData(e.currentTarget);
                                 const decision = (
                                   e.nativeEvent as SubmitEvent
-                                ).submitter?.getAttribute('value');
+                                ).submitter?.getAttribute("value");
                                 void action(
                                   `/api/invoicing/payment-claims/${c.pidClaim}/${decision}`,
                                   {
-                                    reviewNote: form.get('reviewNote'),
+                                    reviewNote: form.get("reviewNote"),
                                     bankCreditConfirmed:
-                                      form.get('bankCreditConfirmed') === 'on',
-                                    bankReference: form.get('bankReference'),
-                                    receivedAmount: form.get('receivedAmount'),
-                                    creditedAt: form.get('creditedAt')
+                                      form.get("bankCreditConfirmed") === "on",
+                                    bankReference: form.get("bankReference"),
+                                    receivedAmount: form.get("receivedAmount"),
+                                    creditedAt: form.get("creditedAt")
                                       ? new Date(
-                                          String(form.get('creditedAt')),
+                                          String(form.get("creditedAt")),
                                         ).toISOString()
                                       : null,
                                   },
@@ -1375,19 +1403,19 @@ export default function VehicleAdminWorkspace() {
                   )}
                 </section>
                 <section className="va-panel">
-                  {['ENQUIRY', 'QUOTED'].includes(order.status) &&
+                  {["ENQUIRY", "QUOTED"].includes(order.status) &&
                     (!order.plan ||
-                      ['OFFERED', 'ACCEPTED'].includes(order.plan.status)) && (
+                      ["OFFERED", "ACCEPTED"].includes(order.plan.status)) && (
                       <form
                         onSubmit={(e) => {
                           e.preventDefault();
                           const f = new FormData(e.currentTarget);
                           const actionName = (
                             e.nativeEvent as SubmitEvent
-                          ).submitter?.getAttribute('value');
+                          ).submitter?.getAttribute("value");
                           void action(`/api/vehicles/orders/${order.id}`, {
                             action: actionName,
-                            message: f.get('message'),
+                            message: f.get("message"),
                           });
                         }}
                       >
@@ -1398,7 +1426,7 @@ export default function VehicleAdminWorkspace() {
                           <textarea name="message" required maxLength={2000} />
                         </label>
                         <div className="va-toolbar">
-                          {order.status === 'QUOTED' && (
+                          {order.status === "QUOTED" && (
                             <button
                               value="extend"
                               className="va-secondary"
@@ -1425,13 +1453,13 @@ export default function VehicleAdminWorkspace() {
                       </form>
                     )}
                   <h2>Customer updates</h2>
-                  {!['DELIVERED', 'CANCELLED'].includes(order.status) && (
+                  {!["DELIVERED", "CANCELLED"].includes(order.status) && (
                     <form
                       key={order.id + order.status}
                       onSubmit={(e) => {
                         e.preventDefault();
                         void action(`/api/vehicles/orders/${order.id}`, {
-                          action: 'update',
+                          action: "update",
                           ...Object.fromEntries(new FormData(e.currentTarget)),
                         });
                       }}
@@ -1474,7 +1502,7 @@ export default function VehicleAdminWorkspace() {
                       </label>
                       <label>
                         Delivery estimate
-                        <input name="eta" defaultValue={order.eta || ''} />
+                        <input name="eta" defaultValue={order.eta || ""} />
                       </label>
                       <label>
                         Customer-visible update
@@ -1501,7 +1529,7 @@ export default function VehicleAdminWorkspace() {
                           {ev.notifications.map((n) => (
                             <p key={n.id} className="va-delivery">
                               {n.channel}: {n.status} · {n.attempts} attempts
-                              {n.lastError ? ` — ${n.lastError}` : ''}
+                              {n.lastError ? ` — ${n.lastError}` : ""}
                             </p>
                           ))}
                         </div>
@@ -1513,7 +1541,7 @@ export default function VehicleAdminWorkspace() {
                     className="va-secondary"
                     onClick={() =>
                       action(`/api/vehicles/orders/${order.id}`, {
-                        action: 'retry',
+                        action: "retry",
                       })
                     }
                   >

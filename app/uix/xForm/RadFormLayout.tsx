@@ -1,28 +1,20 @@
-// Layout.js
-import React from 'react';
-
+import React from "react";
 interface Props {
-  children?: any;
+  children?: React.ReactNode;
   title?: string;
   subtitle?: string;
 }
-
-const RadFormLayout: React.FC<Props> = ({ children, title, subtitle }) => {
-  return (
-    <div>
-      <div className="p-2">
-        <div className="border-b text-xl font-bold text-slate-800 dark:text-white">
-          <div className="m-5">{title}</div>
-        </div>
-
-        <div className="">
-          <div className="flex w-full flex-col gap-3 rounded-2xl border-t-2 bg-white p-7 dark:bg-[#161629]">
-            <main>{children}</main>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
-
+const RadFormLayout: React.FC<Props> = ({ children, title, subtitle }) => (
+  <section className="mb-6 rounded-2xl border border-border bg-card p-4 text-card-foreground sm:p-6">
+    {(title || subtitle) && (
+      <header className="mb-6 border-b border-border pb-4">
+        {title && <h2 className="text-xl font-semibold">{title}</h2>}
+        {subtitle && (
+          <p className="mt-2 text-sm text-muted-foreground">{subtitle}</p>
+        )}
+      </header>
+    )}
+    <div>{children}</div>
+  </section>
+);
 export default RadFormLayout;

@@ -1,6 +1,9 @@
 "use client";
-import { destinationLabel, shippingMethodLabel } from '@/lib/shippingPresentation';
-import OrderAdjustmentPanel from '@/components/OrderAdjustmentPanel';
+import {
+  destinationLabel,
+  shippingMethodLabel,
+} from "@/lib/shippingPresentation";
+import OrderAdjustmentPanel from "@/components/OrderAdjustmentPanel";
 
 import React, { useDeferredValue, useEffect, useRef, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -211,7 +214,11 @@ export default function OrdersBoxProcurement() {
   }, [status, deferredSearchQuery, linkedOrderId]);
 
   useEffect(() => {
-    if (linkedOrderId && openedLink.current !== linkedOrderId && orders.some((order) => order.pidOrder === linkedOrderId)) {
+    if (
+      linkedOrderId &&
+      openedLink.current !== linkedOrderId &&
+      orders.some((order) => order.pidOrder === linkedOrderId)
+    ) {
       openedLink.current = linkedOrderId;
       setSelectedOrderId(linkedOrderId);
     }
@@ -376,7 +383,7 @@ export default function OrdersBoxProcurement() {
                         <button
                           type="button"
                           onClick={() => void copyOrderId(order.pidOrder)}
-                          className="inline-flex min-h-8 items-center gap-1 rounded-md border border-border bg-background px-2 py-1 font-semibold text-foreground transition hover:bg-muted"
+                          className="si-button si-button-sm si-button-outline inline-flex items-center gap-2 px-3 py-2"
                           aria-label={`Copy order ID ${order.pidOrder}`}
                         >
                           {copiedOrderId === order.pidOrder ? (
@@ -414,7 +421,8 @@ export default function OrdersBoxProcurement() {
                         Destination
                       </span>
                       <span className="mt-1 block truncate text-sm font-semibold text-foreground">
-                        {order.destinationCountryName || destinationLabel(order.destinationCountry)}
+                        {order.destinationCountryName ||
+                          destinationLabel(order.destinationCountry)}
                       </span>
                     </div>
                     <div className="min-w-0">
@@ -612,13 +620,24 @@ export default function OrdersBoxProcurement() {
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <DetailItem
                       label="Destination"
-                      value={selectedOrder.destinationCountryName || destinationLabel(selectedOrder.destinationCountry)}
+                      value={
+                        selectedOrder.destinationCountryName ||
+                        destinationLabel(selectedOrder.destinationCountry)
+                      }
                     />
                     <DetailItem
                       label="Shipping plan"
-                      value={selectedOrder.shippingPlanDisplayName || shippingMethodLabel(selectedOrder.shippingPlan)}
+                      value={
+                        selectedOrder.shippingPlanDisplayName ||
+                        shippingMethodLabel(selectedOrder.shippingPlan)
+                      }
                     />
-                    {selectedOrder.shippingTimeline && <DetailItem label="Estimated shipping" value={selectedOrder.shippingTimeline} />}
+                    {selectedOrder.shippingTimeline && (
+                      <DetailItem
+                        label="Estimated shipping"
+                        value={selectedOrder.shippingTimeline}
+                      />
+                    )}
                     <DetailItem
                       label="Order category"
                       value={selectedOrder.orderCategory}
@@ -636,7 +655,10 @@ export default function OrdersBoxProcurement() {
                   </div>
                 </section>
 
-                <OrderAdjustmentPanel role="admin" endpoint={`/api/procurement/${encodeURIComponent(selectedOrder.pidOrder)}/adjustments`} />
+                <OrderAdjustmentPanel
+                  role="admin"
+                  endpoint={`/api/procurement/${encodeURIComponent(selectedOrder.pidOrder)}/adjustments`}
+                />
                 <TableProcurementProducts
                   key={selectedOrder.pidOrder}
                   pidOrder={selectedOrder.pidOrder}

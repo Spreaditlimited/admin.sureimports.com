@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, type FormEvent } from "react";
-import { Search } from "lucide-react";
+import { AdminSearchInput } from "@/components/search/AdminSearchInput";
 import styles from "./CatalogueSearch.module.css";
 
 export default function CatalogueSearch({
@@ -33,25 +33,20 @@ export default function CatalogueSearch({
         onSubmit={onSubmit}
         className={styles.field}
       >
-        <Search size={20} className={styles.icon} aria-hidden="true" />
         <label className="sr-only" htmlFor={id}>
           {label}
         </label>
-        <input
+        <AdminSearchInput
           id={id}
-          data-si-unstyled
-          className={styles.input}
-          type="search"
           name="q"
           maxLength={200}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           placeholder={placeholder}
+          aria-label={label}
           aria-describedby={helper ? `${id}-help` : undefined}
+          actionType="submit"
         />
-        <button className={styles.submit} type="submit">
-          Search
-        </button>
       </form>
       {(helper || value) && (
         <div className={styles.helpRow}>

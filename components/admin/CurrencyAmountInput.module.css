@@ -1,0 +1,57 @@
+.field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--si-control-height);
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--si-control-border);
+  border-radius: var(--si-radius-control);
+  background: var(--si-surface);
+  color: var(--si-ink);
+}
+.field:focus-within {
+  outline: 2px solid var(--si-primary);
+  outline-offset: 2px;
+}
+.symbol {
+  flex-shrink: 0;
+  color: var(--si-muted);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+/* The wrapper owns this composite control's appearance; keep native number semantics. */
+.field .input.input[data-si-unstyled] {
+  display: block;
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  height: 44px;
+  min-height: 0;
+  margin: 0;
+  padding: 8px 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
+}
+.field:has(.input:disabled) {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+@media (forced-colors: active) {
+  .field:focus-within {
+    outline-color: Highlight;
+  }
+}

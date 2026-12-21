@@ -35,14 +35,14 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 44px;
+  min-height: 46px;
   padding: 0 14px;
-  border: 1px solid hsl(var(--border));
-  border-radius: 9px;
+  border: 1px solid var(--si-control-border);
+  border-radius: var(--si-radius-control);
   background: hsl(var(--card));
-  color: hsl(var(--foreground));
-  font-size: 13px;
-  font-weight: 500;
+  color: var(--si-accent);
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -277,18 +277,6 @@ p.hint {
   flex: 1;
   min-width: 230px;
   max-width: 460px;
-}
-.search svg {
-  position: absolute;
-  top: 50%;
-  left: 13px;
-  transform: translateY(-50%);
-  color: hsl(var(--muted-foreground));
-  pointer-events: none;
-}
-.search input {
-  width: 100%;
-  padding: 10px 32px 10px 40px;
 }
 .statusFilter {
   display: flex;

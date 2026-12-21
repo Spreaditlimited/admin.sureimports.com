@@ -12,6 +12,7 @@ type Props = InputHTMLAttributes<HTMLInputElement> & {
   compact?: boolean;
   showAction?: boolean;
   onSearch?: () => void;
+  actionType?: "button" | "submit";
 };
 /** Shared Sure Imports search appearance; native input events and form semantics remain intact. */
 export const AdminSearchInput = forwardRef<HTMLInputElement, Props>(
@@ -20,6 +21,7 @@ export const AdminSearchInput = forwardRef<HTMLInputElement, Props>(
       compact = false,
       showAction = true,
       onSearch,
+      actionType = "button",
       className,
       type = "search",
       ...props
@@ -29,6 +31,7 @@ export const AdminSearchInput = forwardRef<HTMLInputElement, Props>(
     const inputRef = useRef<HTMLInputElement | null>(null);
     return (
       <span
+        data-si-search-field
         className={`${styles.field} ${compact ? styles.compact : ""} ${className || ""}`}
       >
         <Search size={20} className={styles.icon} aria-hidden="true" />
@@ -46,7 +49,7 @@ export const AdminSearchInput = forwardRef<HTMLInputElement, Props>(
         />
         {showAction && !compact && (
           <button
-            type="button"
+            type={actionType}
             className={styles.action}
             disabled={props.disabled}
             onClick={() => {
@@ -67,6 +70,9 @@ export function AdminSearchButton({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button {...props} className={`${styles.action} ${className || ""}`} />
+    <button
+      {...props}
+      className={`${styles.action} ${styles.standalone} ${className || ""}`}
+    />
   );
 }

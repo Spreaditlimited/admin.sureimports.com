@@ -1,6 +1,6 @@
-import React from 'react';
-import Link from 'next/link';
-
+import React from "react";
+import Link from "next/link";
+import { adminButtons } from "@/lib/ui/admin-buttons";
 interface Props {
   label1?: string;
   label2?: string;
@@ -17,25 +17,19 @@ const RadButtonSpecial: React.FC<Props> = ({
   name,
   id,
   classx,
-}) => {
-  const classprops =
-    'bg-gray-800 hover:bg-gray-700 text-white font-semibold py-1.5 px-4 transition-colors bg-gray-50 border active:bg-gray-200 font-medium border-gray-200 text-gray-900 rounded-lg hover:bg-gray-100 disabled:opacity-50 ';
-  return (
-    <div>
-      {/* SUBMIT & CANCEL BUTTON */}
-      <div className="mt-7 sm:col-span-4">
-        <button type="submit" className={classprops + classx}>
-          {label1}
-        </button>
-
-        <Link href={redirect}>
-          <button className="rounded-lg bg-transparent px-4 py-1.5 font-medium text-gray-600 transition-colors hover:bg-gray-100 active:bg-gray-200 disabled:opacity-50">
-            {label2}
-          </button>
-        </Link>
-      </div>
-    </div>
-  );
-};
-
+}) => (
+  <div className="mt-6 flex flex-wrap items-center gap-3">
+    <button
+      type="submit"
+      name={name}
+      id={id}
+      className={`${adminButtons.primary} ${classx || ""}`}
+    >
+      {label1}
+    </button>
+    <Link href={redirect} className={adminButtons.outline}>
+      {label2}
+    </Link>
+  </div>
+);
 export default RadButtonSpecial;

@@ -1,4 +1,5 @@
 "use client";
+import { AdminSearchInput } from "@/components/search/AdminSearchInput";
 import { adminButtons } from "@/lib/ui/admin-buttons";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -471,12 +472,12 @@ export default function ActivityWorkspace({
               <span className="block text-muted-foreground">
                 Action or reference
               </span>
-              <input
+              <AdminSearchInput
+                showAction={false}
                 value={draft.q}
                 maxLength={120}
                 onChange={(e) => setDraft((v) => ({ ...v, q: e.target.value }))}
                 placeholder="Search an action, order or invoice reference"
-                className="w-full rounded-lg border border-border bg-background px-3 py-2"
               />
             </label>
             <button type="submit" className={adminButtons.primary}>

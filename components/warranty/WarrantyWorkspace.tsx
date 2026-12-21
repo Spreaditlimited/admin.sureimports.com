@@ -1,7 +1,8 @@
-'use client';
-import FezWarrantyPanel from './FezWarrantyPanel';
-import { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+"use client";
+import { AdminSearchInput } from "@/components/search/AdminSearchInput";
+import FezWarrantyPanel from "./FezWarrantyPanel";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   ArrowLeft,
   Check,
@@ -10,7 +11,7 @@ import {
   Plus,
   ShieldCheck,
   Upload,
-} from 'lucide-react';
+} from "lucide-react";
 import {
   stages,
   transitions,
@@ -18,8 +19,8 @@ import {
   type Fault,
   type QuoteLine,
   type Stage,
-} from '@/lib/warranty/policy';
-import './warranty.css';
+} from "@/lib/warranty/policy";
+import "./warranty.css";
 type Summary = {
   id: string;
   reference: string;
@@ -41,7 +42,7 @@ type Purchase = {
   salePidStore: string;
   productName: string;
   quantity: number;
-  kind: 'phone' | 'laptop';
+  kind: "phone" | "laptop";
   status: string;
 };
 type Quote = {
@@ -102,97 +103,97 @@ type Detail = {
 };
 const date = (value: string | null | undefined) =>
   value
-    ? new Date(value).toLocaleDateString('en-NG', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
+    ? new Date(value).toLocaleDateString("en-NG", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
       })
-    : 'Needs verification';
+    : "Needs verification";
 const money = (minor: number) =>
-  '₦' + (minor / 100).toLocaleString('en-NG', { minimumFractionDigits: 2 });
-const button = 'si-button si-button-default si-button-outline';
-const primary = 'si-button si-button-default si-button-primary';
+  "₦" + (minor / 100).toLocaleString("en-NG", { minimumFractionDigits: 2 });
+const button = "si-button si-button-default si-button-outline";
+const primary = "si-button si-button-default si-button-primary";
 const emptyFault: Fault = {
-  kind: 'phone',
-  productName: '',
-  purchaseReference: '',
-  serial: '',
-  fault: '',
-  faultDate: '',
-  troubleshooting: '',
-  contactPhone: '',
-  address: '',
+  kind: "phone",
+  productName: "",
+  purchaseReference: "",
+  serial: "",
+  fault: "",
+  faultDate: "",
+  troubleshooting: "",
+  contactPhone: "",
+  address: "",
   batteryRisk: false,
 };
 const phases = [
-  ['SUBMITTED', 'REVIEW', 'INFORMATION'],
-  ['APPROVED', 'COSTS', 'PICKUP'],
-  ['COLLECTED', 'INSPECTION'],
-  ['CHINA_OUTBOUND', 'CHINA_RECEIVED', 'REPAIR'],
-  ['NIGERIA_RETURN', 'QUALITY_CHECK', 'REDELIVERY'],
-  ['RESOLVED'],
+  ["SUBMITTED", "REVIEW", "INFORMATION"],
+  ["APPROVED", "COSTS", "PICKUP"],
+  ["COLLECTED", "INSPECTION"],
+  ["CHINA_OUTBOUND", "CHINA_RECEIVED", "REPAIR"],
+  ["NIGERIA_RETURN", "QUALITY_CHECK", "REDELIVERY"],
+  ["RESOLVED"],
 ];
 const phaseNames = [
-  'Review',
-  'Collection',
-  'Assessment',
-  'Repair / replacement',
-  'Return',
-  'Resolved',
+  "Review",
+  "Collection",
+  "Assessment",
+  "Repair / replacement",
+  "Return",
+  "Resolved",
 ];
 function nextAction(stage: Stage, admin: boolean) {
   const messages: Partial<Record<Stage, string>> = {
-    DRAFT: 'Complete the fault report and submit it when you are ready.',
+    DRAFT: "Complete the fault report and submit it when you are ready.",
     SUBMITTED:
-      'Our team will verify your purchase and review the fault report.',
+      "Our team will verify your purchase and review the fault report.",
     REVIEW:
-      'Your case is being reviewed. We will update this timeline with the next step.',
+      "Your case is being reviewed. We will update this timeline with the next step.",
     INFORMATION:
-      'Please reply below with the information requested by our team.',
+      "Please reply below with the information requested by our team.",
     APPROVED:
-      'Your return is approved. Wait for confirmed collection instructions before sending the device.',
+      "Your return is approved. Wait for confirmed collection instructions before sending the device.",
     COSTS:
-      'Review the latest itemised costs below. Any customer charge needs your approval.',
+      "Review the latest itemised costs below. Any customer charge needs your approval.",
     PICKUP:
-      'Follow the confirmed pickup instructions and keep the tracking reference.',
-    COLLECTED: 'Your device is returning to Sure Imports for assessment.',
+      "Follow the confirmed pickup instructions and keep the tracking reference.",
+    COLLECTED: "Your device is returning to Sure Imports for assessment.",
     INSPECTION:
-      'Our team is checking the received device and the reported fault.',
+      "Our team is checking the received device and the reported fault.",
     CHINA_OUTBOUND:
-      'Your device is on its way to China. Shipment updates appear below.',
-    CHINA_RECEIVED: 'Your device has arrived in China for assessment.',
+      "Your device is on its way to China. Shipment updates appear below.",
+    CHINA_RECEIVED: "Your device has arrived in China for assessment.",
     REPAIR:
-      'Repair or replacement is in progress. We will record confirmed progress here.',
-    NIGERIA_RETURN: 'Your device is returning to Nigeria.',
+      "Repair or replacement is in progress. We will record confirmed progress here.",
+    NIGERIA_RETURN: "Your device is returning to Nigeria.",
     QUALITY_CHECK:
-      'We are checking the repaired or replacement device before redelivery.',
+      "We are checking the repaired or replacement device before redelivery.",
     REDELIVERY:
-      'Your device is on its way to you. Check the recorded delivery details.',
+      "Your device is on its way to you. Check the recorded delivery details.",
     RESOLVED:
-      'Review the resolution below. Reply if the reported issue remains unresolved.',
+      "Review the resolution below. Reply if the reported issue remains unresolved.",
     DECLINED:
-      'Review the decision and its reason. You can reply with further evidence for review.',
+      "Review the decision and its reason. You can reply with further evidence for review.",
     CANCELLED:
-      'This claim is cancelled. Contact our team if you need to reopen it.',
+      "This claim is cancelled. Contact our team if you need to reopen it.",
   };
   return admin
-    ? 'Record the next verified action, supporting evidence and a customer update.'
+    ? "Record the next verified action, supporting evidence and a customer update."
     : messages[stage];
 }
 async function api(path: string, body?: unknown) {
   const response = await fetch(path, {
-    cache: 'no-store',
+    cache: "no-store",
     ...(body
       ? {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          method: "POST",
+          headers: { "content-type": "application/json" },
           body: JSON.stringify(body),
         }
       : {}),
   });
   const data = await response.json();
   if (!response.ok)
-    throw Error(data.error || 'Unable to complete this request.');
+    throw Error(data.error || "Unable to complete this request.");
   return data;
 }
 function Fields({ children }: { children: React.ReactNode }) {
@@ -201,10 +202,10 @@ function Fields({ children }: { children: React.ReactNode }) {
 function TextField({
   label,
   name,
-  type = 'text',
+  type = "text",
   required = false,
-  defaultValue = '',
-  placeholder = '',
+  defaultValue = "",
+  placeholder = "",
 }: {
   label: string;
   name: string;
@@ -226,7 +227,7 @@ function TextField({
     </label>
   );
 }
-function Note({ label = 'Update / supporting evidence' }: { label?: string }) {
+function Note({ label = "Update / supporting evidence" }: { label?: string }) {
   return (
     <label>
       {label}
@@ -241,38 +242,38 @@ function Note({ label = 'Update / supporting evidence' }: { label?: string }) {
   );
 }
 function amount(value: FormDataEntryValue | null) {
-  const s = String(value || '');
+  const s = String(value || "");
   if (!/^\d{1,8}(\.\d{1,2})?$/.test(s))
-    throw Error('Enter an amount with up to two decimal places.');
-  const [whole, part = ''] = s.split('.');
-  return Number(whole) * 100 + Number(part.padEnd(2, '0'));
+    throw Error("Enter an amount with up to two decimal places.");
+  const [whole, part = ""] = s.split(".");
+  return Number(whole) * 100 + Number(part.padEnd(2, "0"));
 }
 export default function WarrantyWorkspace({
   admin = false,
 }: {
   admin?: boolean;
 }) {
-  const base = '/api/warranty';
+  const base = "/api/warranty";
   const [claims, setClaims] = useState<Summary[]>([]),
-    [selected, setSelected] = useState(''),
+    [selected, setSelected] = useState(""),
     [detail, setDetail] = useState<Detail | null>(null),
     [creating, setCreating] = useState(false),
     [purchases, setPurchases] = useState<Purchase[]>([]),
     [busy, setBusy] = useState(false),
     [loading, setLoading] = useState(true),
-    [error, setError] = useState(''),
-    [notice, setNotice] = useState(''),
-    [query, setQuery] = useState(''),
-    [filter, setFilter] = useState('ALL'),
+    [error, setError] = useState(""),
+    [notice, setNotice] = useState(""),
+    [query, setQuery] = useState(""),
+    [filter, setFilter] = useState("ALL"),
     [dirty, setDirty] = useState(false),
     [staff, setStaff] = useState<Staff[]>([]),
     [canEdit, setCanEdit] = useState(!admin),
     [sendingEnabled, setSendingEnabled] = useState(false),
     [fezEnabled, setFezEnabled] = useState(false),
     [videoEnabled, setVideoEnabled] = useState(false);
-  const selectedRef = useRef('');
+  const selectedRef = useRef("");
   async function loadList() {
-    const data = await api(base + '/claims');
+    const data = await api(base + "/claims");
     setClaims(data.claims);
     setCanEdit(data.canEdit);
     setStaff(data.staff || []);
@@ -281,7 +282,7 @@ export default function WarrantyWorkspace({
     setVideoEnabled(data.videoEnabled);
   }
   async function loadCase(id: string) {
-    const data = await api(base + '/claims/' + id);
+    const data = await api(base + "/claims/" + id);
     if (selectedRef.current === id) setDetail(data);
   }
   useEffect(() => {
@@ -289,10 +290,10 @@ export default function WarrantyWorkspace({
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
     if (!admin)
-      void api(base + '/purchases')
+      void api(base + "/purchases")
         .then((d) => setPurchases(d.purchases))
         .catch(() => {});
-    const id = new URLSearchParams(window.location.search).get('claim');
+    const id = new URLSearchParams(window.location.search).get("claim");
     if (id) {
       selectedRef.current = id;
       setSelected(id);
@@ -308,42 +309,42 @@ export default function WarrantyWorkspace({
     if (!dirty) return;
     const guard = (event: BeforeUnloadEvent) => {
       event.preventDefault();
-      event.returnValue = '';
+      event.returnValue = "";
     };
-    window.addEventListener('beforeunload', guard);
-    return () => window.removeEventListener('beforeunload', guard);
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
   }, [dirty]);
-  function navigate(id = '', create = false, alreadySaved = false) {
+  function navigate(id = "", create = false, alreadySaved = false) {
     if (
       dirty &&
       !alreadySaved &&
-      !window.confirm('Discard these unsaved warranty details?')
+      !window.confirm("Discard these unsaved warranty details?")
     )
       return;
     setDirty(false);
-    setError('');
-    setNotice('');
+    setError("");
+    setNotice("");
     setCreating(create);
     setSelected(id);
     selectedRef.current = id;
     const url = new URL(window.location.href);
-    if (id) url.searchParams.set('claim', id);
-    else url.searchParams.delete('claim');
-    window.history.replaceState(null, '', url);
+    if (id) url.searchParams.set("claim", id);
+    else url.searchParams.delete("claim");
+    window.history.replaceState(null, "", url);
   }
   async function perform(body: Record<string, unknown>) {
     if (!detail) return;
     setBusy(true);
-    setError('');
-    setNotice('');
+    setError("");
+    setNotice("");
     try {
-      await api(base + '/claims/' + selected, {
+      await api(base + "/claims/" + selected, {
         ...body,
         revision: detail.claim.revision,
       });
       setDirty(false);
       await Promise.all([loadCase(selected), loadList()]);
-      setNotice('Case updated.');
+      setNotice("Case updated.");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -352,20 +353,20 @@ export default function WarrantyWorkspace({
   }
   async function create(form: HTMLFormElement) {
     setBusy(true);
-    setError('');
+    setError("");
     try {
       const data = new FormData(form),
-        sale = purchases.find((p) => p.salePidStore === data.get('sale'));
+        sale = purchases.find((p) => p.salePidStore === data.get("sale"));
       const f = {
         ...emptyFault,
-        kind: sale?.kind || data.get('kind'),
-        productName: sale?.productName || data.get('productName'),
-        purchaseReference: sale?.salePidStore || data.get('purchaseReference'),
+        kind: sale?.kind || data.get("kind"),
+        productName: sale?.productName || data.get("productName"),
+        purchaseReference: sale?.salePidStore || data.get("purchaseReference"),
       };
-      const result = await api(base + '/claims', {
+      const result = await api(base + "/claims", {
         requestKey: crypto.randomUUID(),
         salePidStore: sale?.salePidStore || null,
-        unitIndex: Number(data.get('unitIndex') || 1),
+        unitIndex: Number(data.get("unitIndex") || 1),
         fault: f,
       });
       setDirty(false);
@@ -379,21 +380,21 @@ export default function WarrantyWorkspace({
   }
   async function upload(file: File) {
     if (file.size > 3 * 1024 * 1024) {
-      setError('Choose a photo or PDF up to 3 MB.');
+      setError("Choose a photo or PDF up to 3 MB.");
       return;
     }
     setBusy(true);
-    setError('');
+    setError("");
     try {
       const response = await fetch(`${base}/claims/${selected}/evidence`, {
-        method: 'POST',
-        headers: { 'x-file-name': encodeURIComponent(file.name) },
+        method: "POST",
+        headers: { "x-file-name": encodeURIComponent(file.name) },
         body: file,
       });
       const data = await response.json();
       if (!response.ok) throw Error(data.error);
       await loadCase(selected);
-      setNotice('Evidence added privately.');
+      setNotice("Evidence added privately.");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -403,38 +404,38 @@ export default function WarrantyWorkspace({
   async function uploadVideo(file: File) {
     if (
       file.size > 50 * 1024 * 1024 ||
-      !['video/mp4', 'video/webm', 'video/quicktime'].includes(file.type)
+      !["video/mp4", "video/webm", "video/quicktime"].includes(file.type)
     ) {
-      setError('Choose an MP4, WebM or MOV video up to 50 MB and 60 seconds.');
+      setError("Choose an MP4, WebM or MOV video up to 50 MB and 60 seconds.");
       return;
     }
     setBusy(true);
-    setError('');
+    setError("");
     try {
       const ticket = await api(`${base}/claims/${selected}/video`, {
-        action: 'prepare',
+        action: "prepare",
       });
       const data = new FormData();
-      data.set('file', file);
-      data.set('api_key', ticket.apiKey);
-      data.set('signature', ticket.signature);
+      data.set("file", file);
+      data.set("api_key", ticket.apiKey);
+      data.set("signature", ticket.signature);
       Object.entries(ticket.params).forEach(([key, value]) =>
         data.set(key, String(value)),
       );
       const response = await fetch(
         `https://api.cloudinary.com/v1_1/${ticket.cloudName}/video/upload`,
-        { method: 'POST', body: data },
+        { method: "POST", body: data },
       );
       if (!response.ok)
         throw Error(
-          'Video upload failed. Your claim is saved; contact our team if the upload cannot be retried.',
+          "Video upload failed. Your claim is saved; contact our team if the upload cannot be retried.",
         );
       await api(`${base}/claims/${selected}/video`, {
-        action: 'complete',
+        action: "complete",
         fileId: ticket.fileId,
       });
       await loadCase(selected);
-      setNotice('Private fault video added.');
+      setNotice("Private fault video added.");
     } catch (error) {
       setError((error as Error).message);
     } finally {
@@ -443,9 +444,9 @@ export default function WarrantyWorkspace({
   }
   const visible = claims.filter(
     (c) =>
-      (filter === 'ALL' ||
-        (filter === 'OPEN' ? !terminal(c.stage) : c.stage === filter)) &&
-      `${c.reference} ${c.productName} ${c.customerEmail || ''}`
+      (filter === "ALL" ||
+        (filter === "OPEN" ? !terminal(c.stage) : c.stage === filter)) &&
+      `${c.reference} ${c.productName} ${c.customerEmail || ""}`
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
   );
@@ -454,23 +455,23 @@ export default function WarrantyWorkspace({
       <header className="wc-page-heading">
         <div>
           <p className="wc-eyebrow">
-            {admin ? 'Store management' : 'Sure Imports care'}
+            {admin ? "Store management" : "Sure Imports care"}
           </p>
           <h1>
             <ShieldCheck aria-hidden size={26} />
-            {admin ? 'Warranty claims' : 'Your warranty claims'}
+            {admin ? "Warranty claims" : "Your warranty claims"}
           </h1>
           <p>
             {admin
-              ? 'Review retail phone and laptop claims, manage returns and keep customers informed.'
-              : 'Report a fault with your retail phone or laptop and follow every step of your claim.'}
+              ? "Review retail phone and laptop claims, manage returns and keep customers informed."
+              : "Report a fault with your retail phone or laptop and follow every step of your claim."}
           </p>
         </div>
         {!selected && !creating && !admin && (
           <button
             className={primary}
             disabled={busy || loading}
-            onClick={() => navigate('', true)}
+            onClick={() => navigate("", true)}
           >
             <Plus size={17} />
             New claim
@@ -485,12 +486,12 @@ export default function WarrantyWorkspace({
       )}
       {error && (
         <div data-si-notice="error" role="alert">
-          {error}{' '}
+          {error}{" "}
           <button
             className={button}
             disabled={busy}
             onClick={() => {
-              setError('');
+              setError("");
               void (selected ? loadCase(selected) : loadList()).catch((e) =>
                 setError(e.message),
               );
@@ -539,7 +540,7 @@ export default function WarrantyWorkspace({
                   <strong>
                     {detail.claim.nextUpdateAt
                       ? date(detail.claim.nextUpdateAt)
-                      : 'Our team will confirm'}
+                      : "Our team will confirm"}
                   </strong>
                 </div>
               </div>
@@ -564,22 +565,22 @@ export default function WarrantyWorkspace({
               </div>
               <div className="wc-next" role="status">
                 <strong>
-                  {admin ? 'Next staff action' : 'What happens next'}
+                  {admin ? "Next staff action" : "What happens next"}
                 </strong>
                 <p>{nextAction(detail.claim.stage, admin)}</p>
               </div>
               <div className="wc-detail-grid">
                 <div className="wc-stack">
-                  {detail.claim.stage === 'DRAFT' && !admin ? (
+                  {detail.claim.stage === "DRAFT" && !admin ? (
                     <FaultEditor
-                      key={detail.claim.id + ':' + detail.claim.revision}
+                      key={detail.claim.id + ":" + detail.claim.revision}
                       fault={detail.claim.fault}
                       busy={busy}
-                      onSave={(fault) => perform({ action: 'draft', fault })}
+                      onSave={(fault) => perform({ action: "draft", fault })}
                       onSubmit={() =>
-                        perform({ action: 'submit', termsAcknowledged: true })
+                        perform({ action: "submit", termsAcknowledged: true })
                       }
-                      onCancel={() => perform({ action: 'cancel' })}
+                      onCancel={() => perform({ action: "cancel" })}
                     />
                   ) : (
                     <section data-si-card="" className="wc-card">
@@ -594,7 +595,7 @@ export default function WarrantyWorkspace({
                           <dt>Troubleshooting</dt>
                           <dd>
                             {detail.claim.fault.troubleshooting ||
-                              'None recorded'}
+                              "None recorded"}
                           </dd>
                         </div>
                       </dl>
@@ -646,7 +647,7 @@ export default function WarrantyWorkspace({
                           onChange={(event) => {
                             const file = event.target.files?.[0];
                             if (file) void upload(file);
-                            event.target.value = '';
+                            event.target.value = "";
                           }}
                         />
                       </label>
@@ -655,7 +656,7 @@ export default function WarrantyWorkspace({
                       videoEnabled &&
                       !terminal(detail.claim.stage) &&
                       !detail.files.some(
-                        (file) => file.resourceType === 'video',
+                        (file) => file.resourceType === "video",
                       ) && (
                         <label className="wc-upload">
                           Optional fault video · 60 seconds / 50 MB maximum
@@ -666,7 +667,7 @@ export default function WarrantyWorkspace({
                             onChange={(event) => {
                               const file = event.target.files?.[0];
                               if (file) void uploadVideo(file);
-                              event.target.value = '';
+                              event.target.value = "";
                             }}
                           />
                         </label>
@@ -678,7 +679,7 @@ export default function WarrantyWorkspace({
                       customer={!admin}
                       busy={busy}
                       onAccept={(quoteId) =>
-                        perform({ action: 'accept', quoteId, accepted: true })
+                        perform({ action: "accept", quoteId, accepted: true })
                       }
                     />
                   )}
@@ -687,12 +688,12 @@ export default function WarrantyWorkspace({
                       <h3>Shipments</h3>
                       {detail.shipments.map((s) => (
                         <article key={s.id} className="wc-shipment">
-                          <strong>{s.leg.replaceAll('_', ' ')}</strong>
+                          <strong>{s.leg.replaceAll("_", " ")}</strong>
                           <p>
                             {s.carrier} · {s.trackingReference}
                           </p>
                           <span className="wc-badge">
-                            {s.status.replaceAll('_', ' ')}
+                            {s.status.replaceAll("_", " ")}
                           </span>
                           <p className="wc-copy wc-small">{s.evidence}</p>
                           {s.trackingUrl && (
@@ -712,13 +713,13 @@ export default function WarrantyWorkspace({
                     <section data-si-card="" className="wc-card">
                       <h3>
                         {terminal(detail.claim.stage)
-                          ? 'Resolution'
-                          : 'Previous resolution'}
+                          ? "Resolution"
+                          : "Previous resolution"}
                       </h3>
                       <p className="wc-copy">{detail.claim.outcome}</p>
                     </section>
                   )}
-                  {detail.claim.stage !== 'DRAFT' && (
+                  {detail.claim.stage !== "DRAFT" && (
                     <section data-si-card="" className="wc-card">
                       <h3>Case timeline</h3>
                       <ol className="wc-timeline">
@@ -727,16 +728,16 @@ export default function WarrantyWorkspace({
                             <div>
                               <strong>
                                 {event.internal
-                                  ? 'Private staff note'
-                                  : event.actorKind === 'CUSTOMER'
-                                    ? 'Customer update'
+                                  ? "Private staff note"
+                                  : event.actorKind === "CUSTOMER"
+                                    ? "Customer update"
                                     : event.stage
                                       ? stages[event.stage]
-                                      : 'Case update'}
+                                      : "Case update"}
                               </strong>
                               <time>
                                 {new Date(event.createdAt).toLocaleString(
-                                  'en-NG',
+                                  "en-NG",
                                 )}
                               </time>
                             </div>
@@ -752,14 +753,14 @@ export default function WarrantyWorkspace({
                           const data = new FormData(form);
                           void perform({
                             action:
-                              data.get('internal') === 'on' ? 'note' : 'reply',
-                            note: data.get('note'),
+                              data.get("internal") === "on" ? "note" : "reply",
+                            note: data.get("note"),
                           });
                         }}
                       >
                         <Note
                           label={
-                            admin ? 'Message to customer' : 'Reply to the team'
+                            admin ? "Message to customer" : "Reply to the team"
                           }
                         />
                         {admin && (
@@ -783,8 +784,8 @@ export default function WarrantyWorkspace({
                     <h3>Purchase &amp; coverage</h3>
                     <span className="wc-badge">
                       {detail.entitlement.verifiedAt
-                        ? 'Purchase verified'
-                        : 'Needs verification'}
+                        ? "Purchase verified"
+                        : "Needs verification"}
                     </span>
                     <dl className="wc-facts">
                       <div>
@@ -794,9 +795,9 @@ export default function WarrantyWorkspace({
                       <div>
                         <dt>Device</dt>
                         <dd>
-                          {detail.entitlement.kind === 'phone'
-                            ? 'Retail phone'
-                            : 'Retail laptop'}
+                          {detail.entitlement.kind === "phone"
+                            ? "Retail phone"
+                            : "Retail laptop"}
                         </dd>
                       </div>
                       <div>
@@ -804,7 +805,7 @@ export default function WarrantyWorkspace({
                         <dd>
                           {detail.entitlement.warrantyMonths
                             ? `${detail.entitlement.warrantyMonths} months`
-                            : 'Terms need verification'}
+                            : "Terms need verification"}
                         </dd>
                       </div>
                       <div>
@@ -816,7 +817,7 @@ export default function WarrantyWorkspace({
                         <dd>
                           {detail.entitlement.serial ||
                             detail.claim.fault.serial ||
-                            'Not yet provided'}
+                            "Not yet provided"}
                         </dd>
                       </div>
                       {detail.entitlement.replacementSerial && (
@@ -834,10 +835,10 @@ export default function WarrantyWorkspace({
                   <section data-si-card="" className="wc-card">
                     <h3>Return contact</h3>
                     <p>
-                      {detail.claim.fault.contactPhone || 'Not yet provided'}
+                      {detail.claim.fault.contactPhone || "Not yet provided"}
                     </p>
                     <p className="wc-copy">
-                      {detail.claim.fault.address || 'Address not yet provided'}
+                      {detail.claim.fault.address || "Address not yet provided"}
                     </p>
                     <p className="wc-small">
                       Confirm collection instructions before sending your
@@ -861,7 +862,7 @@ export default function WarrantyWorkspace({
                   )}
                   {admin && (
                     <AdminActions
-                      key={detail.claim.id + ':' + detail.claim.revision}
+                      key={detail.claim.id + ":" + detail.claim.revision}
                       detail={detail}
                       staff={staff}
                       busy={busy}
@@ -869,15 +870,15 @@ export default function WarrantyWorkspace({
                     />
                   )}
                   {!admin &&
-                    ['SUBMITTED', 'INFORMATION'].includes(
+                    ["SUBMITTED", "INFORMATION"].includes(
                       detail.claim.stage,
                     ) && (
                       <button
                         className={button}
                         disabled={busy}
                         onClick={() => {
-                          if (window.confirm('Cancel this warranty claim?'))
-                            void perform({ action: 'cancel' });
+                          if (window.confirm("Cancel this warranty claim?"))
+                            void perform({ action: "cancel" });
                         }}
                       >
                         Cancel claim
@@ -893,14 +894,15 @@ export default function WarrantyWorkspace({
           <div className="wc-filters" data-si-card="">
             <label>
               Find a claim
-              <input
+              <AdminSearchInput
+                showAction={false}
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={
                   admin
-                    ? 'Device, reference or customer'
-                    : 'Device or reference'
+                    ? "Device, reference or customer"
+                    : "Device or reference"
                 }
               />
             </label>
@@ -913,7 +915,7 @@ export default function WarrantyWorkspace({
                 <option value="ALL">All claims</option>
                 <option value="OPEN">Open claims</option>
                 {Object.entries(stages)
-                  .filter(([key]) => !admin || key !== 'DRAFT')
+                  .filter(([key]) => !admin || key !== "DRAFT")
                   .map(([key, label]) => (
                     <option key={key} value={key}>
                       {label}
@@ -922,7 +924,7 @@ export default function WarrantyWorkspace({
               </select>
             </label>
             <p role="status">
-              {visible.length} {visible.length === 1 ? 'claim' : 'claims'}
+              {visible.length} {visible.length === 1 ? "claim" : "claims"}
             </p>
           </div>
           {!visible.length ? (
@@ -930,16 +932,16 @@ export default function WarrantyWorkspace({
               <ShieldCheck size={38} />
               <h2>
                 {claims.length
-                  ? 'No matching claims'
-                  : 'Care for your next chapter'}
+                  ? "No matching claims"
+                  : "Care for your next chapter"}
               </h2>
               <p>
                 {admin
-                  ? 'Customer claims will appear here for review.'
-                  : 'Your retail phone and laptop warranty cases will appear here. Have your order reference or invoice ready.'}
+                  ? "Customer claims will appear here for review."
+                  : "Your retail phone and laptop warranty cases will appear here. Have your order reference or invoice ready."}
               </p>
               {!admin && (
-                <button className={primary} onClick={() => navigate('', true)}>
+                <button className={primary} onClick={() => navigate("", true)}>
                   Start a claim
                 </button>
               )}
@@ -957,7 +959,7 @@ export default function WarrantyWorkspace({
                   <h2>{c.productName}</h2>
                   <p>{c.reference}</p>
                   {admin && (
-                    <p>{c.customerEmail || 'Account email unavailable'}</p>
+                    <p>{c.customerEmail || "Account email unavailable"}</p>
                   )}
                   <div>
                     <span>Updated {date(c.updatedAt)}</span>
@@ -992,7 +994,7 @@ function NewClaim({
   onCreate: (form: HTMLFormElement) => Promise<void>;
   onDirty: () => void;
 }) {
-  const [sale, setSale] = useState('');
+  const [sale, setSale] = useState("");
   const chosen = purchases.find((p) => p.salePidStore === sale);
   return (
     <div className="wc-new">
@@ -1034,8 +1036,8 @@ function NewClaim({
         {chosen ? (
           <>
             <p className="wc-small">
-              {chosen.productName} · {chosen.quantity}{' '}
-              {chosen.quantity === 1 ? 'device' : 'devices'} purchased. A
+              {chosen.productName} · {chosen.quantity}{" "}
+              {chosen.quantity === 1 ? "device" : "devices"} purchased. A
               separate claim is used for each device.
             </p>
             <label>
@@ -1078,7 +1080,7 @@ function NewClaim({
           confirms the return instructions.
         </div>
         <button className={primary} disabled={busy}>
-          {busy ? 'Creating draft…' : 'Continue to fault report'}
+          {busy ? "Creating draft…" : "Continue to fault report"}
         </button>
       </form>
     </div>
@@ -1117,7 +1119,7 @@ function FaultEditor({
           Serial / IMEI · if available
           <input
             value={value.serial}
-            onChange={(e) => update('serial', e.target.value)}
+            onChange={(e) => update("serial", e.target.value)}
           />
         </label>
         <label>
@@ -1126,7 +1128,7 @@ function FaultEditor({
             type="date"
             value={value.faultDate}
             required
-            onChange={(e) => update('faultDate', e.target.value)}
+            onChange={(e) => update("faultDate", e.target.value)}
           />
         </label>
       </Fields>
@@ -1137,7 +1139,7 @@ function FaultEditor({
           minLength={15}
           required
           value={value.fault}
-          onChange={(e) => update('fault', e.target.value)}
+          onChange={(e) => update("fault", e.target.value)}
           placeholder="Explain the symptoms, when they occur and how they affect the device."
         />
       </label>
@@ -1146,7 +1148,7 @@ function FaultEditor({
         <textarea
           rows={3}
           value={value.troubleshooting}
-          onChange={(e) => update('troubleshooting', e.target.value)}
+          onChange={(e) => update("troubleshooting", e.target.value)}
         />
       </label>
       <Fields>
@@ -1156,7 +1158,7 @@ function FaultEditor({
             type="tel"
             required
             value={value.contactPhone}
-            onChange={(e) => update('contactPhone', e.target.value)}
+            onChange={(e) => update("contactPhone", e.target.value)}
           />
         </label>
         <label>
@@ -1166,7 +1168,7 @@ function FaultEditor({
             required
             minLength={10}
             value={value.address}
-            onChange={(e) => update('address', e.target.value)}
+            onChange={(e) => update("address", e.target.value)}
           />
         </label>
       </Fields>
@@ -1174,7 +1176,7 @@ function FaultEditor({
         <input
           type="checkbox"
           checked={value.batteryRisk}
-          onChange={(e) => update('batteryRisk', e.target.checked)}
+          onChange={(e) => update("batteryRisk", e.target.checked)}
         />
         The battery is swollen, overheating or otherwise unsafe.
       </label>
@@ -1215,7 +1217,7 @@ function FaultEditor({
           className={button}
           disabled={busy}
           onClick={() => {
-            if (window.confirm('Cancel this draft?')) void onCancel();
+            if (window.confirm("Cancel this draft?")) void onCancel();
           }}
         >
           Cancel draft
@@ -1244,8 +1246,8 @@ function CostQuotes({
           <div className="wc-row">
             <strong>Quote {q.version}</strong>
             <span className="wc-badge">
-              {q.status === 'ACCEPTED' && q.paidAt
-                ? 'Payment verified'
+              {q.status === "ACCEPTED" && q.paidAt
+                ? "Payment verified"
                 : q.status.toLowerCase()}
             </span>
           </div>
@@ -1254,9 +1256,9 @@ function CostQuotes({
               <div>
                 <strong>{line.label}</strong>
                 <small>
-                  {line.payer === 'CUSTOMER'
-                    ? 'Customer pays'
-                    : 'Sure Imports pays'}
+                  {line.payer === "CUSTOMER"
+                    ? "Customer pays"
+                    : "Sure Imports pays"}
                 </small>
               </div>
               <span>{money(line.amountMinor)}</span>
@@ -1266,7 +1268,7 @@ function CostQuotes({
             <strong>Your total</strong>
             <strong>{money(q.totalMinor)}</strong>
           </div>
-          {index === 0 && customer && q.status === 'PENDING' && (
+          {index === 0 && customer && q.status === "PENDING" && (
             <>
               <label className="wc-check">
                 <input
@@ -1286,7 +1288,7 @@ function CostQuotes({
             </>
           )}
           {index === 0 &&
-            q.status === 'ACCEPTED' &&
+            q.status === "ACCEPTED" &&
             !q.paidAt &&
             q.totalMinor > 0 && (
               <p className="wc-small">
@@ -1336,9 +1338,9 @@ function AdminActions({
           <summary>Verify purchase &amp; coverage</summary>
           <form
             className="wc-form"
-            onSubmit={submit('verify', (data) => ({
-              months: Number(data.get('months')),
-              invoiceVerified: data.get('invoiceVerified') === 'on',
+            onSubmit={submit("verify", (data) => ({
+              months: Number(data.get("months")),
+              invoiceVerified: data.get("invoiceVerified") === "on",
             }))}
           >
             <label>
@@ -1346,7 +1348,7 @@ function AdminActions({
               <select
                 name="months"
                 required
-                defaultValue={e.warrantyMonths || ''}
+                defaultValue={e.warrantyMonths || ""}
               >
                 <option value="" disabled>
                   Verify the sold warranty
@@ -1363,7 +1365,7 @@ function AdminActions({
               label="Verified delivery date"
               type="date"
               required
-              defaultValue={e.deliveredAt?.slice(0, 10) || ''}
+              defaultValue={e.deliveredAt?.slice(0, 10) || ""}
             />
             <TextField
               name="serial"
@@ -1388,8 +1390,8 @@ function AdminActions({
           <summary>Eligibility decision</summary>
           <form
             className="wc-form"
-            onSubmit={submit('eligibility', (data) => ({
-              override: data.get('override') === 'on',
+            onSubmit={submit("eligibility", (data) => ({
+              override: data.get("override") === "on",
             }))}
           >
             <label>
@@ -1415,9 +1417,9 @@ function AdminActions({
           <summary>Update stage</summary>
           <form
             className="wc-form"
-            onSubmit={submit('stage', (data) => ({
-              noFees: data.get('noFees') === 'on',
-              identityConfirmed: data.get('identityConfirmed') === 'on',
+            onSubmit={submit("stage", (data) => ({
+              noFees: data.get("noFees") === "on",
+              identityConfirmed: data.get("identityConfirmed") === "on",
             }))}
           >
             <label>
@@ -1427,7 +1429,7 @@ function AdminActions({
                   Choose the next stage
                 </option>
                 {transitions[c.stage]
-                  .filter((s) => s !== 'COSTS')
+                  .filter((s) => s !== "COSTS")
                   .map((s) => (
                     <option key={s} value={s}>
                       {stages[s]}
@@ -1448,7 +1450,7 @@ function AdminActions({
               Remedy · for repair stage
               <select
                 name="remedy"
-                defaultValue={detail.claim.remedy || 'REPAIR'}
+                defaultValue={detail.claim.remedy || "REPAIR"}
               >
                 <option value="REPAIR">Repair</option>
                 <option value="REPLACEMENT">Replacement</option>
@@ -1469,21 +1471,21 @@ function AdminActions({
           <summary>Record shipment / tracking</summary>
           <form
             className="wc-form"
-            onSubmit={submit('shipment', (data) => ({
-              noFees: data.get('noFees') === 'on',
+            onSubmit={submit("shipment", (data) => ({
+              noFees: data.get("noFees") === "on",
             }))}
           >
             <label>
               Shipment leg
               <select name="leg">
                 {[
-                  'PICKUP',
-                  'CHINA_OUTBOUND',
-                  'NIGERIA_RETURN',
-                  'REDELIVERY',
+                  "PICKUP",
+                  "CHINA_OUTBOUND",
+                  "NIGERIA_RETURN",
+                  "REDELIVERY",
                 ].map((v) => (
                   <option key={v} value={v}>
-                    {v.replaceAll('_', ' ')}
+                    {v.replaceAll("_", " ")}
                   </option>
                 ))}
               </select>
@@ -1508,12 +1510,12 @@ function AdminActions({
               Confirmed shipment status
               <select name="status">
                 {[
-                  'SCHEDULED',
-                  'COLLECTED',
-                  'IN_TRANSIT',
-                  'DELIVERED',
-                  'FAILED',
-                  'CANCELLED',
+                  "SCHEDULED",
+                  "COLLECTED",
+                  "IN_TRANSIT",
+                  "DELIVERED",
+                  "FAILED",
+                  "CANCELLED",
                 ].map((v) => (
                   <option key={v}>{v}</option>
                 ))}
@@ -1540,16 +1542,16 @@ function AdminActions({
         </details>
         <details>
           <summary>Assignment &amp; next update</summary>
-          <form className="wc-form" onSubmit={submit('assign')}>
+          <form className="wc-form" onSubmit={submit("assign")}>
             <label>
               Assigned team member
-              <select name="assignedTo" defaultValue={c.assignedTo || ''}>
+              <select name="assignedTo" defaultValue={c.assignedTo || ""}>
                 <option value="">Unassigned</option>
                 {staff.map((person) => (
                   <option key={person.pidUser} value={person.pidUser}>
                     {[person.userFirstname, person.userLastname]
                       .filter(Boolean)
-                      .join(' ') || person.pidUser}
+                      .join(" ") || person.pidUser}
                   </option>
                 ))}
               </select>
@@ -1558,7 +1560,7 @@ function AdminActions({
               name="nextUpdateAt"
               label="Next customer update"
               type="date"
-              defaultValue={c.nextUpdateAt?.slice(0, 10) || ''}
+              defaultValue={c.nextUpdateAt?.slice(0, 10) || ""}
             />
             <button className={button}>Save assignment</button>
           </form>
@@ -1598,7 +1600,7 @@ function FinanceActions({
   onAction: (body: Record<string, unknown>) => Promise<void>;
 }) {
   const [lines, setLines] = useState([
-    { label: 'Nigerian pickup', amount: '', payer: 'CUSTOMER' },
+    { label: "Nigerian pickup", amount: "", payer: "CUSTOMER" },
   ]);
   return (
     <fieldset disabled={busy}>
@@ -1614,7 +1616,7 @@ function FinanceActions({
                 payer: l.payer,
                 amountMinor: amount(l.amount),
               }));
-              void onAction({ action: 'quote', lines: costLines });
+              void onAction({ action: "quote", lines: costLines });
             } catch (e) {
               window.alert((e as Error).message);
             }
@@ -1683,7 +1685,7 @@ function FinanceActions({
             className={button}
             disabled={lines.length >= 12}
             onClick={() =>
-              setLines([...lines, { label: '', amount: '', payer: 'CUSTOMER' }])
+              setLines([...lines, { label: "", amount: "", payer: "CUSTOMER" }])
             }
           >
             <Plus size={15} />
@@ -1703,10 +1705,10 @@ function FinanceActions({
                 const data = new FormData(event.currentTarget);
                 try {
                   void onAction({
-                    action: 'payment',
-                    reference: data.get('reference'),
-                    amountMinor: amount(data.get('amount')),
-                    note: data.get('note'),
+                    action: "payment",
+                    reference: data.get("reference"),
+                    amountMinor: amount(data.get("amount")),
+                    note: data.get("note"),
                   });
                 } catch (e) {
                   window.alert((e as Error).message);
@@ -1730,8 +1732,8 @@ function FinanceActions({
               onSubmit={(event) => {
                 event.preventDefault();
                 void onAction({
-                  action: 'waive',
-                  note: new FormData(event.currentTarget).get('note'),
+                  action: "waive",
+                  note: new FormData(event.currentTarget).get("note"),
                 });
               }}
             >

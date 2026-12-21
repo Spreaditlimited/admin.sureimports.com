@@ -1,3 +1,9 @@
+import {
+  linkedDeliveryOrder,
+  deliverySourceService,
+} from "@/lib/fez/linked-orders";
+import { shopDeliveryStore } from "@/lib/fez/shop-store";
+import { ShopDeliveryError } from "@/lib/fez/shop-policy";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -7,7 +13,8 @@ export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
 export async function GET() {
   const general = await requireAdminServiceAccess("shipping_only", "view"),
-    store = await requireAdminServiceAccess("store_mgt", "view");
+    store = await requireAdminServiceAccess("store_mgt", "view"),
+    procurement = await requireAdminServiceAccess("procurement", "view");
   if (!general.ok && !store.ok) return general.response;
   if (process.env.FEZ_DELIVERIES_ENABLED !== "1")
     return Response.json(
@@ -23,7 +30,7 @@ export async function GET() {
         createdAt: Date;
       }[]
     >(
-      Prisma.sql`SELECT reference orderId,relatedReference,'GENERAL' kind,createdAt FROM fez_deliveries WHERE ${general.ok ? 1 : 0}=1 UNION ALL SELECT orderId,NULL relatedReference,'STORE' kind,MAX(createdAt) createdAt FROM shop_fez_jobs WHERE ${store.ok ? 1 : 0}=1 AND orderId NOT LIKE 'DELIVERY-%' GROUP BY orderId ORDER BY createdAt DESC LIMIT 50`,
+      Prisma.sql`SELECT reference orderId,relatedReference,'GENERAL' kind,createdAt FROM fez_deliveries WHERE ${general.ok ? 1 : 0}=1 AND (sourceType IS NULL OR sourceType='SHIPPING_ONLY' OR (sourceType='PROCUREMENT' AND ${procurement.ok ? 1 : 0}=1)) UNION ALL SELECT orderId,NULL relatedReference,'STORE' kind,MAX(createdAt) createdAt FROM shop_fez_jobs WHERE ${store.ok ? 1 : 0}=1 AND orderId NOT LIKE 'DELIVERY-%' GROUP BY orderId ORDER BY createdAt DESC LIMIT 50`,
     );
     const jobs = rows.length
       ? await prisma.$queryRaw<any[]>(
@@ -88,6 +95,53 @@ async function activityPOST(request: Request) {
         { message: "Enter a valid related reference." },
         { status: 400, headers },
       );
+    const sourceType = String(input.sourceType || "DIRECT"),
+      sourceId = String(input.sourceId || "").trim();
+    if (sourceType !== "DIRECT") {
+      const sourceAccess = await requireAdminServiceAccess(
+        deliverySourceService(sourceType),
+        "edit",
+      );
+      if (!sourceAccess.ok) return sourceAccess.response;
+      if (!sourceId || sourceId.length > 191)
+        throw new ShopDeliveryError("Select an existing order.");
+      if (sourceType === "STORE") {
+        const data = await shopDeliveryStore(prisma).read(sourceId);
+        describeActivity({
+          orderId: data.orderId,
+          sourceType,
+          action: "Opened existing shop order delivery",
+        });
+        return Response.json(
+          { reference: data.orderId, kind: "STORE" },
+          { headers },
+        );
+      }
+      const linked = await prisma.$transaction(async (tx) => {
+        const source = await linkedDeliveryOrder(
+          tx,
+          sourceType,
+          sourceId,
+          true,
+        );
+        if (!source.ready) throw new ShopDeliveryError(source.reason, 409);
+        const id = randomUUID(),
+          ref = "DELIVERY-" + id;
+        await tx.$executeRaw`INSERT INTO fez_deliveries(id,reference,relatedReference,createdBy,sourceType,sourceId) VALUES(${id},${ref},${String(source.label).slice(0, 191)},${access.admin.pidUser},${sourceType},${sourceId}) ON DUPLICATE KEY UPDATE reference=reference`;
+        const [saved] = await tx.$queryRaw<
+          Array<{ reference: string }>
+        >`SELECT reference FROM fez_deliveries WHERE sourceType=${sourceType} AND sourceId=${sourceId}`;
+        return saved.reference;
+      });
+      describeActivity({
+        reference: linked,
+        sourceType,
+        orderId: sourceId,
+        action:
+          "Prepared delivery for a verified existing order; no carrier booking or charge",
+      });
+      return Response.json({ reference: linked, kind: "GENERAL" }, { headers });
+    }
     const id = randomUUID(),
       reference = "DELIVERY-" + id;
     await prisma.$executeRaw`INSERT INTO fez_deliveries(id,reference,relatedReference,createdBy) VALUES(${id},${reference},${relatedReference || null},${access.admin.pidUser})`;
@@ -98,10 +152,15 @@ async function activityPOST(request: Request) {
         "Created a standalone delivery draft; no carrier booking or charge",
     });
     return Response.json({ reference }, { headers });
-  } catch {
+  } catch (e) {
     return Response.json(
-      { message: "Could not create the delivery draft. Please retry." },
-      { status: 400, headers },
+      {
+        message:
+          e instanceof ShopDeliveryError
+            ? e.message
+            : "Could not create the delivery draft. Please retry.",
+      },
+      { status: e instanceof ShopDeliveryError ? e.status : 400, headers },
     );
   }
 }

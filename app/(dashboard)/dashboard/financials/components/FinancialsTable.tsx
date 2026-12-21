@@ -1,4 +1,5 @@
 "use client";
+import { AdminSearchInput } from "@/components/search/AdminSearchInput";
 import {
   paymentPeriodLabels,
   paymentRange,
@@ -611,8 +612,8 @@ export default function FinancialsTable({
         </div>
         <div className={styles.tableToolbar}>
           <div className={styles.search}>
-            <Search size={17} aria-hidden="true" />
-            <input
+            <AdminSearchInput
+              showAction={false}
               type="search"
               aria-label="Search financial records"
               placeholder="Search customer, reference or service…"

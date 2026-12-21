@@ -5551,5 +5551,15 @@
       "overallRatingLabel": "Overall Sure Imports rating",
       "emptyMessage": "Read our customers’ experiences directly on Google."
     }
+  },
+  {
+    "key": "trust.ncc",
+    "title": "Retail & wholesale — NCC licence and free phone registration",
+    "area": "shop",
+    "route": "/shop",
+    "data": {
+      "heading": "Your phone’s NCC registration is on us.",
+      "description": "Sure Imports registers the phones we import with the NCC at no extra cost."
+    }
   }
 ]

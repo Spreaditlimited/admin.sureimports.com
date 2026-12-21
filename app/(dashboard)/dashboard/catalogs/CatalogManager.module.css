@@ -748,11 +748,22 @@
 
 .toolbar > .category,
 .toolbar > .primary {
-  margin-top: 9px;
+  margin-top: 0;
 }
 @media (max-width: 700px) {
   .toolbar > .category,
   .toolbar > .primary {
     margin-top: 0;
   }
+}
+
+.primary,
+.secondary {
+  min-height: var(--si-control-height);
+  border-radius: var(--si-radius-control);
+  font-size: 14px;
+}
+.secondary {
+  color: var(--si-accent);
+  border-color: var(--si-control-border);
 }

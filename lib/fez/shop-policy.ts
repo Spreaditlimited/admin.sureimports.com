@@ -1,6 +1,7 @@
 import { FezProtocolError, type FezContact } from "./protocol";
 import { ngnMinor } from "./client";
 import { nigeriaStates } from "./states";
+import { validDeliveryEmail } from "./tracking-link";
 export class ShopDeliveryError extends Error {
   constructor(
     message: string,
@@ -44,7 +45,7 @@ function contact(raw: unknown, label: string): FezContact {
   if (!/^\+?\d{8,15}$/.test(phone))
     throw new ShopDeliveryError("Enter a valid " + label + " phone number.");
   const email = deliveryText(v.email, label + " email address", 254, true);
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+  if (email && !validDeliveryEmail(email))
     throw new ShopDeliveryError("Check " + label + " email address.");
   const state = deliveryText(v.state, label + " state", 100);
   if (!nigeriaStates.includes(state))

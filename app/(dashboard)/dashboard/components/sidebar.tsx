@@ -1,5 +1,6 @@
 "use client";
 
+import AdminLogo from "@/components/admin/AdminLogo";
 import { useAuth } from "@/lib/AuthContext";
 import { useState, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -476,6 +477,7 @@ export function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
       {/* Mobile Menu Toggle Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
+        aria-label={isOpen ? "Close navigation" : "Open navigation"}
         className="md:hidden fixed top-3 left-4 z-50 p-2 text-foreground rounded-md bg-card border border-border shadow-sm focus:outline-none focus:ring-2 focus:ring-ring"
       >
         {isOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -499,31 +501,20 @@ export function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
       >
         {/* Header / Logo Area */}
         <div
-          className={`p-4 border-b border-border flex items-center h-16 ${isCollapsed ? "justify-center" : "justify-between"}`}
+          className={`p-4 ${isMobile ? "pl-16" : ""} border-b border-border flex items-center h-16 ${isCollapsed ? "justify-center" : "justify-between"}`}
         >
           <div
             className={`flex items-center space-x-3 overflow-hidden ${isCollapsed ? "w-0" : "w-auto"}`}
           >
-            <span className="relative h-8 w-8 min-w-[2rem]" aria-hidden="true">
-              <img
-                src="/assets/images/logo-icon-black.png"
-                alt=""
-                className="h-8 w-8 object-contain dark:hidden"
-              />
-              <img
-                src="/assets/images/logo-icon-white.png"
-                alt=""
-                className="hidden h-8 w-8 object-contain dark:block"
-              />
-            </span>
-            <span className="font-bold text-foreground whitespace-nowrap tracking-tight text-lg">
-              Sure Imports
-            </span>
+            <AdminLogo />
           </div>
           {!isMobile && (
             <button
               onClick={() => setIsCollapsed(!isCollapsed)}
-              className="p-1.5 text-muted-foreground rounded-md hover:bg-muted hover:text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring"
+              aria-label={
+                isCollapsed ? "Expand navigation" : "Collapse navigation"
+              }
+              className="inline-flex min-h-11 min-w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
             >
               <Menu className="h-4 w-4" />
             </button>

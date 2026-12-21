@@ -1,3 +1,4 @@
+import { deliverySourceService } from "@/lib/fez/linked-orders";
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdminServiceAccess } from "@/app/api/_lib/adminAccess";
@@ -71,14 +72,32 @@ export async function GET(request: Request) {
     if (!access.ok) return access.response;
     if (!orderId || orderId.length > 191)
       throw new ShopDeliveryError("Choose a store order.");
+    let linkedService: string | null = null;
+    if (orderId.startsWith("DELIVERY-")) {
+      const [linked] = await prisma.$queryRaw<
+        Array<{ sourceType: string | null }>
+      >`SELECT sourceType FROM fez_deliveries WHERE reference=${orderId}`;
+      if (linked?.sourceType) {
+        linkedService = deliverySourceService(linked.sourceType);
+        const linkedAccess = await requireAdminServiceAccess(
+          linkedService,
+          "view",
+        );
+        if (!linkedAccess.ok) return linkedAccess.response;
+      }
+    }
     const data = await store.read(orderId);
     const edit = await requireAdminServiceAccess(service, "edit"),
       finance = await requireAdminServiceAccess("dashboard", "edit");
+    const linkedEdit = linkedService
+      ? await requireAdminServiceAccess(linkedService, "edit")
+      : null;
+    const canEdit = edit.ok && (!linkedEdit || linkedEdit.ok);
     return Response.json(
       {
         ...data,
-        canEdit: edit.ok,
-        canBook: edit.ok && finance.ok,
+        canEdit,
+        canBook: canEdit && finance.ok,
         ...(q.get("configuration") === "1"
           ? { configuration: await configuration() }
           : {}),
@@ -132,6 +151,18 @@ async function activityPOST(request: Request) {
       "edit",
     );
     if (!access.ok) return access.response;
+    if (body.orderId.startsWith("DELIVERY-")) {
+      const [linked] = await prisma.$queryRaw<
+        Array<{ sourceType: string | null }>
+      >`SELECT sourceType FROM fez_deliveries WHERE reference=${body.orderId}`;
+      if (linked?.sourceType) {
+        const linkedAccess = await requireAdminServiceAccess(
+          deliverySourceService(linked.sourceType),
+          "edit",
+        );
+        if (!linkedAccess.ok) return linkedAccess.response;
+      }
+    }
     const finance =
       body.action === "book"
         ? await requireAdminServiceAccess("dashboard", "edit")

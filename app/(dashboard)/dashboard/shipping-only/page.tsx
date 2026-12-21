@@ -1,24 +1,23 @@
 import ShippingOnly from "./components/ShippingOnly";
+import CreateShippingOnlyRequest from "./components/CreateShippingOnlyRequest";
 
 export default function DashboardPage() {
   return (
     <div className="space-y-6">
-      
-      {/* Page Header */}
-      <div className="flex flex-col gap-1 px-1">
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          Freight Provisioning
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Manage standalone shipping requests, freight forwarding documentation, and logistics tracking.
-        </p>
-      </div>
-
-      {/* Main Logistics Workspace */}
-      <div className="pt-2">
-        <ShippingOnly />
-      </div>
-      
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-2">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            Shipping only
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Manage shipping requests, payments and shipment progress.
+          </p>
+        </div>
+        <div className="shrink-0">
+          <CreateShippingOnlyRequest />
+        </div>
+      </header>
+      <ShippingOnly />
     </div>
   );
 }

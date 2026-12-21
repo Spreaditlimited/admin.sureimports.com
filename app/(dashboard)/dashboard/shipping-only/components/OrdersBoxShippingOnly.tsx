@@ -336,9 +336,9 @@ const OrdersBoxShippingOnly = () => {
 
   if (orderALL.length === 0) {
     return (
-      <div className="py-24 text-center border-2 border-dashed border-border rounded-xl bg-muted/5 mx-2">
-        <Package className="w-12 h-12 text-muted-foreground/20 mx-auto mb-4" />
-        <p className="text-sm font-bold uppercase tracking-widest text-muted-foreground italic">
+      <div className="min-h-48 rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
+        <Package className="w-8 h-8 text-muted-foreground mx-auto mb-4" />
+        <p className="text-sm font-medium text-muted-foreground">
           No {getShippingOnlyStatusLabel(status)} records found
         </p>
       </div>
@@ -353,11 +353,11 @@ const OrdersBoxShippingOnly = () => {
           <Layers className="w-5 h-5" />
         </div>
         <div>
-          <h2 className="text-sm font-bold text-foreground uppercase tracking-widest">
-            Freight Queue: {getShippingOnlyStatusLabel(status)}
+          <h2 className="text-sm font-semibold text-foreground">
+            Shipping requests: {getShippingOnlyStatusLabel(status)}
           </h2>
-          <p className="text-[10px] text-muted-foreground font-mono uppercase tracking-tighter">
-            Current Volume: {orderALL.length} Entries
+          <p className="text-sm text-muted-foreground">
+            {orderALL.length} requests
           </p>
         </div>
       </div>
@@ -443,7 +443,7 @@ const OrdersBoxShippingOnly = () => {
               <div className="flex items-center gap-4 mt-4 md:mt-0">
                 <div className="flex flex-col items-end mr-4">
                   <span className="text-[9px] font-bold text-muted-foreground uppercase">
-                    Provisioned On
+                    Created
                   </span>
                   <span className="text-[10px] font-mono font-bold text-foreground">
                     {new Date(order.createdAt).toLocaleDateString()}
@@ -482,7 +482,15 @@ const OrdersBoxShippingOnly = () => {
                           ),
                           icon: Clock,
                         },
-                        ...(order.shippingTimeline ? [{ label: "Estimated shipping", val: order.shippingTimeline, icon: Clock }] : []),
+                        ...(order.shippingTimeline
+                          ? [
+                              {
+                                label: "Estimated shipping",
+                                val: order.shippingTimeline,
+                                icon: Clock,
+                              },
+                            ]
+                          : []),
                         {
                           label: "Expected Shipments",
                           val: order.expectedShipments || "Standard",

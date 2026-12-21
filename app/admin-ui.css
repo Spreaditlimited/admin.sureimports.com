@@ -1,0 +1,164 @@
+/* Admin application layer. Keep the cross-site Sure Imports foundation unchanged.
+   New actions use lib/ui/admin-buttons; the utility adapters cover older screens. */
+html[data-si-app="admin"]
+  body
+  :is(.si-button-outline, .si-button-ghost, .si-button-link) {
+  color: var(--si-accent);
+}
+html[data-si-app="admin"] body .si-button-outline {
+  border-color: var(--si-control-border);
+}
+/* Neutral filled legacy actions become outline actions. Colour/meaning of danger,
+   success and warning controls, navigation, badges and editor tools is retained. */
+html[data-si-app="admin"]
+  body
+  :is(button, a):is(
+    [class~="bg-gray-100"],
+    [class~="bg-gray-200"],
+    [class~="bg-gray-300"],
+    [class~="bg-gray-600"],
+    [class~="bg-gray-700"],
+    [class~="bg-gray-800"],
+    [class~="bg-gray-900"],
+    [class~="bg-slate-600"],
+    [class~="bg-black"],
+    [class~="bg-foreground"]
+  ):not([data-si-unstyled]):not(.si-button-destructive) {
+  background: var(--si-surface);
+  color: var(--si-accent);
+  border: 1px solid var(--si-control-border);
+  border-radius: var(--si-radius-control);
+  min-height: var(--si-control-height);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+/* Filled primary actions: exact classes, never substring matches against badges. */
+html[data-si-app="admin"]
+  body
+  :is(button, a):is(
+    .si-button-primary,
+    [class~="bg-primary"],
+    [class~="bg-blue-500"],
+    [class~="bg-blue-600"],
+    [class~="bg-blue-700"],
+    [class~="bg-indigo-500"],
+    [class~="bg-indigo-600"],
+    [class~="bg-indigo-700"],
+    [class~="bg-indigo-800"],
+    [class~="bg-brand-orange"]
+  ):not([data-si-unstyled]) {
+  background: var(--si-primary);
+  color: var(--si-on-primary);
+  border-color: var(--si-primary);
+  border-radius: var(--si-radius-control);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-transform: none;
+  letter-spacing: normal;
+}
+html[data-si-app="admin"]
+  body
+  :is(button, a):is(
+    [class~="text-indigo-600"],
+    [class~="text-indigo-700"],
+    [class~="text-indigo-800"],
+    [class~="text-blue-500"],
+    [class~="text-blue-600"],
+    [class~="text-blue-700"]
+  ):not([class~="text-white"]):not(.si-button-primary) {
+  color: var(--si-accent);
+}
+html[data-si-app="admin"] body :is(button, a)[aria-disabled="true"] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+html[data-si-app="admin"] body .si-button {
+  gap: 8px;
+  flex-shrink: 0;
+}
+html[data-si-app="admin"]
+  .admin-theme-surface
+  :is(input, select, textarea):not([data-si-unstyled]):not(
+    [type="checkbox"]
+  ):not([type="radio"]):not([type="file"]):not([type="color"]):not(
+    [type="range"]
+  ):not([type="hidden"]) {
+  font-size: 16px;
+  border-radius: var(--si-radius-control);
+}
+html[data-si-app="admin"]
+  .admin-theme-surface
+  :is(input, select):not([data-si-unstyled]):not([type="checkbox"]):not(
+    [type="radio"]
+  ):not([type="file"]):not([type="color"]):not([type="range"]):not(
+    [type="hidden"]
+  ) {
+  min-height: var(--si-control-height);
+}
+html[data-si-app="admin"] .admin-theme-surface label {
+  line-height: 1.5;
+}
+html[data-si-app="admin"] .admin-theme-surface :is(h1, h2, h3) {
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-si-app="admin"] .si-button {
+    transition: none;
+  }
+}
+
+html[data-si-app="admin"]
+  body
+  :is(button, a):is(
+    [class~="bg-background"],
+    [class~="bg-card"],
+    [class~="bg-muted"],
+    [class~="bg-white"]
+  ):is([class~="px-3"], [class~="px-4"]):not([data-si-unstyled]):not(
+    [class~="text-destructive"]
+  ):not([class~="bg-primary"]) {
+  color: var(--si-accent);
+  border: 1px solid var(--si-control-border);
+  border-radius: var(--si-radius-control);
+  min-height: var(--si-control-height);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+html[data-si-app="admin"]
+  body
+  :is(button, a):is(
+    [class~="bg-blue-100"],
+    [class~="bg-blue-200"],
+    [class~="bg-indigo-100"]
+  ) {
+  background: var(--si-soft);
+  color: var(--si-accent);
+  border-color: var(--si-control-border);
+  border-radius: var(--si-radius-control);
+  min-height: var(--si-control-height);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+html[data-si-app="admin"]
+  body
+  :is(button, a):is(
+    .si-button-primary,
+    [class~="bg-primary"],
+    [class~="bg-blue-500"],
+    [class~="bg-blue-600"],
+    [class~="bg-blue-700"],
+    [class~="bg-indigo-500"],
+    [class~="bg-indigo-600"],
+    [class~="bg-indigo-700"],
+    [class~="bg-indigo-800"],
+    [class~="bg-brand-orange"]
+  ):not([data-si-unstyled]):not(.si-button-sm):not(.si-button-icon) {
+  min-height: var(--si-control-height);
+}

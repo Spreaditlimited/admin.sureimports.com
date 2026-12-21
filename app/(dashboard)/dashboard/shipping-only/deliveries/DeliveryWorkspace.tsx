@@ -1,7 +1,8 @@
 "use client";
 import { adminButtons } from "@/lib/ui/admin-buttons";
 import { useCallback, useEffect, useState } from "react";
-import { Plus, RefreshCw, Truck } from "lucide-react";
+import DeliveryBookingStart from "./DeliveryBookingStart";
+import { RefreshCw, Truck } from "lucide-react";
 import ShopFezPanel from "../../store-sales/components/ShopFezPanel";
 type Delivery = {
   orderId: string;
@@ -27,7 +28,6 @@ export default function DeliveryWorkspace() {
   const [rows, setRows] = useState<Delivery[]>([]),
     [selected, setSelected] = useState<Delivery | null>(null),
     [canCreate, setCanCreate] = useState(false),
-    [related, setRelated] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [loading, setLoading] = useState(true);
@@ -43,25 +43,28 @@ export default function DeliveryWorkspace() {
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, [load]);
-  async function create() {
+  async function create(sourceType = "DIRECT", sourceId = "", related = "") {
     setBusy(true);
     setError("");
     try {
       const r = await fetch("/api/deliveries", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ relatedReference: related }),
+          body: JSON.stringify({
+            relatedReference: related,
+            sourceType,
+            sourceId,
+          }),
         }),
         d = await r.json();
       if (!r.ok) throw Error(d.message || "Could not create a delivery draft.");
       await load();
       setSelected({
         orderId: d.reference,
-        kind: "GENERAL",
+        kind: d.kind || "GENERAL",
         relatedReference: related,
         createdAt: new Date().toISOString(),
       });
-      setRelated("");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -98,35 +101,11 @@ export default function DeliveryWorkspace() {
         </p>
       )}
       {canCreate && (
-        <section className="rounded-xl border border-border bg-card p-4 sm:p-5">
-          <h2 className="text-base font-semibold">Arrange a delivery</h2>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-            For an existing shop order, book from that order so its phone IMEIs
-            and arrival status can be checked. For other orders or a standalone
-            parcel, start here.
-          </p>
-          <div className="mt-4 flex max-w-2xl flex-col gap-3 sm:flex-row sm:items-end">
-            <label className="flex-1 space-y-1.5 text-sm">
-              <span>Related order or reference (optional)</span>
-              <input
-                value={related}
-                maxLength={191}
-                onChange={(e) => setRelated(e.target.value)}
-                placeholder="e.g. procurement order or Victoria Island test"
-                className="w-full rounded-lg border border-border bg-background px-3 py-2"
-              />
-            </label>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={create}
-              className={adminButtons.primary}
-            >
-              <Plus className="h-4 w-4" />
-              {busy ? "Creating draft…" : "New delivery"}
-            </button>
-          </div>
-        </section>
+        <DeliveryBookingStart
+          busy={busy}
+          onDirect={(label) => create("DIRECT", "", label)}
+          onOrder={(type, id, label) => create(type, id, label)}
+        />
       )}
       {selected && (
         <section className="space-y-3">
@@ -152,6 +131,7 @@ export default function DeliveryWorkspace() {
           </div>
           <ShopFezPanel
             key={selected.orderId}
+            initialOpen
             orderId={selected.orderId}
             status={selected.kind === "GENERAL" ? "GENERAL" : ""}
           />

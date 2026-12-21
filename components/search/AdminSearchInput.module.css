@@ -1,14 +1,14 @@
-.field.field {
+.field.field[data-si-search-field] {
   display: inline-flex;
   align-items: center;
   gap: 12px;
   min-width: 0;
   width: 100%;
-  min-height: 64px;
-  padding: 8px 8px 8px 16px;
+  min-height: 46px;
+  padding: 4px 4px 4px 12px;
   margin: 0;
-  border: 1px solid var(--si-border);
-  border-radius: 12px;
+  border: 1px solid var(--si-control-border);
+  border-radius: var(--si-radius-control);
   background: var(--si-surface);
   color: var(--si-ink);
   vertical-align: middle;
@@ -30,15 +30,16 @@
   flex: 1;
   width: 0;
   min-width: 0;
-  height: 44px;
-  min-height: 44px;
-  padding: 10px 4px;
+  height: 36px;
+  min-height: 36px;
+  padding: 6px 4px;
   border: 0;
   border-radius: 0;
   background: transparent;
   color: var(--si-ink);
   font: inherit;
   font-size: 16px;
+  font-weight: 400;
   box-shadow: none;
   outline: none;
   margin: 0;
@@ -53,13 +54,13 @@
   justify-content: center;
   gap: 6px;
   flex-shrink: 0;
-  height: 44px;
-  min-height: 44px;
+  height: 36px;
+  min-height: 36px;
   padding: 0 14px;
   border: 0;
   border-radius: 8px;
-  background: var(--si-ink);
-  color: var(--si-canvas);
+  background: var(--si-primary);
+  color: var(--si-on-primary);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -73,7 +74,7 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
-.field.compact {
+.field.field.compact[data-si-search-field] {
   min-height: 46px;
   padding: 0 10px;
   gap: 8px;
@@ -82,11 +83,22 @@
   height: 44px;
   min-height: 44px;
   padding: 8px 2px;
-  font-size: 14px;
+  font-size: 16px;
 }
 @media (max-width: 480px) {
-  .field.field {
+  .field.field[data-si-search-field] {
     gap: 8px;
     padding-left: 12px;
+  }
+}
+
+.action.standalone {
+  min-height: 46px;
+  height: 46px;
+  border-radius: var(--si-radius-control);
+}
+@media (hover: hover) {
+  .action:hover:not(:disabled) {
+    filter: brightness(0.93);
   }
 }

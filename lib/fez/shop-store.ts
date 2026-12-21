@@ -1,6 +1,10 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { createHash, randomUUID } from "node:crypto";
 import { assertPhoneImeis } from "../shop/devices";
+import { customerTrackingUrl, validDeliveryEmail } from "./tracking-link";
+import { queueDeliveryNotice } from "./delivery-notifications";
+import { deliveryNoticeStatus } from "./delivery-email-template";
+import { linkedDeliveryOrder } from "./linked-orders";
 import {
   ShopDeliveryError,
   shopParcel,
@@ -42,23 +46,39 @@ export type ShopFezJob = {
   attempts: number;
   trackingId: string | null;
   providerStatus: string | null;
+  notificationEmail: string | null;
   lastError: string | null;
   createdAt: Date;
 };
 export async function deliveryOrder(db: DeliveryDb, ref: string, lock = false) {
   if (/^DELIVERY-[a-f0-9-]{36}$/.test(ref)) {
     const [d] = await db.$queryRaw<
-      { reference: string; relatedReference: string | null; createdAt: Date }[]
+      {
+        reference: string;
+        relatedReference: string | null;
+        createdAt: Date;
+        sourceType: string | null;
+        sourceId: string | null;
+      }[]
     >(
-      Prisma.sql`SELECT reference,relatedReference,createdAt FROM fez_deliveries WHERE reference=${ref} ${lock ? Prisma.sql`FOR UPDATE` : Prisma.empty}`,
+      Prisma.sql`SELECT reference,relatedReference,createdAt,sourceType,sourceId FROM fez_deliveries WHERE reference=${ref} ${lock ? Prisma.sql`FOR UPDATE` : Prisma.empty}`,
     );
     if (!d) throw new ShopDeliveryError("Delivery request not found.", 404);
+    if (Boolean(d.sourceType) !== Boolean(d.sourceId))
+      throw new ShopDeliveryError("The saved order link needs review.", 409);
+    const source =
+      d.sourceType && d.sourceId
+        ? await linkedDeliveryOrder(db, d.sourceType, d.sourceId, lock)
+        : null;
     return {
       orderId: d.reference,
       kind: "GENERAL" as const,
       relatedReference: d.relatedReference,
       items: [] as DeliveryOrderItem[],
-      hash: createHash("sha256").update(JSON.stringify(d)).digest("hex"),
+      source,
+      hash: createHash("sha256")
+        .update(JSON.stringify({ d, sourceHash: source?.hash || null }))
+        .digest("hex"),
     };
   }
   const first = await db.$queryRaw<DeliveryOrderItem[]>(
@@ -77,6 +97,7 @@ export async function deliveryOrder(db: DeliveryDb, ref: string, lock = false) {
   return {
     orderId,
     kind: "STORE" as const,
+    source: null,
     relatedReference: null,
     items,
     hash: createHash("sha256")
@@ -102,6 +123,8 @@ export async function deliveryReady(
   expectedHash?: string,
 ) {
   const order = await deliveryOrder(db, orderId, true);
+  if (order.source && !order.source.ready)
+    throw new ShopDeliveryError(order.source.reason, 409);
   if (
     order.kind === "STORE" &&
     order.items.some((i) => i.status !== "DELIVERED")
@@ -125,7 +148,9 @@ export async function deliveryEvent(
   kind: string,
   body: string,
 ) {
-  await db.$executeRaw`INSERT INTO shop_fez_events(id,jobId,actorId,kind,body) VALUES(${randomUUID()},${jobId},${actorId},${kind},${body})`;
+  const id = randomUUID();
+  await db.$executeRaw`INSERT INTO shop_fez_events(id,jobId,actorId,kind,body) VALUES(${id},${jobId},${actorId},${kind},${body})`;
+  return id;
 }
 const decode = <T>(v: T | string): T =>
   typeof v === "string" ? JSON.parse(v) : v;
@@ -144,6 +169,19 @@ export function shopDeliveryStore(
       const jobs = await db.$queryRaw<
         ShopFezJob[]
       >`SELECT * FROM shop_fez_jobs WHERE orderId=${order.orderId} ORDER BY createdAt DESC LIMIT 20`;
+      const notices = jobs.length
+        ? await db.$queryRaw<
+            Array<{
+              jobId: string;
+              status: string;
+              sentAt: Date | null;
+              lastError: string | null;
+            }>
+          >(
+            Prisma.sql`SELECT n.jobId,n.status,n.sentAt,n.lastError FROM shop_fez_notifications n WHERE n.status<>'SUPERSEDED' AND n.jobId IN (${Prisma.join(jobs.map((j) => j.id))}) AND NOT EXISTS (SELECT 1 FROM shop_fez_notifications newer WHERE newer.jobId=n.jobId AND newer.status<>'SUPERSEDED' AND newer.noticeOrder>n.noticeOrder)`,
+          )
+        : [];
+      const latestNotice = new Map(notices.map((n) => [n.jobId, n]));
       const serialise = (j: ShopFezJob) => ({
         ...j,
         input: decode(j.input),
@@ -154,14 +192,26 @@ export function shopDeliveryStore(
           j.authorizedTotalMinor === null
             ? null
             : Number(j.authorizedTotalMinor),
+        trackingUrl: j.trackingId ? customerTrackingUrl(j.trackingId) : null,
+        notification: latestNotice.get(j.id) || null,
       });
       if (order.kind === "GENERAL")
         return {
           orderId: order.orderId,
           kind: order.kind,
           relatedReference: order.relatedReference,
+          source: order.source
+            ? {
+                type: order.source.type,
+                id: order.source.id,
+                status: order.source.status,
+                ready: order.source.ready,
+                reason: order.source.reason,
+              }
+            : null,
           items: [],
-          recipient: {
+          description: order.source?.description || "",
+          recipient: order.source?.recipient || {
             name: "",
             phone: "",
             email: "",
@@ -213,17 +263,7 @@ export function shopDeliveryStore(
           .reduce((n, i) => n + Number(i.total_price || 0), 0)
           .toFixed(2),
         bookingEnabled: shopBookingEnabled(source),
-        jobs: jobs.map((j) => ({
-          ...j,
-          input: decode(j.input),
-          payload: j.payload ? decode(j.payload) : null,
-          quoteTotalMinor:
-            j.quoteTotalMinor === null ? null : Number(j.quoteTotalMinor),
-          authorizedTotalMinor:
-            j.authorizedTotalMinor === null
-              ? null
-              : Number(j.authorizedTotalMinor),
-        })),
+        jobs: jobs.map(serialise),
       };
     },
     async change(
@@ -238,6 +278,8 @@ export function shopDeliveryStore(
         async (tx) => {
           const order = await deliveryOrder(tx, ref, true);
           if (action === "quote") {
+            if (order.source && !order.source.ready)
+              throw new ShopDeliveryError(order.source.reason, 409);
             if (
               order.kind === "STORE" &&
               order.items.some((i) => i.status !== "DELIVERED")
@@ -276,7 +318,7 @@ export function shopDeliveryStore(
               );
             const id = randomUUID(),
               reference = "SI-SHOP-" + id;
-            await tx.$executeRaw`INSERT INTO shop_fez_jobs(id,orderId,activeKey,requestKey,requestHash,orderHash,reference,status,input,createdBy) VALUES(${id},${order.orderId},${order.orderId},${requestKey},${requestHash},${order.hash},${reference},'QUOTE_QUEUED',${JSON.stringify(parcel)},${actorId})`;
+            await tx.$executeRaw`INSERT INTO shop_fez_jobs(id,orderId,activeKey,requestKey,requestHash,orderHash,reference,status,input,createdBy,notificationEmail) VALUES(${id},${order.orderId},${order.orderId},${requestKey},${requestHash},${order.hash},${reference},'QUOTE_QUEUED',${JSON.stringify(parcel)},${actorId},${parcel.recipient.email || null})`;
             await deliveryEvent(
               tx,
               id,
@@ -292,7 +334,65 @@ export function shopDeliveryStore(
           >`SELECT * FROM shop_fez_jobs WHERE id=${id} AND orderId=${order.orderId} FOR UPDATE`;
           if (!j)
             throw new ShopDeliveryError("Delivery request not found.", 404);
-          if (action === "book") {
+          if (action === "email") {
+            if (j.status !== "BOOKED" || !j.trackingId)
+              throw new ShopDeliveryError(
+                "Tracking emails are available after booking.",
+                409,
+              );
+            const email = deliveryText(
+              input.email,
+              "customer email address",
+              254,
+            );
+            if (!validDeliveryEmail(email) || input.confirmedEmail !== true)
+              throw new ShopDeliveryError(
+                "Check and confirm the customer email address.",
+              );
+            const [sending] = await tx.$queryRaw<
+              Array<{ id: string }>
+            >`SELECT id FROM shop_fez_notifications WHERE jobId=${j.id} AND status='SENDING' LIMIT 1`;
+            if (sending)
+              throw new ShopDeliveryError(
+                "An email is being sent. Refresh before changing the address.",
+                409,
+              );
+            const carrierStatus = deliveryNoticeStatus(j.providerStatus || "");
+            if (!carrierStatus)
+              throw new ShopDeliveryError(
+                "Check Fez status before emailing the tracking details.",
+                409,
+              );
+            const [same] = await tx.$queryRaw<
+              Array<{ id: string }>
+            >`SELECT id FROM shop_fez_notifications WHERE jobId=${j.id} AND recipientEmail=${email} AND carrierStatus=${carrierStatus} AND status IN ('PENDING','SENT') LIMIT 1`;
+            const [uncertain] = await tx.$queryRaw<
+              Array<{ id: string }>
+            >`SELECT id FROM shop_fez_notifications WHERE jobId=${j.id} AND recipientEmail=${email} AND carrierStatus=${carrierStatus} AND status='REVIEW' LIMIT 1`;
+            if (uncertain && !same)
+              throw new ShopDeliveryError(
+                "The previous email may already have been sent. Check its outcome with the email provider before sending again.",
+                409,
+              );
+            await tx.$executeRaw`UPDATE shop_fez_jobs SET notificationEmail=${email},updatedAt=NOW(3) WHERE id=${j.id}`;
+            await tx.$executeRaw`UPDATE shop_fez_notifications SET status='SUPERSEDED',updatedAt=NOW(3) WHERE jobId=${j.id} AND status IN ('PENDING','NEEDS_EMAIL','FAILED','REVIEW') AND id<>${same?.id || ""}`;
+            if (!same) {
+              const eventId = await deliveryEvent(
+                tx,
+                j.id,
+                actorId,
+                "TRACKING_EMAIL_UPDATED",
+                "Saved the customer tracking email and queued current tracking details. Carrier booking and parcel details were not changed.",
+              );
+              await queueDeliveryNotice(
+                tx,
+                { ...j, notificationEmail: email },
+                "EMAIL:" + eventId,
+                "CURRENT",
+                carrierStatus,
+              );
+            }
+          } else if (action === "book") {
             if (!canBook)
               throw new ShopDeliveryError(
                 "Payment management permission is required to approve the courier charge.",

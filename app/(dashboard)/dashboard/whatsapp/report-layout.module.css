@@ -74,9 +74,16 @@
   box-sizing: border-box;
 }
 @media (max-width: 600px) {
-  .root .leadSearchRow { grid-template-columns: minmax(0, 1fr); }
-  .root .leadSearchButtons { padding-inline-start: 0; padding-top: 16px; }
-  .root .leadSearchButtons > button { flex: 1; }
+  .root .leadSearchRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .root .leadSearchButtons {
+    padding-inline-start: 0;
+    padding-top: 16px;
+  }
+  .root .leadSearchButtons > button {
+    flex: 1;
+  }
 }
 .root button {
   display: inline-flex;
@@ -505,4 +512,15 @@
 .root .calendar button:hover {
   background: hsl(var(--muted));
   color: hsl(var(--foreground));
+}
+
+/* Report actions use the admin contract; calendar cells and picker options stay compact. */
+.root
+  button:not(.pickerTrigger):not(.calendar button):not(.pickerOptions button) {
+  min-height: var(--si-control-height);
+  font-size: 14px;
+  border-radius: var(--si-radius-control);
+}
+.root button:not(.primary):not(.calendar button):not(.pickerOptions button) {
+  color: var(--si-accent);
 }
