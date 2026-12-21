@@ -1,6 +1,8 @@
 'use client';
 
+import { shopStatusLabel } from '@/lib/shop/order-status';
 import { useState } from 'react';
+import PhoneDevicesPanel from './PhoneDevicesPanel';
 import { toast } from 'sonner';
 import {
   X, Package, Truck, CheckCircle2, Clock, CreditCard,
@@ -131,12 +133,12 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onStatusUpda
         if (!data.statusChanged) {
           toast.info('Order details saved. Status unchanged; no status notification sent.');
         } else if (emailStatus === 'accepted') {
-          toast.success(`Order moved to ${newStatus}. Customer email accepted by SMTP.`, {
+          toast.success(`Order moved to ${shopStatusLabel(newStatus)}. Customer email accepted by SMTP.`, {
             description: `${whatsappNote}${data.notifications.email.messageId ? ` SMTP ID: ${data.notifications.email.messageId}` : ''}`,
             duration: 9000,
           });
         } else {
-          toast.warning(`Order moved to ${newStatus}, but customer email was not sent.`, {
+          toast.warning(`Order moved to ${shopStatusLabel(newStatus)}, but customer email was not sent.`, {
             description: `${emailStatus === 'skipped' ? 'No customer email address was found.' : 'SMTP sending failed or could not be confirmed.'} ${whatsappNote}`,
             duration: 15000,
           });
@@ -161,7 +163,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onStatusUpda
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-background/80 backdrop-blur-sm p-4 sm:p-6 animate-in fade-in duration-200">
       
       {/* Main Specification Overlay */}
-      <div className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
+      <div className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-y-auto md:overflow-hidden animate-in zoom-in-95 duration-200">
         
         {/* 1. Header */}
         <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between shrink-0">
@@ -173,7 +175,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onStatusUpda
               <h2 className="text-sm font-bold text-foreground uppercase tracking-widest flex items-center gap-2">
                 Order Specification
                 <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold tracking-widest border ${currentConfig.theme}`}>
-                  {order.status}
+                  {shopStatusLabel(order.status)}
                 </span>
               </h2>
               <div className="flex items-center gap-3 mt-1 text-[10px] text-muted-foreground font-mono uppercase tracking-tighter">
@@ -192,7 +194,9 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onStatusUpda
         </div>
 
         {/* 2. Scrollable Body */}
-        <div className="flex-1 overflow-y-auto p-6 custom-scrollbar bg-background">
+        <div className="flex-none md:flex-1 md:overflow-y-auto p-4 sm:p-6 custom-scrollbar bg-background">
+          <div className="mb-6 flex justify-end"><a className="text-sm font-medium text-primary underline underline-offset-4" href={`/api/store-sales/receipt/${encodeURIComponent(order.items[0].pidStore)}`}>Download purchase receipt</a></div>
+          <div className="mb-6"><PhoneDevicesPanel key={order.orderId} orderId={order.orderId}/></div>
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
             
             {/* LEFT COLUMN */}
@@ -344,7 +348,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onStatusUpda
                 onChange={(e) => setNewStatus(e.target.value)}
                 className="w-full px-3 py-2.5 bg-background border border-border rounded-lg text-xs font-bold uppercase tracking-widest text-foreground focus:ring-2 focus:ring-primary/20"
               >
-                {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
+                {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{shopStatusLabel(s)}</option>)}
               </select>
             </div>
 
@@ -421,7 +425,7 @@ export default function OrderDetailsModal({ isOpen, onClose, order, onStatusUpda
               <p className="text-[11px] text-muted-foreground leading-relaxed px-2">
                 {newStatus === order.status
                   ? 'Save the tracking details. The status is unchanged, so no status notification will be sent.'
-                  : <>Move this order from <span className="font-bold text-foreground">{order.status}</span> to <span className="font-bold text-primary">{newStatus}</span>. The result will show whether email and WhatsApp accepted the update.</>}
+                  : <>Move this order from <span className="font-bold text-foreground">{shopStatusLabel(order.status)}</span> to <span className="font-bold text-primary">{shopStatusLabel(newStatus)}</span>. The result will show whether email and WhatsApp accepted the update.</>}
               </p>
             </div>
             <div className="flex gap-3 pt-2">

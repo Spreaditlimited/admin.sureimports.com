@@ -1,3 +1,4 @@
+import { shopStatusLabel } from '@/lib/shop/order-status';
 import xMail from '@/lib/email/xMail2';
 
 // Interface for individual product items
@@ -28,8 +29,8 @@ const STATUS_SUBJECTS: Record<string, string> = {
   PAID: 'Payment Confirmed',
   PROCESSING: 'Your Order is Being Prepared',
   SHIPPED: 'Your Order Has Been Shipped',
-  DELIVERED: 'Your Order Has Been Delivered',
-  COMPLETED: 'Order Completed - Thank You!',
+  DELIVERED: 'Your Order Has Arrived in Lagos',
+  COMPLETED: 'Your Order Has Been Delivered',
 };
 
 export default async function sendStoreSalesEmail(data: StoreSalesEmailData): Promise<{ accepted: boolean; messageId?: string }> {
@@ -86,7 +87,7 @@ export default async function sendStoreSalesEmail(data: StoreSalesEmailData): Pr
     const details = `
 <table style="width:100%;border-collapse:collapse;margin-top:6px;border:1px solid #e5e7eb;">
   <tr><td style="padding:8px;border:1px solid #e5e7eb;background:#f8fafc;"><b>Order ID</b></td><td style="padding:8px;border:1px solid #e5e7eb;">${orderId}</td></tr>
-  <tr><td style="padding:8px;border:1px solid #e5e7eb;background:#f8fafc;"><b>Status</b></td><td style="padding:8px;border:1px solid #e5e7eb;">${orderStatus}</td></tr>
+  <tr><td style="padding:8px;border:1px solid #e5e7eb;background:#f8fafc;"><b>Status</b></td><td style="padding:8px;border:1px solid #e5e7eb;">${shopStatusLabel(orderStatus)}</td></tr>
   <tr><td style="padding:8px;border:1px solid #e5e7eb;background:#f8fafc;"><b>Order Date</b></td><td style="padding:8px;border:1px solid #e5e7eb;">${orderDate}</td></tr>
   <tr><td style="padding:8px;border:1px solid #e5e7eb;background:#f8fafc;"><b>Total Quantity</b></td><td style="padding:8px;border:1px solid #e5e7eb;">${totalQuantity}</td></tr>
   <tr><td style="padding:8px;border:1px solid #e5e7eb;background:#f8fafc;"><b>Order Total</b></td><td style="padding:8px;border:1px solid #e5e7eb;"><b>₦${Number(orderTotal || 0).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></td></tr>
@@ -114,7 +115,7 @@ export default async function sendStoreSalesEmail(data: StoreSalesEmailData): Pr
     const smtpReceipt = await xMail({
       xEmail: userEmail,
       xTitle: subject,
-      xBodyTitle: `Order Update - ${orderStatus}`,
+      xBodyTitle: `Order Update - ${shopStatusLabel(orderStatus)}`,
       xBody1: `Hello ${userName},<br />${STATUS_SUBJECTS[orderStatus] || 'There is an update to your order.'}`,
       xBody2: details,
       xButtonTitle: 'View Order',
@@ -123,7 +124,7 @@ export default async function sendStoreSalesEmail(data: StoreSalesEmailData): Pr
       throwOnError: true,
     });
 
-    console.log(`✅ Store sales email sent successfully to ${userEmail} (Order: ${orderId}, ${products.length} items, Status: ${orderStatus})`);
+    console.log(`✅ Store sales email sent successfully to ${userEmail} (Order: ${orderId}, ${products.length} items, Status: ${shopStatusLabel(orderStatus)})`);
     return { accepted: true, messageId: smtpReceipt };
   } catch (error) {
     console.error('❌ Error sending store sales email:', error);

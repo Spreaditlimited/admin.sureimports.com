@@ -3199,3 +3199,50 @@ model admin_payout_security_events {
 
   @@index([pidAdmin, createdAt], map: "payout_security_actor")
 }
+
+model shop_phone_devices {
+  id String @id @db.VarChar(80)
+  saleId String @db.VarChar(191)
+  unitIndex Int
+  imeiCount Int
+  revision Int @default(1)
+  updatedBy String @db.VarChar(191)
+  updatedAt DateTime @db.DateTime(3)
+  imeis shop_phone_imeis[]
+  @@unique([saleId, unitIndex], map: "shop_phone_unit")
+}
+model shop_phone_imeis {
+  imei String @id @db.Char(15)
+  deviceId String @db.VarChar(80)
+  slot Int
+  device shop_phone_devices @relation(fields: [deviceId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "shop_phone_imei_device")
+  @@unique([deviceId, slot], map: "shop_phone_slot")
+}
+model shop_phone_device_events {
+  id String @id @db.VarChar(80)
+  saleId String @db.VarChar(191)
+  actorId String @db.VarChar(191)
+  beforeData Json
+  afterData Json
+  createdAt DateTime @db.DateTime(3)
+  @@index([saleId, createdAt], map: "shop_phone_events")
+}
+model shop_order_receipts {
+  id String @id @db.VarChar(80)
+  orderKey String @unique(map: "shop_receipt_order") @db.VarChar(191)
+  customerId String @db.VarChar(191)
+  payload Json
+  emailRequestedAt DateTime? @db.DateTime(3)
+  emailSentAt DateTime? @db.DateTime(3)
+  emailLeaseUntil DateTime? @db.DateTime(3)
+  emailAttempts Int @default(0)
+  emailNextAttemptAt DateTime? @db.DateTime(3)
+  createdAt DateTime @db.DateTime(3)
+  @@index([customerId, createdAt], map: "shop_receipt_customer")
+  @@index([emailSentAt, emailRequestedAt, emailNextAttemptAt], map: "shop_receipt_email")
+}
+
+model shop_receipt_activation {
+ id Int @id
+ activatedAt DateTime @db.DateTime(3)
+}

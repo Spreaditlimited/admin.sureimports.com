@@ -1,3 +1,6 @@
+import { assertPhoneImeis } from '@/lib/shop/devices';
+import { DeviceError } from '@/lib/shop/device-policy';
+import { shopStatusLabel } from '@/lib/shop/order-status';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import sendStoreSalesEmail from '@/lib/email/sendStoreSalesEmail';
@@ -28,6 +31,8 @@ export async function POST(request: NextRequest) {
     const access = await requireAdminServiceAccess('store_mgt', 'edit');
     if (!access.ok) return access.response;
 
+    if (request.headers.get('origin') !== new URL(request.url).origin)
+      return NextResponse.json({ statusx: 'ERROR', message: 'Use the admin workspace to update this order.' }, { status: 403 });
     const body = await request.json();
     const { orderId, newStatus, trackingNumber, trackingCompany, store = 'main' } = body;
 
@@ -100,38 +105,17 @@ export async function POST(request: NextRequest) {
       status: newStatus,
     };
 
-    // Update ALL products in this order group
-    let updatedCount = 0;
-    if (store === 'faya') {
-      // Update by ext1 if it exists, otherwise by pidStore
-      if (firstItem.ext1) {
-        const result = await prisma.store_sales_faya.updateMany({
-          where: { ext1: orderId },
-          data: updateData,
-        });
-        updatedCount = result.count;
-      } else {
-        await prisma.store_sales_faya.update({
-          where: { pidStore: orderId },
-          data: updateData,
-        });
-        updatedCount = 1;
+    // Arrival and final delivery require complete device records in the same transaction.
+    const updatedCount = await prisma.$transaction(async tx => {
+      if (store === 'main' && ['DELIVERED', 'COMPLETED'].includes(newStatus)) {
+        await assertPhoneImeis(tx, firstItem.ext1 || firstItem.pidStore);
       }
-    } else {
-      if (firstItem.ext1) {
-        const result = await prisma.store_sales.updateMany({
-          where: { ext1: orderId },
-          data: updateData,
-        });
-        updatedCount = result.count;
-      } else {
-        await prisma.store_sales.update({
-          where: { pidStore: orderId },
-          data: updateData,
-        });
-        updatedCount = 1;
-      }
-    }
+      const ids = orderItems.map(item => item.pidStore);
+      const result = store === 'faya'
+        ? await tx.store_sales_faya.updateMany({ where: { pidStore: { in: ids } }, data: updateData })
+        : await tx.store_sales.updateMany({ where: { pidStore: { in: ids } }, data: updateData });
+      return result.count;
+    }, { timeout: 15000 });
 
     console.log(`✅ Order ${orderId} [${store.toUpperCase()}] - ${updatedCount} item(s) updated from ${previousStatus} to ${newStatus}`);
 
@@ -291,7 +275,7 @@ export async function POST(request: NextRequest) {
                 contactPersonFullName: userName,
                 contactEmail: userEmail || '',
                 whatsappNumber,
-                status: newStatus,
+                status: shopStatusLabel(newStatus),
               })
             : Promise.resolve(),
         ]);
@@ -326,7 +310,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       statusx: 'SUCCESS',
-      message: `Order status updated to ${newStatus} (${updatedCount} item(s))`,
+      message: `Order status updated to ${shopStatusLabel(newStatus)} (${updatedCount} item(s))`,
       data: { orderId, updatedCount, newStatus },
       previousStatus,
       statusChanged,
@@ -334,6 +318,7 @@ export async function POST(request: NextRequest) {
       store,
     });
   } catch (error: any) {
+    if (error instanceof DeviceError) return NextResponse.json({statusx:'ERROR',message:error.message},{status:error.status});
     console.error('Error updating order status:', error);
     return NextResponse.json(
       { statusx: 'ERROR', message: 'Failed to update order status', error: error.message },

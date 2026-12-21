@@ -1,5 +1,6 @@
 'use client';
 
+import { shopStatusLabel } from '@/lib/shop/order-status';
 import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import { useEffect, useState, useCallback } from 'react';
 import { toast } from 'sonner';
@@ -236,7 +237,7 @@ export default function StoreSalesTable() {
           <div className="bg-card border border-border rounded-xl p-5 shadow-soft flex items-center justify-between">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Ledger Node Scope</p>
-              <p className="text-2xl font-bold mt-1 text-foreground font-mono">{status || 'ALL SEGMENTS'}</p>
+              <p className="text-2xl font-bold mt-1 text-foreground font-mono">{status ? shopStatusLabel(status) : 'ALL SEGMENTS'}</p>
             </div>
             <div className="p-2.5 rounded-lg bg-muted text-muted-foreground">
               <Filter className="w-5 h-5" />
@@ -284,7 +285,7 @@ export default function StoreSalesTable() {
             >
               <option value="">All Lifecycle Nodes</option>
               {STATUS_OPTIONS.filter(s => s).map((s) => (
-                <option key={s} value={s}>{s}</option>
+                <option key={s} value={s}>{shopStatusLabel(s)}</option>
               ))}
             </select>
           </div>
@@ -366,7 +367,7 @@ export default function StoreSalesTable() {
                         <td className="px-6 py-4 whitespace-nowrap">
                           <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border ${statusConfig.color}`}>
                             <StatusIcon className="w-3 h-3" />
-                            {order.status}
+                            {shopStatusLabel(order.status)}
                           </span>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-muted-foreground font-mono text-[10px]">
