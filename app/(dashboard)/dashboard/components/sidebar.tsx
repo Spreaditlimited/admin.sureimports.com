@@ -59,7 +59,7 @@ const features: MenuItem[] = [
     title: "Deliveries",
     icon: Truck,
     path: "/dashboard/shipping-only/deliveries",
-    serviceKey: "shipping_only",
+    serviceKey: "deliveries",
   },
   {
     title: "Customer Support",

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import DeliveryWorkspace from "./DeliveryWorkspace";
 export const metadata = { title: "Deliveries | Sure Imports Admin" };
 export default async function Page() {
-  const access = await requireAdminServiceAccess("shipping_only", "view");
+  const access = await requireAdminServiceAccess("deliveries", "view");
   if (!access.ok) redirect("/dashboard");
   return <DeliveryWorkspace />;
 }

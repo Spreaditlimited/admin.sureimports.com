@@ -66,7 +66,7 @@ export async function GET(request: Request) {
     const q = new URL(request.url).searchParams,
       orderId = q.get("orderId") || "";
     const service = orderId.startsWith("DELIVERY-")
-      ? "shipping_only"
+      ? "deliveries"
       : "store_mgt";
     const access = await requireAdminServiceAccess(service, "view");
     if (!access.ok) return access.response;
@@ -147,7 +147,7 @@ async function activityPOST(request: Request) {
     )
       throw new ShopDeliveryError("Choose a store order.");
     const access = await requireAdminServiceAccess(
-      body.orderId.startsWith("DELIVERY-") ? "shipping_only" : "store_mgt",
+      body.orderId.startsWith("DELIVERY-") ? "deliveries" : "store_mgt",
       "edit",
     );
     if (!access.ok) return access.response;

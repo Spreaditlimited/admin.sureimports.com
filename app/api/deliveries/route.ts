@@ -12,8 +12,9 @@ import { withAdminActivity, describeActivity } from "@/lib/activity/route";
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
 export async function GET() {
-  const general = await requireAdminServiceAccess("shipping_only", "view"),
+  const general = await requireAdminServiceAccess("deliveries", "view"),
     store = await requireAdminServiceAccess("store_mgt", "view"),
+    shipping = await requireAdminServiceAccess("shipping_only", "view"),
     procurement = await requireAdminServiceAccess("procurement", "view");
   if (!general.ok && !store.ok) return general.response;
   if (process.env.FEZ_DELIVERIES_ENABLED !== "1")
@@ -30,7 +31,7 @@ export async function GET() {
         createdAt: Date;
       }[]
     >(
-      Prisma.sql`SELECT reference orderId,relatedReference,'GENERAL' kind,createdAt FROM fez_deliveries WHERE ${general.ok ? 1 : 0}=1 AND (sourceType IS NULL OR sourceType='SHIPPING_ONLY' OR (sourceType='PROCUREMENT' AND ${procurement.ok ? 1 : 0}=1)) UNION ALL SELECT orderId,NULL relatedReference,'STORE' kind,MAX(createdAt) createdAt FROM shop_fez_jobs WHERE ${store.ok ? 1 : 0}=1 AND orderId NOT LIKE 'DELIVERY-%' GROUP BY orderId ORDER BY createdAt DESC LIMIT 50`,
+      Prisma.sql`SELECT reference orderId,relatedReference,'GENERAL' kind,createdAt FROM fez_deliveries WHERE ${general.ok ? 1 : 0}=1 AND (sourceType IS NULL OR (sourceType='SHIPPING_ONLY' AND ${shipping.ok ? 1 : 0}=1) OR (sourceType='PROCUREMENT' AND ${procurement.ok ? 1 : 0}=1)) UNION ALL SELECT orderId,NULL relatedReference,'STORE' kind,MAX(createdAt) createdAt FROM shop_fez_jobs WHERE ${store.ok ? 1 : 0}=1 AND orderId NOT LIKE 'DELIVERY-%' GROUP BY orderId ORDER BY createdAt DESC LIMIT 50`,
     );
     const jobs = rows.length
       ? await prisma.$queryRaw<any[]>(
@@ -38,7 +39,7 @@ export async function GET() {
         )
       : [];
     const latest = new Map(jobs.map((j) => [j.orderId, j]));
-    const edit = await requireAdminServiceAccess("shipping_only", "edit");
+    const edit = await requireAdminServiceAccess("deliveries", "edit");
     return Response.json(
       {
         deliveries: rows.map((r) => ({ ...r, ...latest.get(r.orderId) })),
@@ -54,7 +55,7 @@ export async function GET() {
   }
 }
 async function activityPOST(request: Request) {
-  const access = await requireAdminServiceAccess("shipping_only", "edit");
+  const access = await requireAdminServiceAccess("deliveries", "edit");
   if (!access.ok) return access.response;
   if (request.headers.get("origin") !== new URL(request.url).origin)
     return Response.json(

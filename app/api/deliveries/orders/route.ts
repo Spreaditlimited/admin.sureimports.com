@@ -3,6 +3,8 @@ import { requireAdminServiceAccess } from "@/app/api/_lib/adminAccess";
 import { deliverySourceService } from "@/lib/fez/linked-orders";
 const headers = { "Cache-Control": "private, no-store" };
 export async function GET(request: Request) {
+  const deliveryAccess = await requireAdminServiceAccess("deliveries", "view");
+  if (!deliveryAccess.ok) return deliveryAccess.response;
   const p = new URL(request.url).searchParams,
     type = p.get("type") || "",
     q = (p.get("q") || "").trim();
