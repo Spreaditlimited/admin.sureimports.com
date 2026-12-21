@@ -1,3 +1,4 @@
+import { adminButtons } from "@/lib/ui/admin-buttons";
 import { ExternalLink, LockKeyhole, ShieldCheck } from "lucide-react";
 import licence from "@/config/ncc-licence.json";
 export default function NccLicenceSettings() {
@@ -66,7 +67,7 @@ export default function NccLicenceSettings() {
             target="_blank"
             rel="noopener noreferrer"
             href="/api/admin/licence/certificate"
-            className="inline-flex items-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium"
+            className={adminButtons.outline}
           >
             View licence certificate
             <ExternalLink className="h-4 w-4" />

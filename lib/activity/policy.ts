@@ -25,7 +25,8 @@ export function activityModule(route: string): ActivityModule {
   if (/refund|payout|financial|payment|wallet/.test(route)) return "payments";
   if (/procurement|status-processing|pay-supplier|supplier/.test(route))
     return "procurement";
-  if (/shipping/.test(route)) return "shipping";
+  if (/shipping/.test(route) || route.startsWith("/api/deliveries"))
+    return "shipping";
   if (/customer|partner/.test(route)) return "customers";
   if (/marketing|social/.test(route)) return "marketing";
   if (/support/.test(route)) return "support";
@@ -126,7 +127,10 @@ export function activityLabel(route: string, method: string) {
 
   if (route === "/api/store-sales/update-status")
     return "Update shop order status";
-  if (route === "/api/store-sales/ncc-export") return "Generate NCC IMEI workbook";
+  if (route === "/api/deliveries") return "Create delivery draft";
+  if (route === "/api/deliveries/request") return "Manage Fez delivery";
+  if (route === "/api/store-sales/ncc-export")
+    return "Generate NCC IMEI workbook";
   if (route === "/api/store-sales/devices") return "Save phone identifiers";
   if (route.includes("/store-sales/receipt/")) return "Download shop receipt";
   if (route === "/api/auth/logout") return "Sign out";

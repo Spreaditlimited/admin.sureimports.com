@@ -1,4 +1,5 @@
 "use client";
+import { adminButtons } from "@/lib/ui/admin-buttons";
 import { useEffect, useRef, useState } from "react";
 import {
   Activity,
@@ -326,7 +327,7 @@ export default function ActivityWorkspace({
           type="button"
           onClick={() => setRefresh((v) => v + 1)}
           disabled={loading}
-          className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium disabled:opacity-50"
+          className={adminButtons.outline}
         >
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
           Refresh
@@ -343,7 +344,7 @@ export default function ActivityWorkspace({
             aria-expanded={filtersOpen}
             aria-controls="activity-filter-form"
             onClick={() => setFiltersOpen((v) => !v)}
-            className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium md:hidden"
+            className={adminButtons.outline + " md:hidden"}
           >
             <Filter className="h-4 w-4" />
             {filtersOpen ? "Hide filters" : "Show filters"}
@@ -354,7 +355,7 @@ export default function ActivityWorkspace({
                 type="button"
                 key={days}
                 onClick={() => period(days)}
-                className="rounded-md px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted"
+                className={adminButtons.compact}
               >
                 {days === 1 ? "Today" : `${days} days`}
               </button>
@@ -478,10 +479,7 @@ export default function ActivityWorkspace({
                 className="w-full rounded-lg border border-border bg-background px-3 py-2"
               />
             </label>
-            <button
-              type="submit"
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground"
-            >
+            <button type="submit" className={adminButtons.primary}>
               <Search className="h-4 w-4" />
               Apply filters
             </button>
@@ -526,7 +524,10 @@ export default function ActivityWorkspace({
                 key={event.key}
                 type="button"
                 onClick={() => setSelected(event)}
-                className="grid w-full gap-3 px-5 py-5 text-left transition-colors hover:bg-muted/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary md:grid-cols-[minmax(180px,1fr)_minmax(220px,2fr)_160px]"
+                className={
+                  adminButtons.row +
+                  " grid w-full gap-3 px-5 py-5 text-left md:grid-cols-[minmax(180px,1fr)_minmax(220px,2fr)_160px]"
+                }
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">
@@ -534,7 +535,7 @@ export default function ActivityWorkspace({
                       event.actorId ||
                       "System / unspecified actor"}
                   </p>
-                  <p className="mt-1 truncate text-xs text-muted-foreground">
+                  <p className="mt-1 truncate text-xs font-normal text-muted-foreground">
                     {event.actorEmail ||
                       event.actorId ||
                       "Identity not recorded in source"}
@@ -585,7 +586,7 @@ export default function ActivityWorkspace({
                 setCursor(history.at(-1) || "");
                 setHistory((h) => h.slice(0, -1));
               }}
-              className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-40"
+              className={adminButtons.outline}
             >
               <ArrowLeft className="h-4 w-4" />
               Newer
@@ -597,7 +598,7 @@ export default function ActivityWorkspace({
                 setHistory((h) => [...h, cursor]);
                 setCursor(next || "");
               }}
-              className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-40"
+              className={adminButtons.outline}
             >
               Older
               <ArrowRight className="h-4 w-4" />
@@ -652,7 +653,7 @@ export default function ActivityWorkspace({
                 type="button"
                 aria-label="Close activity details"
                 onClick={() => setSelected(null)}
-                className="rounded-lg border border-border p-2"
+                className={adminButtons.icon}
               >
                 <X className="h-5 w-5" />
               </button>

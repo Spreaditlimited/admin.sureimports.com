@@ -1,7 +1,8 @@
-import { Prisma, type PrismaClient } from '@prisma/client';
-import { randomUUID } from 'node:crypto';
-import { DeviceError, validateDevices } from './device-policy';
-type Db = Pick<PrismaClient, '$queryRaw' | '$executeRaw'>;
+import { Prisma, type PrismaClient } from "@prisma/client";
+import { randomUUID } from "node:crypto";
+import { assertDeliveryNotPending } from "./delivery-lock";
+import { DeviceError, validateDevices } from "./device-policy";
+type Db = Pick<PrismaClient, "$queryRaw" | "$executeRaw">;
 export type PhoneUnit = {
   id: string;
   saleId: string;
@@ -30,7 +31,7 @@ export async function orderPhoneItems(db: Db, orderId: string, lock = false) {
   >(
     Prisma.sql`SELECT pidStore,pidProduct,quantity,status,product_name FROM store_sales WHERE ext1=${orderId} OR pidStore=${orderId} ORDER BY pidStore ${lock ? Prisma.sql`FOR UPDATE` : Prisma.empty}`,
   );
-  if (!sales.length) throw new DeviceError('Order not found.', 404);
+  if (!sales.length) throw new DeviceError("Order not found.", 404);
   const ids = [...new Set(sales.map((x) => x.pidProduct))];
   const products = await db.$queryRaw<
     Array<{ pidProduct: string; productCategory: string | null }>
@@ -42,8 +43,8 @@ export async function orderPhoneItems(db: Db, orderId: string, lock = false) {
   );
   return sales.filter(
     (x) =>
-      ['phone', 'phones', 'smartphone', 'smartphones'].includes(
-        categories.get(x.pidProduct) || '',
+      ["phone", "phones", "smartphone", "smartphones"].includes(
+        categories.get(x.pidProduct) || "",
       ) ||
       (!categories.get(x.pidProduct) &&
         /iphone|pixel|galaxy|samsung|smartphone/i.test(x.product_name)),
@@ -87,14 +88,15 @@ export async function savePhoneDevices(
   return db.$transaction(
     async (tx) => {
       const items = await orderPhoneItems(tx, orderId, true);
+      await assertDeliveryNotPending(tx, orderId);
       const item = items.find((x) => x.pidStore === saleId);
-      if (!item) throw new DeviceError('Phone order item not found.', 404);
+      if (!item) throw new DeviceError("Phone order item not found.", 404);
       const data = validateDevices(input, Number(item.quantity));
       const before = await phoneUnits(tx, [saleId]);
       const current = Math.max(0, ...before.map((x) => x.revision));
       if (!Number.isInteger(revision) || revision !== current)
         throw new DeviceError(
-          'Device details changed. Reload before saving.',
+          "Device details changed. Reload before saving.",
           409,
         );
       // Global IMEI primary key prevents duplicates, including across IMEI slots.

@@ -1,4 +1,5 @@
 "use client";
+import { adminButtons } from "@/lib/ui/admin-buttons";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 type Unit = { unit: number; imeiCount: number; imei1: string; imei2: string };
@@ -102,12 +103,10 @@ export default function PhoneDevicesPanel({ orderId }: { orderId: string }) {
   return (
     <section className="space-y-4 rounded-xl border border-border bg-card p-4">
       <div>
-        <h3 className="text-base font-semibold text-foreground">
-          Phone IMEIs
-        </h3>
+        <h3 className="text-base font-semibold text-foreground">Phone IMEIs</h3>
         <p className="mt-1 text-sm text-muted-foreground">
-          Record the IMEIs for each phone before marking the order Arrived. Check the
-          device for both IMEIs, including SIM + eSIM models.
+          Record the IMEIs for each phone before marking the order Arrived.
+          Check the device for both IMEIs, including SIM + eSIM models.
         </p>
       </div>
       {error && (
@@ -197,16 +196,14 @@ export default function PhoneDevicesPanel({ orderId }: { orderId: string }) {
           ))}
           <button
             type="button"
-            className="rounded-lg border border-border bg-muted px-4 py-2 text-sm font-medium disabled:opacity-50"
+            className={adminButtons.outline}
             disabled={!!saving}
             onClick={() => save(item.pidStore)}
           >
             {saving === item.pidStore ? "Saving…" : "Save IMEIs"}
           </button>
           {revisions[item.pidStore] > 0 && (
-            <p className="text-xs text-muted-foreground">
-              IMEIs saved
-            </p>
+            <p className="text-xs text-muted-foreground">IMEIs saved</p>
           )}
         </div>
       ))}

@@ -15,6 +15,7 @@ import {
   HandCoins,
   Landmark,
   Ship,
+  Truck,
   Store,
   Wallet,
   BarChart3,
@@ -53,8 +54,24 @@ const dashboardItem: MenuItem = {
 };
 
 const features: MenuItem[] = [
-  { title: "Customer Support", icon: MessageCircle, path: "/dashboard/support", serviceKey: "customer_support" },
-  { title: "Vehicles", icon: Store, path: "/dashboard/vehicles", serviceKey: "store_mgt" },
+  {
+    title: "Deliveries",
+    icon: Truck,
+    path: "/dashboard/shipping-only/deliveries",
+    serviceKey: "shipping_only",
+  },
+  {
+    title: "Customer Support",
+    icon: MessageCircle,
+    path: "/dashboard/support",
+    serviceKey: "customer_support",
+  },
+  {
+    title: "Vehicles",
+    icon: Store,
+    path: "/dashboard/vehicles",
+    serviceKey: "store_mgt",
+  },
   {
     title: "Procurement",
     icon: ShoppingCart,
@@ -129,7 +146,15 @@ const store: MenuItem[] = [
     submenu: [
       { title: "View Products", path: "/dashboard/store/view" },
       { title: "Shop Content", path: "/dashboard/store/content" },
-      ...(process.env.NEXT_PUBLIC_WARRANTY_ENABLED === "1" ? [{ title: "Warranty claims", path: "/dashboard/store/warranty", serviceKey: "warranty_claims" as const }] : []),
+      ...(process.env.NEXT_PUBLIC_WARRANTY_ENABLED === "1"
+        ? [
+            {
+              title: "Warranty claims",
+              path: "/dashboard/store/warranty",
+              serviceKey: "warranty_claims" as const,
+            },
+          ]
+        : []),
       { title: "Wholesale Phones", path: "/dashboard/store/wholesale" },
       { title: "Add Products", path: "/dashboard/store/add" },
       { title: "Store Orders", path: "/dashboard/store-sales" },
@@ -155,8 +180,16 @@ const customerAccounts: MenuItem[] = [
 ];
 
 const customerPayouts: MenuItem[] = [
-  { title: "Partner Wallets", icon: Wallet, path: "/dashboard/partners/wallet" },
-  { title: "Partner Applications", icon: HandCoins, path: "/dashboard/partners" },
+  {
+    title: "Partner Wallets",
+    icon: Wallet,
+    path: "/dashboard/partners/wallet",
+  },
+  {
+    title: "Partner Applications",
+    icon: HandCoins,
+    path: "/dashboard/partners",
+  },
   {
     title: "Affiliate Program",
     icon: HandCoins,
@@ -204,7 +237,10 @@ const financials: MenuItem[] = [
     submenu: [
       { title: "Invoices", path: "/dashboard/invoicing" },
       { title: "Create Invoice", path: "/dashboard/invoicing/create" },
-      { title: "Quotation Builder", path: "/dashboard/invoicing/quotation-builder" },
+      {
+        title: "Quotation Builder",
+        path: "/dashboard/invoicing/quotation-builder",
+      },
       { title: "Receipts", path: "/dashboard/invoicing/receipts" },
       { title: "Payment Claims", path: "/dashboard/invoicing/payment-claims" },
       { title: "Invoicing Settings", path: "/dashboard/invoicing/settings" },
@@ -213,7 +249,12 @@ const financials: MenuItem[] = [
 ];
 
 const marketing: MenuItem[] = [
-  { title: "WhatsApp Performance", icon: BarChart3, path: "/dashboard/whatsapp", serviceKey: "whatsapp_performance" },
+  {
+    title: "WhatsApp Performance",
+    icon: BarChart3,
+    path: "/dashboard/whatsapp",
+    serviceKey: "whatsapp_performance",
+  },
   {
     title: "Marketing",
     icon: BarChart3,
@@ -277,16 +318,34 @@ export function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
     canAccess(item.serviceKey),
   );
   const visibleCustomerPayouts = customerPayouts.filter((item) =>
-    item.path.startsWith("/dashboard/partners") ? isSuperAdmin : canAccess(item.serviceKey),
+    item.path.startsWith("/dashboard/partners")
+      ? isSuperAdmin
+      : canAccess(item.serviceKey),
   );
   const visibleFinancials = financials.filter((item) =>
     canAccess(item.serviceKey),
   );
-  const visibleStore = [...store.filter((item) => canAccess(item.serviceKey)), ...(isSuperAdmin ? [{ title: "Catalog Library", icon: Store, path: "/dashboard/catalogs" }] : [])];
+  const visibleStore = [
+    ...store.filter((item) => canAccess(item.serviceKey)),
+    ...(isSuperAdmin
+      ? [{ title: "Catalog Library", icon: Store, path: "/dashboard/catalogs" }]
+      : []),
+  ];
   const visibleMarketing = marketing.filter((item) =>
     item.serviceKey ? canAccess(item.serviceKey) : isSuperAdmin,
   );
-  const visibleSystemSettings = [...systemSettings.filter((item) => canAccess(item.serviceKey)), ...(isSuperAdmin ? [{ title: "Activity Log", icon: ShieldCheck, path: "/dashboard/admin/activity" }] : [])];
+  const visibleSystemSettings = [
+    ...systemSettings.filter((item) => canAccess(item.serviceKey)),
+    ...(isSuperAdmin
+      ? [
+          {
+            title: "Activity Log",
+            icon: ShieldCheck,
+            path: "/dashboard/admin/activity",
+          },
+        ]
+      : []),
+  ];
 
   // Handle responsive behavior
   useEffect(() => {
@@ -369,17 +428,19 @@ export function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
               className={`overflow-hidden transition-all duration-300 ease-in-out ${isSubmenuOpen || isCollapsed ? "max-h-96" : "max-h-0"}`}
             >
               <div className={isCollapsed ? "p-1" : "py-1"}>
-                {item.submenu?.filter(subitem => canAccess(subitem.serviceKey)).map((subitem) => {
-                  const isSubActive = pathname === subitem.path;
-                  return (
-                    <a
-                      key={`${item.title}-${subitem.path}`}
-                      href={subitem.path}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        handleItemClick(subitem.path);
-                      }}
-                      className={`block px-3 py-2 text-sm rounded-md transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-inset
+                {item.submenu
+                  ?.filter((subitem) => canAccess(subitem.serviceKey))
+                  .map((subitem) => {
+                    const isSubActive = pathname === subitem.path;
+                    return (
+                      <a
+                        key={`${item.title}-${subitem.path}`}
+                        href={subitem.path}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          handleItemClick(subitem.path);
+                        }}
+                        className={`block px-3 py-2 text-sm rounded-md transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-inset
                         ${isCollapsed ? "" : "ml-2"}
                         ${
                           isSubActive
@@ -387,11 +448,11 @@ export function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
                             : "text-muted-foreground hover:bg-muted hover:text-foreground"
                         }
                       `}
-                    >
-                      {subitem.title}
-                    </a>
-                  );
-                })}
+                      >
+                        {subitem.title}
+                      </a>
+                    );
+                  })}
               </div>
             </div>
           </div>

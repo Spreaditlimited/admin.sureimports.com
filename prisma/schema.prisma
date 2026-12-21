@@ -3275,3 +3275,61 @@ model admin_activity_results {
  createdAt DateTime @default(now()) @db.DateTime(3)
  request admin_activity_requests @relation(fields:[requestId],references:[id],onDelete:Restrict,onUpdate:Restrict,map:"admin_activity_result_request")
 }
+
+model shop_fez_jobs {
+ id String @id @db.VarChar(36)
+ orderId String @db.VarChar(191)
+ activeKey String? @unique @db.VarChar(191)
+ requestKey String @db.VarChar(100)
+ requestHash String @db.Char(64)
+ orderHash String @db.Char(64)
+ reference String @unique @db.VarChar(100)
+ status String @db.VarChar(24)
+ input Json
+ payload Json?
+ accountKey String? @db.Char(64)
+ quoteTotalMinor BigInt?
+ quoteExpiresAt DateTime? @db.DateTime(3)
+ authorizedTotalMinor BigInt?
+ authorizedBy String? @db.VarChar(191)
+ authorizedAt DateTime? @db.DateTime(3)
+ createdBy String @db.VarChar(191)
+ trackingId String? @unique @db.VarChar(160)
+ providerStatus String? @db.VarChar(80)
+ attemptedAt DateTime? @db.DateTime(3)
+ attempts Int @default(0)
+ availableAt DateTime @default(now()) @db.DateTime(3)
+ leaseUntil DateTime? @db.DateTime(3)
+ lastError String? @db.VarChar(100)
+ lastCheckedAt DateTime? @db.DateTime(3)
+ createdAt DateTime @default(now()) @db.DateTime(3)
+ updatedAt DateTime @default(now()) @db.DateTime(3)
+ events shop_fez_events[]
+ @@unique([orderId,requestKey],map:"shop_fez_request")
+ @@index([status,availableAt],map:"shop_fez_due")
+ @@index([orderId,createdAt],map:"shop_fez_order")
+}
+model shop_fez_events {
+ id String @id @db.VarChar(36)
+ jobId String @db.VarChar(36)
+ actorId String @db.VarChar(191)
+ kind String @db.VarChar(40)
+ body String @db.VarChar(700)
+ createdAt DateTime @default(now()) @db.DateTime(3)
+ job shop_fez_jobs @relation(fields:[jobId],references:[id],onDelete:Restrict,onUpdate:Restrict,map:"shop_fez_event_request")
+ @@index([jobId,createdAt],map:"shop_fez_event_job")
+}
+model shop_fez_control {
+ id Int @id
+ leaseToken String? @db.VarChar(36)
+ leaseUntil DateTime? @db.DateTime(3)
+}
+
+model fez_deliveries {
+ id String @id @db.VarChar(36)
+ reference String @unique @db.VarChar(50)
+ relatedReference String? @db.VarChar(191)
+ createdBy String @db.VarChar(191)
+ createdAt DateTime @default(now()) @db.DateTime(3)
+ @@index([createdAt,id],map:"fez_delivery_date")
+}
