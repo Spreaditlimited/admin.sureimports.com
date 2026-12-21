@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import {
   requirePartnerReviewer,
   reviewCase,
@@ -22,7 +23,7 @@ export async function GET(_request: Request, context: Context) {
     return reviewError(error);
   }
 }
-export async function POST(request: Request, context: Context) {
+ async function activityPOST(request: Request, context: Context) {
   try {
     if (request.headers.get("origin") !== new URL(request.url).origin)
       throw new ReviewError("Invalid request origin.", 403);
@@ -58,3 +59,5 @@ export async function POST(request: Request, context: Context) {
     return reviewError(error);
   }
 }
+
+export const POST = withAdminActivity('/api/partners/review/[id]', activityPOST);

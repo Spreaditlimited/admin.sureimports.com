@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { cookies } from "next/headers"
 import { NextResponse } from "next/server"
 
@@ -44,7 +45,7 @@ export async function GET(request: Request) {
   return NextResponse.json({ success: true, data: leadMagnet })
 }
 
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
   const authError = await requireSuperAdminApiAccess()
   if (authError) return authError
 
@@ -62,3 +63,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: message }, { status: 500 })
   }
 }
+
+export const POST = withAdminActivity('/api/marketing/blog-lead-magnets', activityPOST);

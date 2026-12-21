@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 // app/api/upload/route.ts
 import { prisma } from '@/lib/prisma';
 import { random } from 'lodash';
@@ -9,7 +10,7 @@ import { generateSlug } from '@/utils/slugGenerator';
 import xMail from '@/lib/email/xMail2';
 
 
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
   //GET FORM DATA ##
   const formData = await request.formData();
   const pidUser = formData.get('pidUser') as string;
@@ -309,3 +310,5 @@ export async function POST(request: Request) {
 
   //END
 }
+
+export const POST = withAdminActivity('/api/status-processing/special-sourcing', activityPOST);

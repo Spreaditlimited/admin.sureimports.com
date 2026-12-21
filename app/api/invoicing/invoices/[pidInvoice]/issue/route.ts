@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { canAdminAccessInvoiceCreatedBy, createOrGetInvoiceAccessToken, ensureInvoicingCoreTables, requireAdmin, unauthorized, writeAuditLog } from '../../../_lib/invoicing';
@@ -8,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { createInvoicePdfBuffer, invoicePdfFilename } from '@/lib/invoicing/invoicePdf';
 import { loadInvoiceDocument } from '@/lib/invoicing/loadInvoiceDocument';
 
-export async function POST(
+ async function activityPOST(
   _request: NextRequest,
   { params }: { params: Promise<{ pidInvoice: string }> },
 ) {
@@ -157,3 +158,5 @@ export async function POST(
     );
   }
 }
+
+export const POST = withAdminActivity('/api/invoicing/invoices/[pidInvoice]/issue', activityPOST);

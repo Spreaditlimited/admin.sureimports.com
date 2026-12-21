@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -9,7 +10,7 @@ export async function GET(){
  const rows=await prisma.$queryRaw`SELECT c.*,s.companyName,s.contactsJson,s.sourceFilename,s.sourceSha256,s.notes FROM catalog_library c JOIN catalog_supplier_private s ON s.catalogId=c.id ORDER BY c.updatedAt DESC`;
  return NextResponse.json(rows,{headers:privateHeaders});
 }
-export async function POST(request:Request){
+ async function activityPOST(request:Request){
  const access=await requireCatalogAdmin();if(!access.ok)return access.response;
  try{
  const body=await request.json(),data=validateCatalog(body);const id=body.id||randomUUID();
@@ -29,3 +30,5 @@ export async function POST(request:Request){
  });return NextResponse.json({id},{headers:privateHeaders});
  }catch(error){return NextResponse.json({error:error instanceof Error?error.message:'Save failed'},{status:400,headers:privateHeaders});}
 }
+
+export const POST = withAdminActivity('/api/catalogs', activityPOST);

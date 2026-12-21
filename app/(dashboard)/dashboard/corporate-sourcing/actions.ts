@@ -1,4 +1,6 @@
 'use server';
+import { runAdminAction } from '@/lib/activity/action';
+
 
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
@@ -61,6 +63,7 @@ async function ensureCancellationReasonColumn() {
 export async function updateCorporateGiftRequestAction(
   formData: FormData,
 ): Promise<CorporateGiftActionResult> {
+return runAdminAction('/dashboard/corporate-sourcing/actions:updateCorporateGiftRequestAction', {formData}, async()=>{
   const pidRequest = String(formData.get('pidRequest') || '');
   const status = String(formData.get('status') || '');
   const cancellationReason = String(formData.get('cancellationReason') || '').trim();
@@ -145,13 +148,17 @@ export async function updateCorporateGiftRequestAction(
     message: `Corporate sourcing request updated to ${status}.${formatNotificationMessage(notification)}`,
     notification: notification || undefined,
   };
+});
 }
 
 export async function updateCorporateGiftRequestFormAction(formData: FormData) {
+return runAdminAction('/dashboard/corporate-sourcing/actions:updateCorporateGiftRequestFormAction', {formData}, async()=>{
   await updateCorporateGiftRequestAction(formData);
+});
 }
 
 export async function assignCorporateGiftRequestAction(formData: FormData) {
+return runAdminAction('/dashboard/corporate-sourcing/actions:assignCorporateGiftRequestAction', {formData}, async()=>{
   const pidRequest = String(formData.get('pidRequest') || '');
   if (!pidRequest) throw new Error('Invalid request id');
 
@@ -168,4 +175,5 @@ export async function assignCorporateGiftRequestAction(formData: FormData) {
   });
 
   revalidatePath('/dashboard/corporate-sourcing');
+});
 }

@@ -1,4 +1,6 @@
 'use server';
+import { runAdminAction } from '@/lib/activity/action';
+
 
 import { revalidatePath } from 'next/cache';
 
@@ -15,13 +17,16 @@ const path = '/dashboard/social-studio';
 const value = (data: FormData, key: string, max = 10000) => String(data.get(key) || '').trim().slice(0, max);
 
 export async function generateSocialDraft() {
+return runAdminAction('/dashboard/social-studio/actions:generateSocialDraft', {}, async()=>{
   assertSocialStudioEnabled();
   await assertSocialAdmin('edit');
   await generateDailySocialCampaign({ force: true });
   revalidatePath(path);
+});
 }
 
 export async function saveSocialCampaign(data: FormData) {
+return runAdminAction('/dashboard/social-studio/actions:saveSocialCampaign', {data}, async()=>{
   assertSocialStudioEnabled();
   await assertSocialAdmin('edit');
   const pidCampaign = value(data, 'pidCampaign', 80);
@@ -52,33 +57,42 @@ export async function saveSocialCampaign(data: FormData) {
     status: 'awaiting_approval', approvedAt: null, approvedBy: null, lastError: null,
   } });
   revalidatePath(path);
+});
 }
 
 export async function approveSocialCampaign(data: FormData) {
+return runAdminAction('/dashboard/social-studio/actions:approveSocialCampaign', {data}, async()=>{
   assertSocialStudioEnabled();
   const admin = await assertSocialAdmin('edit'); const pidCampaign = value(data, 'pidCampaign', 80);
   const result = await prisma.social_campaign.updateMany({ where: { pidCampaign, status: 'awaiting_approval' }, data: { status: 'approved', approvedAt: new Date(), approvedBy: admin.pidUser, lastError: null } });
   if (!result.count) throw new Error('Only campaigns awaiting approval can be approved.');
   revalidatePath(path);
+});
 }
 
 export async function rejectSocialCampaign(data: FormData) {
+return runAdminAction('/dashboard/social-studio/actions:rejectSocialCampaign', {data}, async()=>{
   assertSocialStudioEnabled();
   const admin = await assertSocialAdmin('edit'); const pidCampaign = value(data, 'pidCampaign', 80);
   const note = value(data, 'rejectionNote', 500) || 'Rejected by admin';
   await prisma.social_campaign.update({ where: { pidCampaign }, data: { status: 'rejected', approvedAt: null, approvedBy: admin.pidUser, lastError: `Rejected: ${note}` } });
   revalidatePath(path);
+});
 }
 
 export async function publishSocialCampaignNow(data: FormData) {
+return runAdminAction('/dashboard/social-studio/actions:publishSocialCampaignNow', {data}, async()=>{
   assertSocialStudioEnabled();
   await assertSocialAdmin('edit'); await publishSocialCampaign(value(data, 'pidCampaign', 80)); revalidatePath(path);
+});
 }
 
 export async function resendSocialApproval(data: FormData) {
+return runAdminAction('/dashboard/social-studio/actions:resendSocialApproval', {data}, async()=>{
   assertSocialStudioEnabled();
   await assertSocialAdmin('edit'); const campaign = await prisma.social_campaign.findUnique({ where: { pidCampaign: value(data, 'pidCampaign', 80) } });
   if (!campaign) throw new Error('Campaign not found.');
   await sendSocialApprovalEmail(campaign); await prisma.social_campaign.update({ where: { pidCampaign: campaign.pidCampaign }, data: { lastError: null } });
   revalidatePath(path);
+});
 }

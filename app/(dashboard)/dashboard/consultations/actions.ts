@@ -1,4 +1,6 @@
 'use server';
+import { runAdminAction } from '@/lib/activity/action';
+
 
 import { revalidatePath } from 'next/cache';
 
@@ -32,6 +34,7 @@ const OUTCOME_STATUSES = new Set([
 ]);
 
 export async function updateConsultationBookingAction(formData: FormData) {
+return runAdminAction('/dashboard/consultations/actions:updateConsultationBookingAction', {formData}, async()=>{
   await requireConsultationsEditAccess();
 
   const pidBooking = clean(formData.get('pidBooking'), 80);
@@ -102,9 +105,11 @@ export async function updateConsultationBookingAction(formData: FormData) {
   `;
 
   revalidatePath('/dashboard/consultations');
+});
 }
 
 export async function reconcileConsultationBookingAction(formData: FormData) {
+return runAdminAction('/dashboard/consultations/actions:reconcileConsultationBookingAction', {formData}, async()=>{
   await requireConsultationsEditAccess();
   const pidBooking = clean(formData.get('pidBooking'), 80);
   if (!pidBooking) throw new Error('Invalid booking id');
@@ -135,4 +140,5 @@ export async function reconcileConsultationBookingAction(formData: FormData) {
   }
 
   revalidatePath('/dashboard/consultations');
+});
 }

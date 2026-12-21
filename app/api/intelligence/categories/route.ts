@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
 
 import seededSuppliers from '@/docs/products/china-supplier-directory-v1/SUPPLIERS.json';
@@ -246,7 +247,7 @@ export async function GET() {
   }
 }
 
-export async function POST(request: NextRequest) {
+ async function activityPOST(request: NextRequest) {
   try {
     const admin = await requireAdmin();
     if (!admin) return unauthorized();
@@ -342,3 +343,5 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export const POST = withAdminActivity('/api/intelligence/categories', activityPOST);

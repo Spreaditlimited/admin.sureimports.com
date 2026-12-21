@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { requireAdminServiceAccess } from "@/app/api/_lib/adminAccess";
 import { retryReportRead } from "@/lib/marketing/whatsappReadRetry";
 import {
@@ -33,7 +34,7 @@ export async function GET(request: Request) {
     );
   }
 }
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
   try {
     const access = await requireAdminServiceAccess(
       "whatsapp_performance",
@@ -64,3 +65,5 @@ export async function POST(request: Request) {
     return Response.json({ error: message }, { status: duplicate ? 409 : 400 });
   }
 }
+
+export const POST = withAdminActivity('/api/marketing/whatsapp', activityPOST);

@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { validRefundCalendar } from "@/lib/vehicles/refunds";
 import { prisma } from "@/lib/prisma";
 import { vehicleAdmin } from "@/lib/vehicles/access";
@@ -7,7 +8,7 @@ import {
   type PlanSettings,
 } from "@/lib/vehicles/installments";
 import { vehicleId } from "@/lib/vehicles/events";
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
   const admin = await vehicleAdmin(true, true);
   if (!admin)
     return Response.json(
@@ -58,3 +59,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const POST = withAdminActivity('/api/vehicles/plan-settings', activityPOST);

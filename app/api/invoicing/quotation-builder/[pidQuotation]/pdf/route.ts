@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextResponse } from 'next/server';
 
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
@@ -7,7 +8,7 @@ import { prisma } from '@/lib/prisma';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: Request, context: { params: Promise<{ pidQuotation: string }> }) {
+ async function activityGET(request: Request, context: { params: Promise<{ pidQuotation: string }> }) {
   const access = await requireAdminServiceAccess('invoicing', 'view');
   if (!access.ok) return access.response;
   const { pidQuotation } = await context.params;
@@ -29,3 +30,5 @@ export async function GET(request: Request, context: { params: Promise<{ pidQuot
     return NextResponse.json({ statusx: 'ERROR', message: error instanceof Error ? error.message : 'Unable to retrieve quotation.' }, { status: 502 });
   }
 }
+
+export const GET = withAdminActivity('/api/invoicing/quotation-builder/[pidQuotation]/pdf', activityGET);

@@ -1,8 +1,9 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import sharp from 'sharp';
 import { vehicleAdmin } from '@/lib/vehicles/access';
 import { sameOrigin } from '@/lib/vehicles/http';
 import { uploadBufferToCloudinary } from '@/lib/cloudinary/upload';
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
   if (!(await vehicleAdmin(true)))
     return Response.json({ message: 'Access denied' }, { status: 403 });
   try {
@@ -38,3 +39,5 @@ export async function POST(request: Request) {
     return Response.json({ message: (e as Error).message }, { status: 400 });
   }
 }
+
+export const POST = withAdminActivity('/api/vehicles/media', activityPOST);

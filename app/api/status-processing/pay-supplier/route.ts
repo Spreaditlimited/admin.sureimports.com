@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import xMail from '@/lib/email/xMail2';
@@ -81,7 +82,7 @@ async function sendAdminMessageEmail({
   });
 }
 
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
   const formData = await request.formData();
   const pidUser = String(formData.get('pidUser') || '').trim();
   const pidOrder = String(formData.get('pidOrder') || '').trim();
@@ -245,3 +246,5 @@ export async function POST(request: Request) {
     { status: 200 },
   );
 }
+
+export const POST = withAdminActivity('/api/status-processing/pay-supplier', activityPOST);

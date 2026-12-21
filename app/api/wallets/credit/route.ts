@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
@@ -12,7 +13,7 @@ function toAmount(value: unknown) {
   return Number.isFinite(amount) ? amount : 0;
 }
 
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
   const access = await requireAdminServiceAccess(CUSTOMER_ACCOUNTS_SERVICE_KEY, 'edit');
   if (!access.ok) return access.response;
 
@@ -131,3 +132,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const POST = withAdminActivity('/api/wallets/credit', activityPOST);

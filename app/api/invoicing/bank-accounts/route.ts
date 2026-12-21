@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { z } from 'zod';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -40,7 +41,7 @@ export async function GET() {
   }
 }
 
-export async function POST(request: NextRequest) {
+ async function activityPOST(request: NextRequest) {
   try {
     const access = await requireAdminServiceAccess(SYSTEM_SETTINGS_SERVICE_KEY, 'edit');
     if (!access.ok) return access.response;
@@ -100,7 +101,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
+ async function activityPATCH(request: NextRequest) {
   try {
     const access = await requireAdminServiceAccess(SYSTEM_SETTINGS_SERVICE_KEY, 'edit');
     if (!access.ok) return access.response;
@@ -165,3 +166,6 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ statusx: 'ERROR', message: 'Failed to update bank account' }, { status: 500 });
   }
 }
+
+export const POST = withAdminActivity('/api/invoicing/bank-accounts', activityPOST);
+export const PATCH = withAdminActivity('/api/invoicing/bank-accounts', activityPATCH);

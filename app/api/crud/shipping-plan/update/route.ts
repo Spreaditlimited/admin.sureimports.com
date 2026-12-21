@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
@@ -81,7 +82,7 @@ async function refreshUnpaidProcurementOrdersForPlan(pidShippingPlan: string, sh
   return orders.length;
 }
 
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
   const access = await requireAdminServiceAccess(SHIPPING_PLANS_SERVICE_KEY, 'edit');
   if (!access.ok) return access.response;
 
@@ -137,3 +138,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const POST = withAdminActivity('/api/crud/shipping-plan/update', activityPOST);

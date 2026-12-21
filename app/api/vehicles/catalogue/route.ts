@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import {
   parseListingContent,
   saveListingContent,
@@ -30,7 +31,7 @@ export async function GET() {
     { headers: { 'Cache-Control': 'private, no-store' } },
   );
 }
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
   const admin = await vehicleAdmin(true);
   if (!admin)
     return Response.json({ message: 'Access denied' }, { status: 403 });
@@ -268,3 +269,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const POST = withAdminActivity('/api/vehicles/catalogue', activityPOST);

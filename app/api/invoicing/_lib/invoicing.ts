@@ -71,6 +71,7 @@ export async function requireAdmin() {
       pidUser: true,
       userEmail: true,
       userFirstname: true,
+      userLastname: true,
       userStatus: true,
     },
   });

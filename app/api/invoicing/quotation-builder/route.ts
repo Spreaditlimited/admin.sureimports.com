@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { documentSearch, listPage } from '@/lib/invoicing/documentSearch';
 import crypto from 'node:crypto';
 
@@ -155,7 +156,7 @@ export async function GET(request: Request) {
   }
 }
 
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
   const access = await requireAdminServiceAccess('invoicing', 'edit');
   if (!access.ok) return access.response;
 
@@ -227,3 +228,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const POST = withAdminActivity('/api/invoicing/quotation-builder', activityPOST);

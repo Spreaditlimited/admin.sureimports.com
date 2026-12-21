@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { PrismaClient } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
@@ -5,7 +6,7 @@ import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 const prisma = new PrismaClient();
 
 
-export async function PUT(request: Request) {
+ async function activityPUT(request: Request) {
     const access = await requireAdminServiceAccess('exchange_rates', 'edit');
     if (!access.ok) return access.response;
 
@@ -80,3 +81,5 @@ export async function PUT(request: Request) {
   }
   //END
 }
+
+export const PUT = withAdminActivity('/api/crud/service-charges/update', activityPUT);

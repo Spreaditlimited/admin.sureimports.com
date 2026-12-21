@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { dispatchProcurementReviewEmails } from '@/lib/procurement/reviewEmail';
 import { getProcurementOrderLifecycle } from '@/lib/procurement/orderLifecycle';
 import { POST_APPROVED_STAGES } from '@/lib/procurement/cancellation-policy';
@@ -18,7 +19,7 @@ import { reconcileManualProcurementBankPayment } from '@/lib/procurement/manualB
 
 
 
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
 
   const access = await requireAdminServiceAccess('procurement','edit');
   if (!access.ok) return access.response;
@@ -708,3 +709,5 @@ export async function POST(request: Request) {
 
   //END
 }
+
+export const POST = withAdminActivity('/api/status-processing/procurement', activityPOST);

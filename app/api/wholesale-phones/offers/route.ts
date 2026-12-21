@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
@@ -15,7 +16,7 @@ export async function GET(){
   return NextResponse.json({overrides,benchmarks});
  }catch{return NextResponse.json({message:'Wholesale offer tables are not available yet.'},{status:503})}
 }
-export async function PUT(request:Request){
+ async function activityPUT(request:Request){
  const access=await requireAdminServiceAccess('store_mgt','edit');if(!access.ok)return access.response;
  let body:Record<string,unknown>;try{body=await request.json()}catch{return NextResponse.json({message:'Invalid request.'},{status:400})}
  const offerId=String(body.offerId||'');if(!known.has(offerId))return NextResponse.json({message:'Unknown supplier offer.'},{status:400});
@@ -31,7 +32,7 @@ export async function PUT(request:Request){
   return NextResponse.json({message:'Supplier offer saved. Cost changes require price publication before appearing in the shop.'});
  }catch{return NextResponse.json({message:'Could not save supplier offer.'},{status:500})}
 }
-export async function PATCH(request:Request){
+ async function activityPATCH(request:Request){
  const access=await requireAdminServiceAccess('store_mgt','edit');if(!access.ok)return access.response;
  let body:Record<string,unknown>;try{body=await request.json()}catch{return NextResponse.json({message:'Invalid request.'},{status:400})}
  const offerId=String(body.offerId||'');const offer=known.get(offerId);
@@ -44,10 +45,14 @@ export async function PATCH(request:Request){
   return NextResponse.json({message:'Retail benchmark saved.'});
  }catch{return NextResponse.json({message:'Could not save retail benchmark.'},{status:500})}
 }
-export async function DELETE(request:Request){
+ async function activityDELETE(request:Request){
  const access=await requireAdminServiceAccess('store_mgt','edit');if(!access.ok)return access.response;
  let body:Record<string,unknown>;try{body=await request.json()}catch{return NextResponse.json({message:'Invalid request.'},{status:400})}
  const offerId=String(body.offerId||'');if(!known.has(offerId))return NextResponse.json({message:'Unknown supplier offer.'},{status:400});
  await prisma.$executeRaw`DELETE FROM wholesale_phone_benchmarks WHERE offerId=${offerId}`;
  return NextResponse.json({message:'Retail benchmark removed.'});
 }
+
+export const PUT = withAdminActivity('/api/wholesale-phones/offers', activityPUT);
+export const PATCH = withAdminActivity('/api/wholesale-phones/offers', activityPATCH);
+export const DELETE = withAdminActivity('/api/wholesale-phones/offers', activityDELETE);

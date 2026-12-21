@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { createOrGetInvoiceAccessToken, requireAdmin, unauthorized, writeAuditLog } from '../../../_lib/invoicing';
@@ -5,7 +6,7 @@ import { getCustomerInvoiceBaseUrl } from '../../../_lib/customerInvoiceBaseUrl'
 import { sendReceiptNotification } from '@/lib/notifications/invoicing';
 import { appendBusinessName, getUserBusinessName } from '@/lib/userBusinessName';
 
-export async function POST(
+ async function activityPOST(
   _request: NextRequest,
   { params }: { params: Promise<{ pidReceipt: string }> },
 ) {
@@ -81,3 +82,5 @@ export async function POST(
     );
   }
 }
+
+export const POST = withAdminActivity('/api/invoicing/receipts/[pidReceipt]/send', activityPOST);

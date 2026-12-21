@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { documentSearch, listPage } from '@/lib/invoicing/documentSearch';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -152,7 +153,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+ async function activityPOST(request: NextRequest) {
   try {
     const admin = await requireAdmin();
     if (!admin) return unauthorized();
@@ -370,3 +371,5 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export const POST = withAdminActivity('/api/invoicing/invoices', activityPOST);

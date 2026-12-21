@@ -103,10 +103,10 @@ export default function PhoneDevicesPanel({ orderId }: { orderId: string }) {
     <section className="space-y-4 rounded-xl border border-border bg-card p-4">
       <div>
         <h3 className="text-base font-semibold text-foreground">
-          Phone identifiers
+          Phone IMEIs
         </h3>
         <p className="mt-1 text-sm text-muted-foreground">
-          Record each physical phone before marking the order Arrived. Check the
+          Record the IMEIs for each phone before marking the order Arrived. Check the
           device for both IMEIs, including SIM + eSIM models.
         </p>
       </div>
@@ -201,11 +201,11 @@ export default function PhoneDevicesPanel({ orderId }: { orderId: string }) {
             disabled={!!saving}
             onClick={() => save(item.pidStore)}
           >
-            {saving === item.pidStore ? "Saving…" : "Save phone identifiers"}
+            {saving === item.pidStore ? "Saving…" : "Save IMEIs"}
           </button>
           {revisions[item.pidStore] > 0 && (
             <p className="text-xs text-muted-foreground">
-              Saved device record · revision {revisions[item.pidStore]}
+              IMEIs saved
             </p>
           )}
         </div>

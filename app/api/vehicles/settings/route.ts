@@ -1,9 +1,10 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { prisma } from "@/lib/prisma";
 import { vehicleAdmin } from "@/lib/vehicles/access";
 import { sameOrigin } from "@/lib/vehicles/http";
 import { validVehicleMarkup } from "@/lib/vehicles/policy";
 
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
   if (!(await vehicleAdmin(true, true)))
     return Response.json(
       { message: "Invoice editing permission is required." },
@@ -32,3 +33,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const POST = withAdminActivity('/api/vehicles/settings', activityPOST);

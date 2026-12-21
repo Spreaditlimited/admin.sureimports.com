@@ -1,3 +1,4 @@
+import NccLicenceSettings from '@/components/settings/NccLicenceSettings';
 import WebsiteVideoSettings from '@/components/settings/WebsiteVideoSettings';
 import DashboardFeatureSettings from '@/components/settings/DashboardFeatureSettings';
 import CancellationSettings from '@/components/procurement/CancellationSettings';
@@ -34,6 +35,7 @@ export default async function SettingsPage() {
         <h1 className="text-2xl font-bold tracking-tight text-foreground">System Settings</h1>
         <p className="text-sm text-muted-foreground">Manage team access, logistics and financial configuration.</p>
       </div>
+      <NccLicenceSettings />
       <WebsiteVideoSettings />
       <DashboardFeatureSettings />
       <CancellationSettings />

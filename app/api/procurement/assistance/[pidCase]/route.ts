@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { goodsCategories, isShippingPlanAllowed, shippingEligibilityMessage } from '@/lib/procurement/shippingEligibility';
 import { validDeviceType, usesDeviceFlatFee } from '@/lib/procurement/deviceShipping';
 import { NextResponse } from "next/server";
@@ -16,7 +17,7 @@ import {
   sendAssistanceReleasedEmail,
 } from "@/lib/procurementAssistanceEmails";
 
-export async function PATCH(
+ async function activityPATCH(
   request: Request,
   { params }: { params: Promise<{ pidCase: string }> },
 ) {
@@ -388,3 +389,5 @@ export async function PATCH(
     );
   }
 }
+
+export const PATCH = withAdminActivity('/api/procurement/assistance/[pidCase]', activityPATCH);

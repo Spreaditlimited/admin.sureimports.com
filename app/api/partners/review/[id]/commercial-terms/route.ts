@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { readCommercialTerms, saveCommercialTerms } from '@/lib/partners/commercial-terms';
 import { requirePartnerReviewer, ReviewError, reviewError, reviewResponse } from '@/lib/partners/review';
 import { schedulePartnerNotification } from '@/lib/partners/notifications';
@@ -10,7 +11,7 @@ export async function GET(_request: Request, context: Context) {
     return reviewResponse(await readCommercialTerms((await context.params).id));
   } catch (error) { return reviewError(error); }
 }
-export async function POST(request: Request, context: Context) {
+ async function activityPOST(request: Request, context: Context) {
   try {
     if (request.headers.get('origin') !== new URL(request.url).origin) throw new ReviewError('Invalid request origin.', 403);
     const actor = await requirePartnerReviewer();
@@ -27,3 +28,5 @@ export async function POST(request: Request, context: Context) {
     return reviewResponse({ message: result.changed ? 'Commercial terms saved. The partner must accept the revised agreement before new checkouts are enabled. Existing orders retain their recorded pricing.' : 'No changes to save.' });
   } catch (error) { return reviewError(error); }
 }
+
+export const POST = withAdminActivity('/api/partners/review/[id]/commercial-terms', activityPOST);

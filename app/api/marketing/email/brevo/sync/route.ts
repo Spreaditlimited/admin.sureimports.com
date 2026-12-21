@@ -1,9 +1,10 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { syncBrevoMarketingContact } from '@/lib/marketing/brevoContacts';
 import { getMarketingProvider } from '@/lib/marketing/config';
 
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
   const secret = process.env.MARKETING_CONTACT_SYNC_SECRET;
   const actual = Buffer.from(request.headers.get('authorization') || '');
   const expected = Buffer.from(`Bearer ${secret || ''}`);
@@ -22,3 +23,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: 'Contact sync failed; reconciliation will retry.' }, { status: 503 });
   }
 }
+
+export const POST = withAdminActivity('/api/marketing/email/brevo/sync', activityPOST);

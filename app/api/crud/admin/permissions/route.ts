@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { ALL_SERVICE_KEYS } from '@/lib/accessControl';
@@ -43,7 +44,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
   try {
     const access = await requireAdminServiceAccess(ADMIN_SERVICE_KEY, 'edit');
     if (!access.ok) return access.response;
@@ -118,3 +119,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const POST = withAdminActivity('/api/crud/admin/permissions', activityPOST);

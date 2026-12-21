@@ -1,0 +1,944 @@
+[
+  {
+    "route": "/api/admin/profile",
+    "file": "app/api/admin/profile/route.ts",
+    "method": "PATCH",
+    "originalBodyHash": "b9918122841a23011270ce3b3d372ee736ced008c6c7b5288af791a22f59689f"
+  },
+  {
+    "route": "/api/admin/settings/password",
+    "file": "app/api/admin/settings/password/route.ts",
+    "method": "PATCH",
+    "originalBodyHash": "d3c1be7d157683af9831eef7646f40dcef8ed7c23e55cff7d287e2c8150273c6"
+  },
+  {
+    "route": "/api/admin/whatsapp",
+    "file": "app/api/admin/whatsapp/route.ts",
+    "method": "PATCH",
+    "originalBodyHash": "93050062e1bf4315c95fe646dafea96de0170b7d915b46087dc9ce46a0b5cfd9"
+  },
+  {
+    "route": "/api/affiliate-conversions/[pidConversion]/review",
+    "file": "app/api/affiliate-conversions/[pidConversion]/review/route.ts",
+    "method": "POST",
+    "originalBodyHash": "bc0d1c307dd84b07ee20f3ff859417ef605360113250af7f8e739a1c2b06e807"
+  },
+  {
+    "route": "/api/affiliate-payouts/[pidPayout]/cancel",
+    "file": "app/api/affiliate-payouts/[pidPayout]/cancel/route.ts",
+    "method": "POST",
+    "originalBodyHash": "15d49728ac25d17a119c47951b027415fd1ca3af8799ef41339ce5a2e6355721"
+  },
+  {
+    "route": "/api/affiliate-payouts/[pidPayout]/execute",
+    "file": "app/api/affiliate-payouts/[pidPayout]/execute/route.ts",
+    "method": "POST",
+    "originalBodyHash": "4b84fef22808f59766f3895fcdb291270dd16714f54a23ddbe1ccafcf7fdc26f"
+  },
+  {
+    "route": "/api/affiliate-payouts/[pidPayout]/otp",
+    "file": "app/api/affiliate-payouts/[pidPayout]/otp/route.ts",
+    "method": "POST",
+    "originalBodyHash": "6366e35ebef9e3ed513ce15a50b82885425c79fc42a5dda466f3de6a64afbe64"
+  },
+  {
+    "route": "/api/affiliate-payouts/[pidPayout]/reconcile",
+    "file": "app/api/affiliate-payouts/[pidPayout]/reconcile/route.ts",
+    "method": "POST",
+    "originalBodyHash": "d6b9ff32aa3c09fe1cf881e615186643450d43f0be6bb86d57b67694654eeccc"
+  },
+  {
+    "route": "/api/affiliate-program/services/[pidService]",
+    "file": "app/api/affiliate-program/services/[pidService]/route.ts",
+    "method": "PATCH",
+    "originalBodyHash": "bacf9186c1777477466c275c0d94bfb62e1f0a818e48d1b9fc29e67e304e1d46"
+  },
+  {
+    "route": "/api/affiliate-program/services",
+    "file": "app/api/affiliate-program/services/route.ts",
+    "method": "POST",
+    "originalBodyHash": "59a77b4caa5a23fb9bc98ea10f8f55328009c3006ef048e111e78d860fb6ef6e"
+  },
+  {
+    "route": "/api/auth/logout",
+    "file": "app/api/auth/logout/route.ts",
+    "method": "POST",
+    "originalBodyHash": "630954dce04996dd562afde505a00ef50f216ac01d05e1b03c264117ad2e7ef5"
+  },
+  {
+    "route": "/api/catalogs/[id]/assets",
+    "file": "app/api/catalogs/[id]/assets/route.ts",
+    "method": "POST",
+    "originalBodyHash": "c58a474d8fdf38a6b0641991a7d316fee79394aa1839d728f26d59000f00e00e"
+  },
+  {
+    "route": "/api/catalogs/[id]/download",
+    "file": "app/api/catalogs/[id]/download/route.ts",
+    "method": "GET",
+    "originalBodyHash": "ffffa9f34351bc19be9c95623a5463ced26c860e3cecf3b3e9934dff51dcc41a"
+  },
+  {
+    "route": "/api/catalogs",
+    "file": "app/api/catalogs/route.ts",
+    "method": "POST",
+    "originalBodyHash": "01300fbb2ddc0bf3ce8e4b554bb30e6e581173f16dccd394904f01ddcc2e10a1"
+  },
+  {
+    "route": "/api/commerce-content/media",
+    "file": "app/api/commerce-content/media/route.ts",
+    "method": "POST",
+    "originalBodyHash": "00888a4361334a05d8833381d9702ba2f9d42e3d3b517c4fc62dc653bf2aff39"
+  },
+  {
+    "route": "/api/commerce-content",
+    "file": "app/api/commerce-content/route.ts",
+    "method": "POST",
+    "originalBodyHash": "0c5fc99f720f159470e51d845991c66b7180b51176756fd1bc9de3ec8378521d"
+  },
+  {
+    "route": "/api/company-contacts",
+    "file": "app/api/company-contacts/route.ts",
+    "method": "GET",
+    "originalBodyHash": "8aaf373d6b9cf0f2eba37d3b5c9cb774dbc5a1ac88bac273a5d992d9aa44976a"
+  },
+  {
+    "route": "/api/company-contacts",
+    "file": "app/api/company-contacts/route.ts",
+    "method": "PATCH",
+    "originalBodyHash": "468bfcd3646d3723bd23a7d7a1be8d99332a78aede6feae8af9b5d246c388ecc"
+  },
+  {
+    "route": "/api/corporate-sourcing/settings",
+    "file": "app/api/corporate-sourcing/settings/route.ts",
+    "method": "PATCH",
+    "originalBodyHash": "3eeb4bf00d5d4af19ecc1e867eefe73efc6ab1e7e495c08d4d8f3eaf7ca7b591"
+  },
+  {
+    "route": "/api/cron/affiliate-commission-release",
+    "file": "app/api/cron/affiliate-commission-release/route.ts",
+    "method": "GET",
+    "originalBodyHash": "9c79a65244ca4d9359c3eac9342cdb6c90161589fcf6c48c0fe3d7c3dfaa921f"
+  },
+  {
+    "route": "/api/cron/cleanup-saved-orders",
+    "file": "app/api/cron/cleanup-saved-orders/route.ts",
+    "method": "GET",
+    "originalBodyHash": "adb32e52d36bc8f0b6f6af1e3d3a88bc22d49c77ddb8f66b198b91170933d11b"
+  },
+  {
+    "route": "/api/cron/invoice-follow-ups",
+    "file": "app/api/cron/invoice-follow-ups/route.ts",
+    "method": "GET",
+    "originalBodyHash": "5831fb55fc20aecd1316414abacbb0f873a50a323e656c4741cfe1bcb0ac8027"
+  },
+  {
+    "route": "/api/cron/marketing-events",
+    "file": "app/api/cron/marketing-events/route.ts",
+    "method": "GET",
+    "originalBodyHash": "c2c454431f256b1c1953fd2c18be1e6631f0ebfaca3972618613fa1c538e2e73"
+  },
+  {
+    "route": "/api/cron/marketing-send",
+    "file": "app/api/cron/marketing-send/route.ts",
+    "method": "GET",
+    "originalBodyHash": "0cf00df333b67963de6fdc7c62e46e686e232b269cd28ec58a5a9bec457286ba"
+  },
+  {
+    "route": "/api/cron/procurement-review-emails",
+    "file": "app/api/cron/procurement-review-emails/route.ts",
+    "method": "GET",
+    "originalBodyHash": "79c6f53b72e33e8b5d80c0447a4edfcc05424c51606bb00105d8cf534bd5adc1"
+  },
+  {
+    "route": "/api/cron/social/generate",
+    "file": "app/api/cron/social/generate/route.ts",
+    "method": "GET",
+    "originalBodyHash": "670c1ad96016df118abfaf8a1646a58636721e82f3cce87f643097062d6335f5"
+  },
+  {
+    "route": "/api/cron/social/publish",
+    "file": "app/api/cron/social/publish/route.ts",
+    "method": "GET",
+    "originalBodyHash": "d3299d50f4a3f793170102711e412a71fa61c37398d4003713ab76040f09b13c"
+  },
+  {
+    "route": "/api/cron/support-push",
+    "file": "app/api/cron/support-push/route.ts",
+    "method": "GET",
+    "originalBodyHash": "9cf926d4f853f2a08a1be8b432dd5db5088539b8f7daea6b62b4317725430b50"
+  },
+  {
+    "route": "/api/cron/vehicle-notifications",
+    "file": "app/api/cron/vehicle-notifications/route.ts",
+    "method": "GET",
+    "originalBodyHash": "54eeeb5f774643aaef2b728aee475981f7be0323461c91d46996970dc078e650"
+  },
+  {
+    "route": "/api/crud/admin/create",
+    "file": "app/api/crud/admin/create/route.ts",
+    "method": "POST",
+    "originalBodyHash": "ed8dbaf2f164cfcc096c24d0b5c7126dd761cd93c720cf83598858df4e29b725"
+  },
+  {
+    "route": "/api/crud/admin/delete",
+    "file": "app/api/crud/admin/delete/route.ts",
+    "method": "GET",
+    "originalBodyHash": "613d8574970a56c1d2fa5cf897a95ba4f8ed6b89f264e558f1e941fc712816ce"
+  },
+  {
+    "route": "/api/crud/admin/permissions",
+    "file": "app/api/crud/admin/permissions/route.ts",
+    "method": "POST",
+    "originalBodyHash": "f22b96ca1d566c2f62149412397cfa8947d6ee8a281e7cabf38c873fa2a65547"
+  },
+  {
+    "route": "/api/crud/blog/create",
+    "file": "app/api/crud/blog/create/route.ts",
+    "method": "POST",
+    "originalBodyHash": "b84769935f2d8d2bcf1f4a29ec88008b9c767f11c06e36d548cd59142d2d7400"
+  },
+  {
+    "route": "/api/crud/blog/delete",
+    "file": "app/api/crud/blog/delete/route.ts",
+    "method": "DELETE",
+    "originalBodyHash": "6daf8a723e392b2dfb61f6d894af2979a3bb9e806200c8196b234c11252876fc"
+  },
+  {
+    "route": "/api/crud/blog/update",
+    "file": "app/api/crud/blog/update/route.ts",
+    "method": "PUT",
+    "originalBodyHash": "86128ef9b3039b1beff6782292ac3aea9ef7c06daa136d7e09b18fa420f3d534"
+  },
+  {
+    "route": "/api/crud/blog-category/create",
+    "file": "app/api/crud/blog-category/create/route.ts",
+    "method": "POST",
+    "originalBodyHash": "2fbc568dd7195b3c716d41ce0e9f7b0584ee4dc8b28e795732fab8ca9c9c1264"
+  },
+  {
+    "route": "/api/crud/blog-category/delete",
+    "file": "app/api/crud/blog-category/delete/route.ts",
+    "method": "DELETE",
+    "originalBodyHash": "439aa194de6224f49e5c2bf1e6d092e2f5702a2cca9a5e3bdecb0018c77416b5"
+  },
+  {
+    "route": "/api/crud/blog-category/update",
+    "file": "app/api/crud/blog-category/update/route.ts",
+    "method": "PUT",
+    "originalBodyHash": "39ca38a858d1074b7942eb1162435d24400de3a88d35e9e731dbef3bfc35d0e8"
+  },
+  {
+    "route": "/api/crud/blog-publisher/create",
+    "file": "app/api/crud/blog-publisher/create/route.ts",
+    "method": "POST",
+    "originalBodyHash": "2c341bc88f0ec2d52f9a6659e4043338babcf061f5bf749afce00f4226589f71"
+  },
+  {
+    "route": "/api/crud/blog-publisher/delete",
+    "file": "app/api/crud/blog-publisher/delete/route.ts",
+    "method": "DELETE",
+    "originalBodyHash": "a1ce090956c37cf8398e5d08c276cd94c238e257e6b08854614b0c67083c5d0d"
+  },
+  {
+    "route": "/api/crud/blog-publisher/update",
+    "file": "app/api/crud/blog-publisher/update/route.ts",
+    "method": "PUT",
+    "originalBodyHash": "fd2a360aad997256a59a844c6b2b7c22efd3a66a3aaf556f949f1ae49c39c861"
+  },
+  {
+    "route": "/api/crud/buy-category/create",
+    "file": "app/api/crud/buy-category/create/route.ts",
+    "method": "POST",
+    "originalBodyHash": "32c7338ce4be257a3f92f6f28190d3c8b633635a9af8c429dc095df973e1170c"
+  },
+  {
+    "route": "/api/crud/exchange-rate/update",
+    "file": "app/api/crud/exchange-rate/update/route.ts",
+    "method": "PUT",
+    "originalBodyHash": "57cb717c833b76228eff52ed4880f58aca518f40ed4b9b0199cb55d43c4e7697"
+  },
+  {
+    "route": "/api/crud/posts/create",
+    "file": "app/api/crud/posts/create/route.ts",
+    "method": "POST",
+    "originalBodyHash": "f1657757fe3248c5aa6b911b187866bf2f3ea8a820139c4d78bb1b7d6fa52244"
+  },
+  {
+    "route": "/api/crud/posts/create/shipping-plan",
+    "file": "app/api/crud/posts/create/shipping-plan/route.ts",
+    "method": "POST",
+    "originalBodyHash": "f92486119df19c1b0398e497e15e9e18d038278b7d1e5495a171c6383106ea86"
+  },
+  {
+    "route": "/api/crud/service-charges/update",
+    "file": "app/api/crud/service-charges/update/route.ts",
+    "method": "PUT",
+    "originalBodyHash": "72bab83b86aaee5f376f0fc881d99998e6d99a2446f08306181505740734aa2b"
+  },
+  {
+    "route": "/api/crud/shipping-plan/update",
+    "file": "app/api/crud/shipping-plan/update/route.ts",
+    "method": "POST",
+    "originalBodyHash": "18b930878292a3f9698323620d6356fd515c5a77df54acb595395f42b2ea41cf"
+  },
+  {
+    "route": "/api/crud/store/create",
+    "file": "app/api/crud/store/create/route.ts",
+    "method": "POST",
+    "originalBodyHash": "b31f9be859f59684f9f87c75c3ef72c38f2f5fd7046a721f2785ed515f9c2718"
+  },
+  {
+    "route": "/api/crud/store/delete",
+    "file": "app/api/crud/store/delete/route.ts",
+    "method": "GET",
+    "originalBodyHash": "4049c07ec648109b96039c7b3d42c17e1cf901843821786e4156f05d3e9416c5"
+  },
+  {
+    "route": "/api/crud/store/toggle-visibility",
+    "file": "app/api/crud/store/toggle-visibility/route.ts",
+    "method": "PATCH",
+    "originalBodyHash": "b8be870443da8329081487719911cfcf33d1c31b60ba25189981a177ed448cb8"
+  },
+  {
+    "route": "/api/crud/store/update",
+    "file": "app/api/crud/store/update/route.ts",
+    "method": "POST",
+    "originalBodyHash": "06f07970017e5f7bf240165bfd0e786c023a3e93916743cc6ac5b0c57c971aaa"
+  },
+  {
+    "route": "/api/dashboard-features",
+    "file": "app/api/dashboard-features/route.ts",
+    "method": "PUT",
+    "originalBodyHash": "cffd048ef2c27370ce4a37c5b7b252993867ddbbbe4ea4bdbf76ca46a40d9a93"
+  },
+  {
+    "route": "/api/intelligence/categories",
+    "file": "app/api/intelligence/categories/route.ts",
+    "method": "POST",
+    "originalBodyHash": "c2f76f9aa06499b515cfe831e28e7002d9c6111533739d5a7667bdf665f19257"
+  },
+  {
+    "route": "/api/intelligence/reports/[pidReport]/generate",
+    "file": "app/api/intelligence/reports/[pidReport]/generate/route.ts",
+    "method": "POST",
+    "originalBodyHash": "fe2b79e9708095f58343dde48489eaf0027b09afbd1098e77c09629fa32f7476"
+  },
+  {
+    "route": "/api/intelligence/reports/[pidReport]/publish",
+    "file": "app/api/intelligence/reports/[pidReport]/publish/route.ts",
+    "method": "POST",
+    "originalBodyHash": "b4245c75076dc4a7aac06ce0f335bbef5ada3e006742b25d94e693b22dff21cc"
+  },
+  {
+    "route": "/api/intelligence/reports/[pidReport]",
+    "file": "app/api/intelligence/reports/[pidReport]/route.ts",
+    "method": "DELETE",
+    "originalBodyHash": "e3332518b0bad258c58ba103dd4af52c4b7fbc90d38a126b38508b2601d528a7"
+  },
+  {
+    "route": "/api/intelligence/reports/[pidReport]/versions/[pidVersion]",
+    "file": "app/api/intelligence/reports/[pidReport]/versions/[pidVersion]/route.ts",
+    "method": "DELETE",
+    "originalBodyHash": "ee6b1dfebfecd0418dcd105c8ae1d069bab1d8fa4b0de404ad7f36baaf28d903"
+  },
+  {
+    "route": "/api/intelligence/reports/automate",
+    "file": "app/api/intelligence/reports/automate/route.ts",
+    "method": "POST",
+    "originalBodyHash": "4cb0781ea28dce2c0f7990b8cd7b3a8ac75a8a9a57b0019c8d9b171bc4d13266"
+  },
+  {
+    "route": "/api/intelligence/reports",
+    "file": "app/api/intelligence/reports/route.ts",
+    "method": "POST",
+    "originalBodyHash": "1d232028b2d29e333803ca90ce7dcab69a9de0e060d3197d0bc716a5252e79c5"
+  },
+  {
+    "route": "/api/intelligence/reports",
+    "file": "app/api/intelligence/reports/route.ts",
+    "method": "PATCH",
+    "originalBodyHash": "e2e5dc3e28c87da11156588599040b534c318dafad698e2463dc09e490bbe6d1"
+  },
+  {
+    "route": "/api/intelligence/research",
+    "file": "app/api/intelligence/research/route.ts",
+    "method": "POST",
+    "originalBodyHash": "6bf2f0128dd5218743b25f5938a5a0c94df5c5d08ff5c532847f07eea09922fb"
+  },
+  {
+    "route": "/api/intelligence/research",
+    "file": "app/api/intelligence/research/route.ts",
+    "method": "DELETE",
+    "originalBodyHash": "376b29e4d9984154130e1ca22f008249b6513b06a9b5162325582db21c2c8cf4"
+  },
+  {
+    "route": "/api/intelligence/research",
+    "file": "app/api/intelligence/research/route.ts",
+    "method": "PATCH",
+    "originalBodyHash": "a7ae8bd61979edf2b8fe5b3bb12bfeca9bb461bade0d4474c8ed2d7888224591"
+  },
+  {
+    "route": "/api/intelligence/settings",
+    "file": "app/api/intelligence/settings/route.ts",
+    "method": "PATCH",
+    "originalBodyHash": "c0a48cb0215c665847295b44354077a5d0a58ac8615738838b04475010d3c72f"
+  },
+  {
+    "route": "/api/intelligence/usd-pricing",
+    "file": "app/api/intelligence/usd-pricing/route.ts",
+    "method": "PUT",
+    "originalBodyHash": "f6b0c07d56cc1e3f0039179986ea307c191ecf5760f01e47c35e529f2870d3c0"
+  },
+  {
+    "route": "/api/invoicing/bank-accounts",
+    "file": "app/api/invoicing/bank-accounts/route.ts",
+    "method": "POST",
+    "originalBodyHash": "1999aba6db251347c3f6f8fe328468f8eea66ed06e48888942e4add2d4e18baf"
+  },
+  {
+    "route": "/api/invoicing/bank-accounts",
+    "file": "app/api/invoicing/bank-accounts/route.ts",
+    "method": "PATCH",
+    "originalBodyHash": "8f8e3e174f8e8c9aa9f962bd5f0c86a881be54d7a369e0fe6372b9110e5512fb"
+  },
+  {
+    "route": "/api/invoicing/invoices/[pidInvoice]/issue",
+    "file": "app/api/invoicing/invoices/[pidInvoice]/issue/route.ts",
+    "method": "POST",
+    "originalBodyHash": "48a319c68d69f37bbd56fc7923e85e321e9b2639f41101ac71fad172a99198e5"
+  },
+  {
+    "route": "/api/invoicing/invoices/[pidInvoice]/payments",
+    "file": "app/api/invoicing/invoices/[pidInvoice]/payments/route.ts",
+    "method": "POST",
+    "originalBodyHash": "d0499faa41e02c3e9d855d9e0ce6765a3d196e982301161aeb88ab3e7def6903"
+  },
+  {
+    "route": "/api/invoicing/invoices/[pidInvoice]/pdf",
+    "file": "app/api/invoicing/invoices/[pidInvoice]/pdf/route.ts",
+    "method": "GET",
+    "originalBodyHash": "38d03888964ce59e5e14ef2bb940b498d7aa44d5575701c08f6cd3876406d47c"
+  },
+  {
+    "route": "/api/invoicing/invoices/[pidInvoice]",
+    "file": "app/api/invoicing/invoices/[pidInvoice]/route.ts",
+    "method": "PATCH",
+    "originalBodyHash": "163aa127064b0782f4647955c5c5ef56886bd4ce09557d80bae0915c612ccf73"
+  },
+  {
+    "route": "/api/invoicing/invoices/[pidInvoice]/send",
+    "file": "app/api/invoicing/invoices/[pidInvoice]/send/route.ts",
+    "method": "POST",
+    "originalBodyHash": "3da4b9845de51dc0049dd306c938c2c3242c45beada0ead0329fc6e508fcf022"
+  },
+  {
+    "route": "/api/invoicing/invoices",
+    "file": "app/api/invoicing/invoices/route.ts",
+    "method": "POST",
+    "originalBodyHash": "62cd5ac5f597bfa248e4a80c3763f26d857c1c1b3253f072191eb13fe899d247"
+  },
+  {
+    "route": "/api/invoicing/payment-claims/[pidClaim]/approve",
+    "file": "app/api/invoicing/payment-claims/[pidClaim]/approve/route.ts",
+    "method": "POST",
+    "originalBodyHash": "163e10a1ff72e66ae8f1b84dc89b3411eaee9e0aef995d976e1b5e4f17f1898b"
+  },
+  {
+    "route": "/api/invoicing/payment-claims/[pidClaim]/reject",
+    "file": "app/api/invoicing/payment-claims/[pidClaim]/reject/route.ts",
+    "method": "POST",
+    "originalBodyHash": "cb9b097a4fc2cb1380e8492a6554991cdd540aa9c4d09d3b38e9130faca4c887"
+  },
+  {
+    "route": "/api/invoicing/quotation-builder/[pidQuotation]/pdf",
+    "file": "app/api/invoicing/quotation-builder/[pidQuotation]/pdf/route.ts",
+    "method": "GET",
+    "originalBodyHash": "8ed7ce62bbc2e8aa011e5dd655cf6bd0c69223bae7e4a7143e056750f03cb44e"
+  },
+  {
+    "route": "/api/invoicing/quotation-builder/[pidQuotation]/send",
+    "file": "app/api/invoicing/quotation-builder/[pidQuotation]/send/route.ts",
+    "method": "POST",
+    "originalBodyHash": "683955eff84b89434eacb6cbf314b45035fefd58af724b08ae8a39d78c3ed512"
+  },
+  {
+    "route": "/api/invoicing/quotation-builder/extract",
+    "file": "app/api/invoicing/quotation-builder/extract/route.ts",
+    "method": "POST",
+    "originalBodyHash": "cc1dc5cad2f038de28a08da4c36dbba5c6f12efa181d05b46a4d059324f27b3d"
+  },
+  {
+    "route": "/api/invoicing/quotation-builder",
+    "file": "app/api/invoicing/quotation-builder/route.ts",
+    "method": "POST",
+    "originalBodyHash": "b46ce170936f46cd05f110823633b81d112d9ab0faddf4e8b61fda7b64a13d35"
+  },
+  {
+    "route": "/api/invoicing/receipts/[pidReceipt]/send",
+    "file": "app/api/invoicing/receipts/[pidReceipt]/send/route.ts",
+    "method": "POST",
+    "originalBodyHash": "fa952c1d4f7a0ae6c18529ad7ab87dbc6b5c586aa86b1a9e30b5812394b76135"
+  },
+  {
+    "route": "/api/invoicing/receipts",
+    "file": "app/api/invoicing/receipts/route.ts",
+    "method": "GET",
+    "originalBodyHash": "b1e4867c60dd8551fa183fbe47dea5732015e9c1f2b50a71b9367bc05c4e8c02"
+  },
+  {
+    "route": "/api/invoicing/settings",
+    "file": "app/api/invoicing/settings/route.ts",
+    "method": "PATCH",
+    "originalBodyHash": "ccbd2f7def89d77ac7ed95ebeaa5e948c9e5989094a0614c0c812e926779382d"
+  },
+  {
+    "route": "/api/invoicing/users/quick-create",
+    "file": "app/api/invoicing/users/quick-create/route.ts",
+    "method": "POST",
+    "originalBodyHash": "7ad9fe0a415e4bfc2938d832ba0929647eba8f5615fdca1d95e7fd8ffd2d536b"
+  },
+  {
+    "route": "/api/marketing/blog-image",
+    "file": "app/api/marketing/blog-image/route.ts",
+    "method": "POST",
+    "originalBodyHash": "6fcfab7cdb5aeac79fc0777d1ed94f3b83443ff4d426f79cd85952cc5fb76fe8"
+  },
+  {
+    "route": "/api/marketing/blog-lead-magnets",
+    "file": "app/api/marketing/blog-lead-magnets/route.ts",
+    "method": "POST",
+    "originalBodyHash": "5c8550b1c9d9d35dda1c1b8f423ae570ac48723b7628f814868804ff1d798ea3"
+  },
+  {
+    "route": "/api/marketing/email/brevo/sync",
+    "file": "app/api/marketing/email/brevo/sync/route.ts",
+    "method": "POST",
+    "originalBodyHash": "2caa5815f8af10e8e58b9663b8976bb5a18f6a731152e52bd5ac1c4894e1d2e8"
+  },
+  {
+    "route": "/api/marketing/email/events/process",
+    "file": "app/api/marketing/email/events/process/route.ts",
+    "method": "POST",
+    "originalBodyHash": "465f47227fdac55d336e3052a373d4b358c641d53025e79b254ec5a7b0539564"
+  },
+  {
+    "route": "/api/marketing/email/provider/verify",
+    "file": "app/api/marketing/email/provider/verify/route.ts",
+    "method": "POST",
+    "originalBodyHash": "ccb60451362ce59a8e37305d57713da106677a199f241dca04de4b9725d0736d"
+  },
+  {
+    "route": "/api/marketing/email/recipient-verification",
+    "file": "app/api/marketing/email/recipient-verification/route.ts",
+    "method": "POST",
+    "originalBodyHash": "bb8254cab815054d804b1869db271875613c501827abe81c6db0eb69b022f857"
+  },
+  {
+    "route": "/api/marketing/email/sequence/seed",
+    "file": "app/api/marketing/email/sequence/seed/route.ts",
+    "method": "POST",
+    "originalBodyHash": "841e4b0230ad01885bc0e7b9d3487a19e611ea5a437fbb0b6e72710985c08337"
+  },
+  {
+    "route": "/api/marketing/email/test-send",
+    "file": "app/api/marketing/email/test-send/route.ts",
+    "method": "POST",
+    "originalBodyHash": "756fca233375dee5db66dba3ac9227bd6de3ccf574093b957030d6cc7a7d6562"
+  },
+  {
+    "route": "/api/marketing/seo/changes/[pidChange]/rewrite-status",
+    "file": "app/api/marketing/seo/changes/[pidChange]/rewrite-status/route.ts",
+    "method": "POST",
+    "originalBodyHash": "6190c451724b6bf9d4600bf22a33642b2ec172643cf50ce8793ef25ea61b9fb2"
+  },
+  {
+    "route": "/api/marketing/seo/gsc-import",
+    "file": "app/api/marketing/seo/gsc-import/route.ts",
+    "method": "POST",
+    "originalBodyHash": "908f327840774dcd5a89a7daeff7be4d0bef72b72b783b0bc4e897b4b253d8fd"
+  },
+  {
+    "route": "/api/marketing/whatsapp",
+    "file": "app/api/marketing/whatsapp/route.ts",
+    "method": "POST",
+    "originalBodyHash": "6047e4055baf165d3196af5dd3301613f84bb4267eff2043552c5e5b28a7e3fe"
+  },
+  {
+    "route": "/api/partners/countries",
+    "file": "app/api/partners/countries/route.ts",
+    "method": "POST",
+    "originalBodyHash": "0ce11aee4a95874ae2583aa18e475bf990358d3d2955d79525bdac5ca04b6af2"
+  },
+  {
+    "route": "/api/partners/domains/[id]",
+    "file": "app/api/partners/domains/[id]/route.ts",
+    "method": "POST",
+    "originalBodyHash": "dc7f2913921aa5a1e6f6d6d8a3aea6e80089eccc025c15a2b6c92661ee2f7bf3"
+  },
+  {
+    "route": "/api/partners/review/[id]/activate",
+    "file": "app/api/partners/review/[id]/activate/route.ts",
+    "method": "POST",
+    "originalBodyHash": "bec157dcd1357462ab1a873e982ac652a070cb15a5c924ca1b7a57b6e8da9e23"
+  },
+  {
+    "route": "/api/partners/review/[id]/business-fit/assessment",
+    "file": "app/api/partners/review/[id]/business-fit/assessment/route.ts",
+    "method": "POST",
+    "originalBodyHash": "37e8a6c1109e5ab510889f42a9d6e5abba5314b6d8b80a0640593957a24239fe"
+  },
+  {
+    "route": "/api/partners/review/[id]/business-fit",
+    "file": "app/api/partners/review/[id]/business-fit/route.ts",
+    "method": "POST",
+    "originalBodyHash": "f39b67944eaf8d27fab5bed33cf9fe43132e67ebd9c6d4ef5cab86692ebc4b98"
+  },
+  {
+    "route": "/api/partners/review/[id]/commercial-terms",
+    "file": "app/api/partners/review/[id]/commercial-terms/route.ts",
+    "method": "POST",
+    "originalBodyHash": "133b07973e0191ffb1825a719012a860a24247aa127c403ec2c05e8e17c51d79"
+  },
+  {
+    "route": "/api/partners/review/[id]",
+    "file": "app/api/partners/review/[id]/route.ts",
+    "method": "POST",
+    "originalBodyHash": "83b5189d19c03e4eb651743e9a798f9557fa56e6cc828fee511d49afdf378bd1"
+  },
+  {
+    "route": "/api/partners/wallet",
+    "file": "app/api/partners/wallet/route.ts",
+    "method": "POST",
+    "originalBodyHash": "9fb9f423b01ca19d90cfb06a5a3f0a2ab2764e941975a4aa4d70c6f44dc65e94"
+  },
+  {
+    "route": "/api/payout-requests/approve-bulk",
+    "file": "app/api/payout-requests/approve-bulk/route.ts",
+    "method": "POST",
+    "originalBodyHash": "01ae886135b074a656907218b4692c4d405c99587e792a5446229d260f0cb254"
+  },
+  {
+    "route": "/api/payout-requests/cancel",
+    "file": "app/api/payout-requests/cancel/route.ts",
+    "method": "POST",
+    "originalBodyHash": "90222fc2325ed0904beb9d5409b2eaa7c63309d8c3620871a3a9e3235c2cd6d6"
+  },
+  {
+    "route": "/api/payout-requests/check-balance",
+    "file": "app/api/payout-requests/check-balance/route.ts",
+    "method": "POST",
+    "originalBodyHash": "bc6045b0e1fe3353f31fc3fb81e0ea3c5f2003c68b9130b69bc5e37c833f703a"
+  },
+  {
+    "route": "/api/payout-requests/passcode",
+    "file": "app/api/payout-requests/passcode/route.ts",
+    "method": "POST",
+    "originalBodyHash": "fedbe9bf01d8297cdab15bc4e56ed371961e8e1491b32575f2702a3722b4bd1a"
+  },
+  {
+    "route": "/api/payout-requests/reconcile",
+    "file": "app/api/payout-requests/reconcile/route.ts",
+    "method": "POST",
+    "originalBodyHash": "7150e4cb8fde65c695a61ed9b99059911192812e8fda25c168bf070b5862447b"
+  },
+  {
+    "route": "/api/procurement/[id]/adjustments",
+    "file": "app/api/procurement/[id]/adjustments/route.ts",
+    "method": "POST",
+    "originalBodyHash": "62de8dea2a6230eb33244bcd2ab9e17c568a57f664db60be52d8ca6a8e5eae21"
+  },
+  {
+    "route": "/api/procurement/assistance/[pidCase]",
+    "file": "app/api/procurement/assistance/[pidCase]/route.ts",
+    "method": "PATCH",
+    "originalBodyHash": "cf89cf3811521662759655c9bc41e145d5aac4971a5739026f563e13d7ce456c"
+  },
+  {
+    "route": "/api/procurement/assistance",
+    "file": "app/api/procurement/assistance/route.ts",
+    "method": "GET",
+    "originalBodyHash": "b82ac9e6d47c023487d22d7f25377f0d0784dca68881772269d8ddee6f1036c4"
+  },
+  {
+    "route": "/api/procurement/cancellation",
+    "file": "app/api/procurement/cancellation/route.ts",
+    "method": "POST",
+    "originalBodyHash": "7f772f4b53772e084d4c3a3958b07779fda53aa337b7e0966b9e081efed7c96c"
+  },
+  {
+    "route": "/api/procurement/cancellation-settings",
+    "file": "app/api/procurement/cancellation-settings/route.ts",
+    "method": "PUT",
+    "originalBodyHash": "eb50ad2763279521238a03d30589a15387e243cd66b87cf5192470e496d78d7a"
+  },
+  {
+    "route": "/api/procurement/orders/[pidOrder]/claim",
+    "file": "app/api/procurement/orders/[pidOrder]/claim/route.ts",
+    "method": "POST",
+    "originalBodyHash": "7b9aca05dc936a2cb250e43054a9db53b68c70706560c7d3c3683a91cd66b032"
+  },
+  {
+    "route": "/api/refunds/[pidRefund]/mark-paid",
+    "file": "app/api/refunds/[pidRefund]/mark-paid/route.ts",
+    "method": "POST",
+    "originalBodyHash": "67ceb20529e1c3508292dfa85f7301070cadce8e2ff3ff5b07091fc030ea5659"
+  },
+  {
+    "route": "/api/refunds/external",
+    "file": "app/api/refunds/external/route.ts",
+    "method": "POST",
+    "originalBodyHash": "82821e4be15771f81bfff71b0aa689f20666e1e5ef0d52df9a6bfbf6bdd6c810"
+  },
+  {
+    "route": "/api/shipping/device-rates",
+    "file": "app/api/shipping/device-rates/route.ts",
+    "method": "PUT",
+    "originalBodyHash": "a157c06265314c04979b908296e07b680b9f3d5afe07ace09f5258893cee8279"
+  },
+  {
+    "route": "/api/shipping-only/requests",
+    "file": "app/api/shipping-only/requests/route.ts",
+    "method": "POST",
+    "originalBodyHash": "c779ce4d8170193fdffda05acd138b7576ab4a96064d81ec32189845c02c3bd0"
+  },
+  {
+    "route": "/api/social/meta/callback",
+    "file": "app/api/social/meta/callback/route.ts",
+    "method": "GET",
+    "originalBodyHash": "afe31b1d9140337b4c4ac0f1ed3fdf7a2e12c37e95a655ee79ccd0f6c167a360"
+  },
+  {
+    "route": "/api/status-processing/pay-supplier",
+    "file": "app/api/status-processing/pay-supplier/route.ts",
+    "method": "POST",
+    "originalBodyHash": "b85f9117e1c5e93373cbcf255c5c6d7f54ed4d23482f9ae88045d7735e3cd35c"
+  },
+  {
+    "route": "/api/status-processing/procurement",
+    "file": "app/api/status-processing/procurement/route.ts",
+    "method": "POST",
+    "originalBodyHash": "f48c839092589431226899d55380bf974fab35249d8fea65722c14cca8c50bc1"
+  },
+  {
+    "route": "/api/status-processing",
+    "file": "app/api/status-processing/route.ts",
+    "method": "POST",
+    "originalBodyHash": "80805ead10d64f6c9f2abbed0212cb75fd659d7b8b66647b4f85c56dd9ab04dc"
+  },
+  {
+    "route": "/api/status-processing/special-sourcing",
+    "file": "app/api/status-processing/special-sourcing/route.ts",
+    "method": "POST",
+    "originalBodyHash": "1bcd08586b47edb790a38a972cb3bd8da23925a7dc7e91427136ab22092918d5"
+  },
+  {
+    "route": "/api/store-sales/devices",
+    "file": "app/api/store-sales/devices/route.ts",
+    "method": "PUT",
+    "originalBodyHash": "e316d1a4f6095d232170d96c56499d228febe9da09e06bf0ad0ccea462e13c46"
+  },
+  {
+    "route": "/api/store-sales/receipt/[saleId]",
+    "file": "app/api/store-sales/receipt/[saleId]/route.ts",
+    "method": "GET",
+    "originalBodyHash": "7f73bba2f03ef6ab9367dafafdc1cdaed6a8cf22083a593a7fbd6e1bf6067020"
+  },
+  {
+    "route": "/api/store-sales/update-status",
+    "file": "app/api/store-sales/update-status/route.ts",
+    "method": "POST",
+    "originalBodyHash": "74440bd559d2aba5d554f13ac631c8969568e36272e38be3ac2ea356c2e1fa62"
+  },
+  {
+    "route": "/api/support/conversations/[id]/assignment",
+    "file": "app/api/support/conversations/[id]/assignment/route.ts",
+    "method": "PATCH",
+    "originalBodyHash": "173914196fad6157683ad35f465d52551b06838d225a35e08c11f1d14c05384e"
+  },
+  {
+    "route": "/api/support/conversations/[id]/attachments",
+    "file": "app/api/support/conversations/[id]/attachments/route.ts",
+    "method": "POST",
+    "originalBodyHash": "dd3d69720a3cee49820b6d86fab5acfb0322ff65183bfcf18f3e51cbd2c5400c"
+  },
+  {
+    "route": "/api/support/conversations/[id]/read",
+    "file": "app/api/support/conversations/[id]/read/route.ts",
+    "method": "POST",
+    "originalBodyHash": "4e8e5e9cf7361f6eb463863b86971f04d5088f0c619ac4c30cb8999157ad0b3a"
+  },
+  {
+    "route": "/api/support/conversations/[id]",
+    "file": "app/api/support/conversations/[id]/route.ts",
+    "method": "POST",
+    "originalBodyHash": "263c0d35451071bca7773489681493a29893bb4daabea01cddc9ab6039eb531c"
+  },
+  {
+    "route": "/api/support/conversations/[id]",
+    "file": "app/api/support/conversations/[id]/route.ts",
+    "method": "PATCH",
+    "originalBodyHash": "9f11ea4720e7f40383f0e813fa6971a0e76897d2d238062930f9e691747c912b"
+  },
+  {
+    "route": "/api/support/push",
+    "file": "app/api/support/push/route.ts",
+    "method": "POST",
+    "originalBodyHash": "acba25512100f80b56fc3ccd14c65be55d94800cda77585c5f41a887e398f9be"
+  },
+  {
+    "route": "/api/vehicles/catalogue",
+    "file": "app/api/vehicles/catalogue/route.ts",
+    "method": "POST",
+    "originalBodyHash": "8808a8331e487831f63de4b39edc42ae3e0e5dc00b4c0967fdb603a032e45ab1"
+  },
+  {
+    "route": "/api/vehicles/media",
+    "file": "app/api/vehicles/media/route.ts",
+    "method": "POST",
+    "originalBodyHash": "9d862918d54fb190b6b80d50f6fed2752349e0dfbbb837406a7366b2e40cfe68"
+  },
+  {
+    "route": "/api/vehicles/orders/[id]/plan",
+    "file": "app/api/vehicles/orders/[id]/plan/route.ts",
+    "method": "POST",
+    "originalBodyHash": "619161d8efc417ac8ecf47ffb0a41104a91f9c85f8438bf51908719c3889996c"
+  },
+  {
+    "route": "/api/vehicles/orders/[id]/reversal",
+    "file": "app/api/vehicles/orders/[id]/reversal/route.ts",
+    "method": "POST",
+    "originalBodyHash": "207095f84f3ffc40c6d65cbedbc0991bafa75bd208adf1731c509507cc3913e7"
+  },
+  {
+    "route": "/api/vehicles/orders/[id]",
+    "file": "app/api/vehicles/orders/[id]/route.ts",
+    "method": "POST",
+    "originalBodyHash": "ae55f8da48d00f110b176d20fcdaa8dec815d34927fc046b81767536db0713f8"
+  },
+  {
+    "route": "/api/vehicles/plan-settings",
+    "file": "app/api/vehicles/plan-settings/route.ts",
+    "method": "POST",
+    "originalBodyHash": "14afeb5a607cd17de234bc95b35775f77934acd4ddd8b25be06a4318156b882d"
+  },
+  {
+    "route": "/api/vehicles/settings",
+    "file": "app/api/vehicles/settings/route.ts",
+    "method": "POST",
+    "originalBodyHash": "38f879329f51db3ce79aa208427d8bb78ae56939c6bbb30edfd66d6e3522c62a"
+  },
+  {
+    "route": "/api/wallets/credit",
+    "file": "app/api/wallets/credit/route.ts",
+    "method": "POST",
+    "originalBodyHash": "e0b9d2e66978aa3b129d7fadbf24af71228736fd9741240a81a55720e8772ec1"
+  },
+  {
+    "route": "/api/wallets/debit",
+    "file": "app/api/wallets/debit/route.ts",
+    "method": "POST",
+    "originalBodyHash": "ba3bbfca52e3c0db4d087db1e7c8050ee3ced4436513650b3c7ed90c8cd8fc30"
+  },
+  {
+    "route": "/api/wallets/sync-paystack",
+    "file": "app/api/wallets/sync-paystack/route.ts",
+    "method": "POST",
+    "originalBodyHash": "c7f42a5719d62478d9eb6738a966d7bcefb963a26460119fd1a94a09c746ed8f"
+  },
+  {
+    "route": "/api/warranty/claims/[id]/evidence",
+    "file": "app/api/warranty/claims/[id]/evidence/route.ts",
+    "method": "POST",
+    "originalBodyHash": "90093c91317929bd1e7e0c954910457121a44a1c80cc03029c0d0ffcc0b1346b"
+  },
+  {
+    "route": "/api/warranty/claims/[id]/fez",
+    "file": "app/api/warranty/claims/[id]/fez/route.ts",
+    "method": "POST",
+    "originalBodyHash": "36856e0e7093fd906dd8063bc744b2afd55f05e3ad7477215fa238faff93a1d7"
+  },
+  {
+    "route": "/api/warranty/claims/[id]",
+    "file": "app/api/warranty/claims/[id]/route.ts",
+    "method": "POST",
+    "originalBodyHash": "bde663a73489124772c2236518292bc1a495ea3cda408d0e350e5c206c3230b1"
+  },
+  {
+    "route": "/api/warranty/claims/[id]/video",
+    "file": "app/api/warranty/claims/[id]/video/route.ts",
+    "method": "POST",
+    "originalBodyHash": "f4a309cfbf0a153e7583ff804e14afb4a500f0b5af0c8c20d485ac7aac922391"
+  },
+  {
+    "route": "/api/website-videos",
+    "file": "app/api/website-videos/route.ts",
+    "method": "PUT",
+    "originalBodyHash": "f8815d3d7ea504e1e31f5f4172f44e83b9db8f3fbcde7f9c97acf1a54f34ba9e"
+  },
+  {
+    "route": "/api/wholesale-cartons/[id]/invoice",
+    "file": "app/api/wholesale-cartons/[id]/invoice/route.ts",
+    "method": "POST",
+    "originalBodyHash": "efbb93229febc88373d31132ef6a8c39212d95094b2c4835b662490b676223ad"
+  },
+  {
+    "route": "/api/wholesale-cartons/[id]/invoice",
+    "file": "app/api/wholesale-cartons/[id]/invoice/route.ts",
+    "method": "DELETE",
+    "originalBodyHash": "cfcb0638fd5d264ba1be078f88bf7616c1d9f43caea2e5b64cf2391ebe668c13"
+  },
+  {
+    "route": "/api/wholesale-cartons/[id]/quote/[quoteId]/send",
+    "file": "app/api/wholesale-cartons/[id]/quote/[quoteId]/send/route.ts",
+    "method": "POST",
+    "originalBodyHash": "413e12c5f9722a17c1d753074749772b81e479f35f526c7059718677661ee185"
+  },
+  {
+    "route": "/api/wholesale-cartons/[id]/quote/[quoteId]/send",
+    "file": "app/api/wholesale-cartons/[id]/quote/[quoteId]/send/route.ts",
+    "method": "DELETE",
+    "originalBodyHash": "b24b77684bb4aea547d0ac848366195498df3a22155a4614e60a2a8a04bd1719"
+  },
+  {
+    "route": "/api/wholesale-cartons/[id]/quote",
+    "file": "app/api/wholesale-cartons/[id]/quote/route.ts",
+    "method": "POST",
+    "originalBodyHash": "9103711038b88d13275cf2a95f025bf92dbb19e751ed8df91e7e2903166b7cdc"
+  },
+  {
+    "route": "/api/wholesale-cartons/[id]/status",
+    "file": "app/api/wholesale-cartons/[id]/status/route.ts",
+    "method": "POST",
+    "originalBodyHash": "66e477b82e21f0c68a1e2c817e11a260c30fa0510e0e3dbb85764749ae5cbe8f"
+  },
+  {
+    "route": "/api/wholesale-phones/offers",
+    "file": "app/api/wholesale-phones/offers/route.ts",
+    "method": "PUT",
+    "originalBodyHash": "ec66ac7d1cd50beee26c4bf6da61387e6ab6ec294a40a943e0a0393a15cdf4e9"
+  },
+  {
+    "route": "/api/wholesale-phones/offers",
+    "file": "app/api/wholesale-phones/offers/route.ts",
+    "method": "PATCH",
+    "originalBodyHash": "f18d56305a86c1b4c23a7f5e9d38dd5c6471f0b4e4010eaebc70757d90878fe5"
+  },
+  {
+    "route": "/api/wholesale-phones/offers",
+    "file": "app/api/wholesale-phones/offers/route.ts",
+    "method": "DELETE",
+    "originalBodyHash": "665eb83888f197eee8371027158ab57d9cbd162f8efd3360232605d5bb50055f"
+  },
+  {
+    "route": "/api/wholesale-phones/pricing",
+    "file": "app/api/wholesale-phones/pricing/route.ts",
+    "method": "PUT",
+    "originalBodyHash": "47794084ecf02fd9b6a5a586ffb924e68f33f016da0c571698749c5d4c8d977e"
+  },
+  {
+    "route": "/api/wholesale-phones/pricing",
+    "file": "app/api/wholesale-phones/pricing/route.ts",
+    "method": "POST",
+    "originalBodyHash": "f3782b4313e84fc638f4542b1653561c41e6d5f286a09a68d812356e36011e83"
+  }
+]

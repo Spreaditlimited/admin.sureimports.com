@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
@@ -19,7 +20,7 @@ type PaystackTransaction = {
   };
 };
 
-export async function POST(request: NextRequest) {
+ async function activityPOST(request: NextRequest) {
   const access = await requireAdminServiceAccess(CUSTOMER_ACCOUNTS_SERVICE_KEY, 'edit');
   if (!access.ok) return access.response;
 
@@ -123,3 +124,5 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export const POST = withAdminActivity('/api/wallets/sync-paystack', activityPOST);

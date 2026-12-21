@@ -1,3 +1,5 @@
+
+import { runAdminAction } from '@/lib/activity/action';
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -126,7 +128,8 @@ async function requireSuperAdminPageAccess() {
 }
 
 async function updateOpportunityStatus(formData: FormData) {
-  "use server";
+'use server';
+return runAdminAction('/dashboard/marketing/seo/page:updateOpportunityStatus', {formData}, async()=>{
 
   await requireSuperAdminPageAccess();
 
@@ -177,10 +180,12 @@ async function updateOpportunityStatus(formData: FormData) {
   await prisma.$transaction(updates);
 
   revalidatePath("/dashboard/marketing/seo");
+});
 }
 
 async function generateDraftAction(formData: FormData) {
-  "use server";
+'use server';
+return runAdminAction('/dashboard/marketing/seo/page:generateDraftAction', {formData}, async()=>{
 
   await requireSuperAdminPageAccess();
 
@@ -222,6 +227,7 @@ async function generateDraftAction(formData: FormData) {
   }
 
   redirect(nextUrl);
+});
 }
 
 function formatNumber(value: unknown) {

@@ -1,10 +1,11 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { notifyWalletPayout } from '@/lib/walletPayoutNotification';
 import { after, NextRequest, NextResponse } from 'next/server';
 import { verifyPayoutPasscode, PayoutPasscodeError } from '@/lib/payouts/passcode';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 import { executeWalletPayout } from '@/lib/walletPayouts';
 
-export async function POST(request: NextRequest) {
+ async function activityPOST(request: NextRequest) {
   const access = await requireAdminServiceAccess('payout_requests', 'edit');
   if (!access.ok) return access.response;
   if (request.headers.get('origin') !== new URL(request.url).origin) return NextResponse.json({ success: false, message: 'Please reload and try again.' }, { status: 403 });
@@ -28,3 +29,5 @@ export async function POST(request: NextRequest) {
   }
   return NextResponse.json({ success: true, results });
 }
+
+export const POST = withAdminActivity('/api/payout-requests/approve-bulk', activityPOST);

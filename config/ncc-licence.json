@@ -1,0 +1,17 @@
+{
+  "licensee": "SURE IMPORTERS LIMITED",
+  "licenceNumber": "NCC/CL/S&I/2026/001310",
+  "licenceType": "Sales and Installation of Terminal Equipment",
+  "effectiveDate": "2026-12-21",
+  "expiryDate": null,
+  "validity": "Continues in force unless de-registered under the Act and licence conditions",
+  "applicationReference": "NCC31431794OG",
+  "certificate": {
+    "publicId": "sureimports/compliance/ncc-class-licence-2026-001310.pdf",
+    "resourceType": "raw",
+    "deliveryType": "authenticated",
+    "bytes": 557576,
+    "sha256": "0453078a46affbd5092e8a47e61c3b6cc47242720ba066996d6aa9f9c1d454de",
+    "uploadedAt": "2026-12-21T14:51:49Z"
+  }
+}

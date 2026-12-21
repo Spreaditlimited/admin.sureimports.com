@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { prisma } from '@/lib/prisma';
 import { requirePartnerReviewer, reviewResponse } from '@/lib/partners/review';
 import { WalletError, walletView, executeWalletTransfer, reconcileWalletTransfer, reviewWalletCredit } from '@/lib/partners/wallet';
@@ -14,7 +15,7 @@ export async function GET(request: Request) {
     return reviewResponse({ businesses });
   } catch (error) { return failure(error); }
 }
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
   try {
     if (request.headers.get('origin') !== new URL(request.url).origin) return reviewResponse({ message: 'Invalid origin.' }, 403);
     const admin = await requirePartnerReviewer(); if (!admin) return reviewResponse({ message: 'Not authorized.' }, 403);
@@ -31,3 +32,5 @@ export async function POST(request: Request) {
     return reviewResponse({ message: 'Wallet updated. Refresh to see the latest verified status.' });
   } catch (error) { return failure(error); }
 }
+
+export const POST = withAdminActivity('/api/partners/wallet', activityPOST);

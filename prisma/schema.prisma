@@ -2386,6 +2386,7 @@ model invoice_audit_logs {
   @@index([pidInvoice])
   @@index([pidUser])
   @@index([createdAt])
+  @@index([createdAt,id],map:"activity_invoice_time")
 }
 
 model intelligence_report_products {
@@ -2848,6 +2849,7 @@ model vehicle_events {
   notifications vehicle_notifications[]
 
   @@index([orderId, createdAt])
+  @@index([createdAt,id],map:"activity_vehicle_time")
 }
 
 model vehicle_payment_proofs {
@@ -3226,6 +3228,7 @@ model shop_phone_device_events {
   afterData Json
   createdAt DateTime @db.DateTime(3)
   @@index([saleId, createdAt], map: "shop_phone_events")
+  @@index([createdAt,id],map:"activity_imei_time")
 }
 model shop_order_receipts {
   id String @id @db.VarChar(80)
@@ -3245,4 +3248,30 @@ model shop_order_receipts {
 model shop_receipt_activation {
  id Int @id
  activatedAt DateTime @db.DateTime(3)
+}
+
+model admin_activity_requests {
+ id String @id @db.VarChar(80)
+ actorId String @db.VarChar(191)
+ actorName String @db.VarChar(191)
+ actorEmail String @db.VarChar(191)
+ module String @db.VarChar(32)
+ action String @db.VarChar(240)
+ route String @db.VarChar(300)
+ method String @db.VarChar(8)
+ targetId String? @db.VarChar(191)
+ details Json
+ createdAt DateTime @default(now()) @db.DateTime(3)
+ result admin_activity_results?
+ @@index([createdAt,id],map:"admin_activity_date")
+ @@index([actorId,createdAt],map:"admin_activity_actor")
+ @@index([module,createdAt],map:"admin_activity_module")
+}
+model admin_activity_results {
+ requestId String @id @db.VarChar(80)
+ outcome String @db.VarChar(24)
+ httpStatus Int?
+ details Json
+ createdAt DateTime @default(now()) @db.DateTime(3)
+ request admin_activity_requests @relation(fields:[requestId],references:[id],onDelete:Restrict,onUpdate:Restrict,map:"admin_activity_result_request")
 }

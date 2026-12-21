@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { requireAdminServiceAccess } from "@/app/api/_lib/adminAccess";
 import { PrismaClient } from "@prisma/client";
 import getFileExt from "@/app/utils/fileExt";
@@ -14,7 +15,7 @@ import {
 
 const prisma = new PrismaClient();
 
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
   try {
     const access = await requireAdminServiceAccess("blog_management", "edit");
     if (!access.ok) return access.response;
@@ -234,3 +235,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const POST = withAdminActivity('/api/crud/blog/create', activityPOST);

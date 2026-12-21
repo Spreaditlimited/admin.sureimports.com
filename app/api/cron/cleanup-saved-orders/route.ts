@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import xMail from '@/lib/email/xMail2';
@@ -61,7 +62,7 @@ async function notifyOrderAutoDeletion(input: {
   });
 }
 
-export async function GET(request: NextRequest) {
+ async function activityGET(request: NextRequest) {
   const cronAuthorized = hasValidCronSecret(request);
   if (!cronAuthorized) {
     const access = await requireAdminServiceAccess('procurement', 'edit');
@@ -141,3 +142,5 @@ export async function GET(request: NextRequest) {
     );
   }
 }
+
+export const GET = withAdminActivity('/api/cron/cleanup-saved-orders', activityGET);

@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { cookies } from 'next/headers';
@@ -41,7 +42,7 @@ export async function GET() {
   }
 }
 
-export async function PATCH(request: NextRequest) {
+ async function activityPATCH(request: NextRequest) {
   try {
     const pidUser = await getAuthPidUser();
     if (!pidUser) return NextResponse.json({ statusx: 'ERROR', message: 'Unauthorized' }, { status: 401 });
@@ -136,3 +137,5 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ statusx: 'ERROR', message: 'Failed to update profile', error: error.message }, { status: 500 });
   }
 }
+
+export const PATCH = withAdminActivity('/api/admin/profile', activityPATCH);

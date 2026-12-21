@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { vehicleAdmin } from '@/lib/vehicles/access';
 import { vehicleEvent } from '@/lib/vehicles/events';
 import { sameOrigin, inputText } from '@/lib/vehicles/http';
@@ -5,7 +6,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { ensureInvoicingCoreTables, generatePid, requireAdmin, unauthorized } from '../../../_lib/invoicing';
 
-export async function POST(
+ async function activityPOST(
   request: NextRequest,
   { params }: { params: Promise<{ pidClaim: string }> },
 ) {
@@ -68,3 +69,5 @@ export async function POST(
     return NextResponse.json({ statusx: 'ERROR', message: 'Failed to reject claim', error: error.message }, { status: 500 });
   }
 }
+
+export const POST = withAdminActivity('/api/invoicing/payment-claims/[pidClaim]/reject', activityPOST);

@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { cookies } from 'next/headers';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 import { prisma } from '@/lib/prisma';
@@ -36,4 +37,6 @@ async function run(request:Request) {
  }
 }
 export const GET=run;
-export const POST=run;
+ const activityPOST=run;
+
+export const POST = withAdminActivity('/api/support/push', activityPOST);

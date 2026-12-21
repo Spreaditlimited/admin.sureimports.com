@@ -1,4 +1,6 @@
 'use server';
+import { runAdminAction } from '@/lib/activity/action';
+
 
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
@@ -39,6 +41,7 @@ function dashboardUrl(path: string) {
 }
 
 export async function updateIntelligenceReviewRequestAction(formData: FormData) {
+return runAdminAction('/dashboard/intelligence/reviews/actions:updateIntelligenceReviewRequestAction', {formData}, async()=>{
   const currentAdmin = await getCurrentAdmin();
   if (!currentAdmin) throw new Error('Unauthorized');
 
@@ -100,4 +103,5 @@ export async function updateIntelligenceReviewRequestAction(formData: FormData) 
   }
 
   revalidatePath('/dashboard/intelligence/reviews');
+});
 }

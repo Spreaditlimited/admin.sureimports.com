@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import {
@@ -18,7 +19,7 @@ import { appendBusinessName, getUserBusinessName } from '@/lib/userBusinessName'
 import { recordPaidShippingCommission } from '@/lib/affiliate/shippingCommissions';
 import { sendAffiliateAccountNotification } from '@/lib/affiliate/emailNotifications';
 
-export async function POST(
+ async function activityPOST(
   request: NextRequest,
   { params }: { params: Promise<{ pidInvoice: string }> },
 ) {
@@ -338,3 +339,5 @@ export async function POST(
     );
   }
 }
+
+export const POST = withAdminActivity('/api/invoicing/invoices/[pidInvoice]/payments', activityPOST);

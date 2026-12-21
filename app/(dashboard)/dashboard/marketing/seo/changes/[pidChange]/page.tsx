@@ -1,3 +1,5 @@
+
+import { runAdminAction } from '@/lib/activity/action';
 import { revalidatePath } from "next/cache"
 import { cookies } from "next/headers"
 import Link from "next/link"
@@ -50,7 +52,8 @@ async function requireSuperAdminPageAccess() {
 }
 
 async function applyMetadataAction(formData: FormData) {
-  "use server"
+'use server';
+return runAdminAction('/dashboard/marketing/seo/changes/[pidChange]/page:applyMetadataAction', {formData}, async()=>{
 
   await requireSuperAdminPageAccess()
   const pidChange = String(formData.get("pidChange") || "").trim()
@@ -70,10 +73,12 @@ async function applyMetadataAction(formData: FormData) {
   }
 
   redirect(nextUrl)
+});
 }
 
 async function generateRewriteAction(formData: FormData) {
-  "use server"
+'use server';
+return runAdminAction('/dashboard/marketing/seo/changes/[pidChange]/page:generateRewriteAction', {formData}, async()=>{
 
   await requireSuperAdminPageAccess()
   const pidChange = String(formData.get("pidChange") || "").trim()
@@ -95,10 +100,12 @@ async function generateRewriteAction(formData: FormData) {
   }
 
   redirect(nextUrl)
+});
 }
 
 async function approveLinkAction(formData: FormData) {
-  "use server"
+'use server';
+return runAdminAction('/dashboard/marketing/seo/changes/[pidChange]/page:approveLinkAction', {formData}, async()=>{
 
   const approvedBy = await requireSuperAdminPageAccess()
   const pidChange = String(formData.get("pidChange") || "").trim()
@@ -120,10 +127,12 @@ async function approveLinkAction(formData: FormData) {
   }
 
   redirect(nextUrl)
+});
 }
 
 async function discardRewriteAction(formData: FormData) {
-  "use server"
+'use server';
+return runAdminAction('/dashboard/marketing/seo/changes/[pidChange]/page:discardRewriteAction', {formData}, async()=>{
 
   await requireSuperAdminPageAccess()
   const pidChange = String(formData.get("pidChange") || "").trim()
@@ -133,10 +142,12 @@ async function discardRewriteAction(formData: FormData) {
   revalidatePath("/dashboard/marketing/seo")
   revalidatePath(`/dashboard/marketing/seo/changes/${pidChange}`)
   redirect(`/dashboard/marketing/seo/changes/${encodeURIComponent(pidChange)}?rewriteDiscarded=1`)
+});
 }
 
 async function rejectDraftAction(formData: FormData) {
-  "use server"
+'use server';
+return runAdminAction('/dashboard/marketing/seo/changes/[pidChange]/page:rejectDraftAction', {formData}, async()=>{
 
   await requireSuperAdminPageAccess()
   const pidChange = String(formData.get("pidChange") || "").trim()
@@ -146,6 +157,7 @@ async function rejectDraftAction(formData: FormData) {
   revalidatePath("/dashboard/marketing/seo")
   revalidatePath(`/dashboard/marketing/seo/changes/${pidChange}`)
   redirect(`/dashboard/marketing/seo/changes/${encodeURIComponent(pidChange)}?rejected=1`)
+});
 }
 
 function formatDate(value?: Date | null) {

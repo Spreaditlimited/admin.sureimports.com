@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextResponse } from "next/server";
 
 import { getReportCategorySnapshot } from "@/lib/intelligence/reportData";
@@ -58,7 +59,7 @@ export async function GET() {
   });
 }
 
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
   const admin = await requireAdmin();
   if (!admin) return unauthorized();
   const body = await request.json().catch(() => ({}));
@@ -143,7 +144,7 @@ export async function POST(request: Request) {
   return NextResponse.json({ success: true, data: serialize(report) });
 }
 
-export async function PATCH(request: Request) {
+ async function activityPATCH(request: Request) {
   const admin = await requireAdmin();
   if (!admin) return unauthorized();
   const body = await request.json().catch(() => ({}));
@@ -168,3 +169,6 @@ export async function PATCH(request: Request) {
 
   return NextResponse.json({ success: true, data: serialize(report) });
 }
+
+export const POST = withAdminActivity('/api/intelligence/reports', activityPOST);
+export const PATCH = withAdminActivity('/api/intelligence/reports', activityPATCH);

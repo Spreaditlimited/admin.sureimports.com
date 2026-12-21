@@ -1,3 +1,4 @@
+import nccLicence from '@/config/ncc-licence.json';
 import { jsPDF } from 'jspdf';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -31,6 +32,10 @@ export function shopReceiptPdf(data: ReceiptData, devices: PhoneUnit[] = []) {
     doc.text('PURCHASE RECEIPT', 194, 20, { align: 'right' });
     doc.setFontSize(9);
     doc.text('sureimports.com/shop', 194, 29, { align: 'right' });
+    doc.setFontSize(7.5);
+    doc.text('NCC Sales & Installation Licence', 16, 29);
+    doc.setFontSize(8);
+    doc.text(nccLicence.licenceNumber, 16, 35);
     doc.setTextColor(40);
   };
   const line = (text: string, bold = false) => {

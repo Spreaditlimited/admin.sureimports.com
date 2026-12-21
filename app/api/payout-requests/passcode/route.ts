@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { after, NextResponse } from 'next/server';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 import { payoutPasscodeStatus, requestPayoutPasscodeReset, resetPayoutPasscode, PayoutPasscodeError } from '@/lib/payouts/passcode';
@@ -16,7 +17,7 @@ export async function GET() {
   } catch (error) { return failure(error); }
 }
 
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
   const access = await requireAdminServiceAccess('payout_requests', 'edit');
   if (!access.ok) return access.response;
   if (!['superadmin', 'L1'].includes(access.admin.userStatus || '')) return NextResponse.json({ message: 'Only a superadmin can set or reset the payout passcode.' }, { status: 403 });
@@ -42,3 +43,5 @@ export async function POST(request: Request) {
     return failure(error);
   }
 }
+
+export const POST = withAdminActivity('/api/payout-requests/passcode', activityPOST);

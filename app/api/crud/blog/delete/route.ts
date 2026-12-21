@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { requireAdminServiceAccess } from "@/app/api/_lib/adminAccess";
 import { PrismaClient } from "@prisma/client";
 import { NextResponse } from "next/server";
@@ -6,7 +7,7 @@ import { normalizeBlogImagePublicId } from "@/lib/blogImage";
 
 const prisma = new PrismaClient();
 
-export async function DELETE(request: Request) {
+ async function activityDELETE(request: Request) {
   try {
     const access = await requireAdminServiceAccess("blog_management", "edit");
     if (!access.ok) return access.response;
@@ -85,3 +86,5 @@ export async function DELETE(request: Request) {
     );
   }
 }
+
+export const DELETE = withAdminActivity('/api/crud/blog/delete', activityDELETE);

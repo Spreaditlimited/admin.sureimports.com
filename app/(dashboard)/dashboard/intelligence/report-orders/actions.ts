@@ -1,4 +1,6 @@
 "use server";
+import { runAdminAction } from '@/lib/activity/action';
+
 
 import { randomBytes } from "node:crypto";
 import { Prisma } from "@prisma/client";
@@ -21,6 +23,7 @@ function eventId() {
 }
 
 export async function updateReportOrderAction(formData: FormData) {
+return runAdminAction('/dashboard/intelligence/report-orders/actions:updateReportOrderAction', {formData}, async()=>{
   const admin = await requireAdmin();
   if (!admin) throw new Error("Unauthorized");
 
@@ -132,4 +135,5 @@ export async function updateReportOrderAction(formData: FormData) {
   }
 
   revalidatePath(PAGE_PATH);
+});
 }

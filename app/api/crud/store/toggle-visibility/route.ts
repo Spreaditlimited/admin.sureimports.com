@@ -1,9 +1,10 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
 import { createPrismaClient } from '@/lib/prisma';
 
 const prisma = createPrismaClient();
 
-export async function PATCH(request: NextRequest) {
+ async function activityPATCH(request: NextRequest) {
   try {
     const body = await request.json();
     const { pidProduct, productVisibility } = body;
@@ -45,3 +46,5 @@ export async function PATCH(request: NextRequest) {
     await prisma.$disconnect();
   }
 }
+
+export const PATCH = withAdminActivity('/api/crud/store/toggle-visibility', activityPATCH);

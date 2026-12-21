@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -14,7 +15,7 @@ const inputSchema=z.object({
  note:z.string().trim().max(2000).optional(),
  stockConfirmed:z.literal(true),
 });
-export async function POST(request:Request,context:{params:Promise<{id:string}>}){
+ async function activityPOST(request:Request,context:{params:Promise<{id:string}>}){
  if(!validAdminOrigin(request))return NextResponse.json({message:'Please reload the admin page and try again.'},{status:403});
  const access=await requireAdminServiceAccess('store_mgt','edit');if(!access.ok)return access.response;
  let input:z.infer<typeof inputSchema>;try{input=inputSchema.parse(await request.json())}catch{return NextResponse.json({message:'Confirm stock, supplier costs and delivery amount.'},{status:400})}
@@ -70,3 +71,5 @@ export async function sendDraftQuote(input:{id:string;quoteId:string;version:num
  });
  return NextResponse.json({message:'Quote emailed and shown in the customer dashboard.',version:input.version});
 }
+
+export const POST = withAdminActivity('/api/wholesale-cartons/[id]/quote', activityPOST);

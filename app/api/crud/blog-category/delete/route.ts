@@ -1,9 +1,10 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { PrismaClient } from '@prisma/client';
 import { NextResponse } from 'next/server';
 
 const prisma = new PrismaClient();
 
-export async function DELETE(request: Request) {
+ async function activityDELETE(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const pidCategory = searchParams.get('pidCategory');
@@ -87,3 +88,5 @@ export async function DELETE(request: Request) {
     );
   }
 }
+
+export const DELETE = withAdminActivity('/api/crud/blog-category/delete', activityDELETE);

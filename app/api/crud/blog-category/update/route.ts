@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { PrismaClient } from '@prisma/client';
 import { NextResponse } from 'next/server';
 
@@ -10,7 +11,7 @@ function generateSlug(text: string): string {
     .replace(/(^-|-$)/g, '');
 }
 
-export async function PUT(request: Request) {
+ async function activityPUT(request: Request) {
   try {
     const body = await request.json();
     const { pidCategory, categoryName, categoryDescription, categoryColor, categoryIcon, categoryOrder, status } = body;
@@ -114,3 +115,5 @@ export async function PUT(request: Request) {
     );
   }
 }
+
+export const PUT = withAdminActivity('/api/crud/blog-category/update', activityPUT);

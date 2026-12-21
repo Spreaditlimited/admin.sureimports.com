@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { PART_BYTES, MAX_BYTES, savePartsManifest, openCatalogAsset } from '@/lib/catalogs/catalogStorage.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
@@ -6,7 +7,7 @@ import { getCloudinary } from '@/lib/cloudinary/config';
 import { requireCatalogAdmin, privateHeaders } from '@/lib/catalogs/admin';
 export const dynamic='force-dynamic';
 type Context={params:Promise<{id:string}>};
-export async function POST(request:Request,{params}:Context){
+ async function activityPOST(request:Request,{params}:Context){
  const access=await requireCatalogAdmin();if(!access.ok)return access.response;
  try {
  const {id}=await params;const body=await request.json();const kind=body.kind;
@@ -60,3 +61,5 @@ export async function POST(request:Request,{params}:Context){
  });return NextResponse.json({ok:true},{headers:privateHeaders});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Upload failed'},{status:400,headers:privateHeaders});}
 }
+
+export const POST = withAdminActivity('/api/catalogs/[id]/assets', activityPOST);

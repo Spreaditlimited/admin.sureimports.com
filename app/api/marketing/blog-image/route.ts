@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { requireAdminServiceAccess } from "@/app/api/_lib/adminAccess";
 import { NextResponse } from "next/server";
 import { PrismaClient } from "@prisma/client";
@@ -188,7 +189,7 @@ async function generateImageBuffer(prompt: string) {
   return Buffer.from(b64, "base64");
 }
 
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
   try {
     const access = await requireAdminServiceAccess("blog_management", "edit");
     if (!access.ok) return access.response;
@@ -272,3 +273,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const POST = withAdminActivity('/api/marketing/blog-image', activityPOST);

@@ -1,10 +1,11 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { activatePartner } from '@/lib/partners/activation';
 import { schedulePartnerNotification } from '@/lib/partners/notifications';
 import { requirePartnerReviewer, ReviewError, reviewError, reviewResponse } from '@/lib/partners/review';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
-export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+ async function activityPOST(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     if (request.headers.get('origin') !== new URL(request.url).origin) throw new ReviewError('Invalid request origin.', 403);
     const admin = await requirePartnerReviewer();
@@ -20,3 +21,5 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     return reviewResponse({ message: 'Verification complete. Business and payment collection activated. Checkout requires a verified payout destination and a published storefront.' });
   } catch (error) { return reviewError(error); }
 }
+
+export const POST = withAdminActivity('/api/partners/review/[id]/activate', activityPOST);

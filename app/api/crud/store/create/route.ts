@@ -1,3 +1,4 @@
+import { withAdminActivity, describeActivity } from '@/lib/activity/route';
 import { parseListingContent, saveListingContent } from '@/lib/commerce-content/listing-store';
 import { listingKey } from '@/lib/commerce-content/listing';
 import { ContentConflict } from '@/lib/commerce-content/store';
@@ -18,7 +19,7 @@ import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 const prisma = createPrismaClient();
 
 
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
 
         const access = await requireAdminServiceAccess('store_mgt', 'edit');
         if (!access.ok) return access.response;
@@ -40,6 +41,7 @@ export async function POST(request: Request) {
         const productImage = formData.get('file') as File;
         const pidProduct = formData.get('pidProduct') as string;
         const productName = formData.get('productName') as string;
+        describeActivity({ pidProduct, productName, operation: 'create listing' });
         const productCategory = formData.get('productCategory') as string;
         const productBrand = formData.get('productBrand') as string;
         const productPrice = formData.get('productPrice') as string;
@@ -151,3 +153,5 @@ export async function POST(request: Request) {
 
   //END
 }
+
+export const POST = withAdminActivity('/api/crud/store/create', activityPOST);

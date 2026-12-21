@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
@@ -11,7 +12,7 @@ export async function GET(){
   return NextResponse.json({settings:rows[0]||null,currentRateNgnPerUsd:Number(rate?.exNairaToDollar||0)});
  }catch{return NextResponse.json({message:'Wholesale pricing tables are not available yet.'},{status:503})}
 }
-export async function PUT(request:Request){
+ async function activityPUT(request:Request){
  const access=await requireAdminServiceAccess('store_mgt','edit');if(!access.ok)return access.response;
  let body:unknown;try{body=await request.json()}catch{return NextResponse.json({message:'Invalid request.'},{status:400})}
  if(!body||typeof body!=='object')return NextResponse.json({message:'Invalid request.'},{status:400});
@@ -23,7 +24,7 @@ export async function PUT(request:Request){
   return NextResponse.json({message:'Draft wholesale settings saved. Publish after reviewing the new prices.'});
  }catch{return NextResponse.json({message:'Could not save wholesale settings.'},{status:500})}
 }
-export async function POST(){
+ async function activityPOST(){
  const access=await requireAdminServiceAccess('store_mgt','edit');if(!access.ok)return access.response;
  try{
   const result=await prisma.$transaction(async tx=>{
@@ -38,3 +39,6 @@ export async function POST(){
   return NextResponse.json({message:'Reviewed wholesale prices published.',...result});
  }catch{return NextResponse.json({message:'Could not publish wholesale prices. Check the current exchange rate.'},{status:500})}
 }
+
+export const PUT = withAdminActivity('/api/wholesale-phones/pricing', activityPUT);
+export const POST = withAdminActivity('/api/wholesale-phones/pricing', activityPOST);

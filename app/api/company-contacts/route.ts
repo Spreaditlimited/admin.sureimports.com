@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
 
 import { prisma } from '@/lib/prisma';
@@ -63,7 +64,7 @@ async function getActiveSettings() {
   return rows[0] || null;
 }
 
-export async function GET() {
+ async function activityGET() {
   try {
     const admin = await requireAdmin();
     if (!admin) return unauthorized();
@@ -105,7 +106,7 @@ export async function GET() {
   }
 }
 
-export async function PATCH(request: NextRequest) {
+ async function activityPATCH(request: NextRequest) {
   try {
     const admin = await requireAdmin();
     if (!admin) return unauthorized();
@@ -174,3 +175,6 @@ export async function PATCH(request: NextRequest) {
     );
   }
 }
+
+export const GET = withAdminActivity('/api/company-contacts', activityGET);
+export const PATCH = withAdminActivity('/api/company-contacts', activityPATCH);

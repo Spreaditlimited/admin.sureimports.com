@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { linkExistingAdjustmentRefund } from '@/lib/partners/external-refund-review';
 import { NextRequest,NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -20,7 +21,7 @@ export async function GET(_request:NextRequest,context:Context){
  return response({isPartner:true,adjustments:rows,cost:{currency:cost.currency,productCostMinor:cost.productCostMinor,shippingMinor:cost.shippingMinor},refunds:refunds.map(r=>({...r,amountMinor:String(r.amountMinor)}))});
  }catch(e){return failure(e);}
 }
-export async function POST(request:NextRequest,context:Context){
+ async function activityPOST(request:NextRequest,context:Context){
  const access=await requireAdminServiceAccess('procurement','edit');if(!access.ok)return access.response;
  if(request.headers.get('origin')!==request.nextUrl.origin||request.headers.get('sec-fetch-site')==='cross-site')return response({message:'Refresh your dashboard and try again.'},403);
  try{const text=await request.text();if(text.length>5000)return response({message:'Request too large.'},413);let body;try{body=JSON.parse(text);}catch{return response({message:'Check the request details.'},422);}
@@ -35,3 +36,5 @@ export async function POST(request:NextRequest,context:Context){
  return response(await processAdjustmentRefund(body.adjustmentId,body.action==='REFUND',body.reference?{partId:String(body.partId||''),reference:String(body.reference).trim()}:undefined));
  }catch(e){return failure(e);}
 }
+
+export const POST = withAdminActivity('/api/procurement/[id]/adjustments', activityPOST);

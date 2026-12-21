@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextResponse } from 'next/server';
 
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
@@ -5,7 +6,7 @@ import { getMarketingProvider, getMarketingProviderLabel } from '@/lib/marketing
 import { verifyHostingerMarketingTransport } from '@/lib/marketing/hostinger';
 import { verifyBrevoMarketing } from '@/lib/marketing/brevoClient';
 
-export async function POST() {
+ async function activityPOST() {
   const access = await requireAdminServiceAccess('admin_mgt', 'edit');
   if (!access.ok) return access.response;
 
@@ -35,3 +36,5 @@ export async function POST() {
     );
   }
 }
+
+export const POST = withAdminActivity('/api/marketing/email/provider/verify', activityPOST);

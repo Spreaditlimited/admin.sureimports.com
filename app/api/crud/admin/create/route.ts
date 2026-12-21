@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
@@ -6,7 +7,7 @@ import { ADMIN_SERVICE_KEY, requireAdminServiceAccess } from '@/app/api/_lib/adm
 
 const SERVICE_KEYS = new Set<string>(ALL_SERVICE_KEYS);
 
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
   const access = await requireAdminServiceAccess(ADMIN_SERVICE_KEY, 'edit');
   if (!access.ok) return access.response;
 
@@ -91,3 +92,5 @@ export async function POST(request: Request) {
     { status: 401 }
   );
 }
+
+export const POST = withAdminActivity('/api/crud/admin/create', activityPOST);

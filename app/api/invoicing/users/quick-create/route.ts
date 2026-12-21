@@ -1,8 +1,9 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin, unauthorized } from '../../_lib/invoicing';
 import { quickCreateCustomer } from '@/lib/customers/quickCreateCustomer';
 
-export async function POST(request: NextRequest) {
+ async function activityPOST(request: NextRequest) {
   try {
     const admin = await requireAdmin();
     if (!admin) return unauthorized();
@@ -31,3 +32,5 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export const POST = withAdminActivity('/api/invoicing/users/quick-create', activityPOST);

@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 // app/api/upload/route.ts
 import { PrismaClient } from '@prisma/client';
 import { random } from 'lodash';
@@ -10,7 +11,7 @@ import { generateSlug } from '@/app/utils/slugGenerator'
 const prisma = new PrismaClient();
 
 
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
 
         const formData = await request.formData();
         const pidUser = formData.get('pidUser') as string;
@@ -99,3 +100,5 @@ export async function POST(request: Request) {
 
   //END
 }
+
+export const POST = withAdminActivity('/api/crud/buy-category/create', activityPOST);

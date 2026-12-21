@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextResponse } from "next/server";
 
 import { requireAdmin, unauthorized } from "@/app/api/invoicing/_lib/invoicing";
@@ -13,7 +14,7 @@ function clean(value: unknown, max = 1000) {
     .slice(0, max);
 }
 
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
   const admin = await requireAdmin();
   if (!admin) return unauthorized();
   const body = await request.json().catch(() => ({}));
@@ -78,3 +79,5 @@ export async function POST(request: Request) {
     },
   });
 }
+
+export const POST = withAdminActivity('/api/intelligence/reports/automate', activityPOST);

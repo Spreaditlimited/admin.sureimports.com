@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 
@@ -9,7 +10,7 @@ import { prisma } from '@/lib/prisma';
 const graph = `https://graph.facebook.com/${META_GRAPH_VERSION}`;
 function studio(status: string) { return NextResponse.redirect(`${adminBaseUrl()}/dashboard/social-studio?meta=${encodeURIComponent(status)}`); }
 
-export async function GET(request: Request) {
+ async function activityGET(request: Request) {
   if (!SOCIAL_STUDIO_ENABLED) return studio('studio_paused');
   const admin = await getSocialAdmin('edit');
   if (!admin) return studio('unauthorized');
@@ -38,3 +39,5 @@ export async function GET(request: Request) {
     return studio(error instanceof Error ? error.message : 'connection_failed');
   }
 }
+
+export const GET = withAdminActivity('/api/social/meta/callback', activityGET);

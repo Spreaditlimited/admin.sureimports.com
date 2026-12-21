@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextResponse } from "next/server";
 import { requireAdminServiceAccess } from "@/app/api/_lib/adminAccess";
 import { prisma } from "@/lib/prisma";
@@ -12,7 +13,7 @@ export async function GET() {
     feePercent: String(settings?.feePercent ?? "2.00"),
   });
 }
-export async function PUT(request: Request) {
+ async function activityPUT(request: Request) {
   const access = await requireAdminServiceAccess("system_settings", "edit");
   if (!access.ok) return access.response;
   if (
@@ -40,3 +41,5 @@ export async function PUT(request: Request) {
     );
   }
 }
+
+export const PUT = withAdminActivity('/api/procurement/cancellation-settings', activityPUT);

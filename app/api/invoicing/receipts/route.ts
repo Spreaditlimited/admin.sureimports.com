@@ -1,8 +1,9 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin, unauthorized } from '../_lib/invoicing';
 
-export async function GET(request: NextRequest) {
+ async function activityGET(request: NextRequest) {
   try {
     const admin = await requireAdmin();
     if (!admin) return unauthorized();
@@ -72,3 +73,5 @@ export async function GET(request: NextRequest) {
     );
   }
 }
+
+export const GET = withAdminActivity('/api/invoicing/receipts', activityGET);

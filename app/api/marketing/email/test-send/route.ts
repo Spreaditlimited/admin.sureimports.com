@@ -1,10 +1,11 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 import { prisma } from '@/lib/prisma';
 import { sendSequenceStep } from '@/lib/marketing/operations';
 
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
   const access = await requireAdminServiceAccess('admin_mgt', 'edit');
   if (!access.ok) return access.response;
   try {
@@ -21,3 +22,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ statusx: 'ERROR', message: error instanceof Error ? error.message : 'Send failed.' }, { status: 400 });
   }
 }
+
+export const POST = withAdminActivity('/api/marketing/email/test-send', activityPOST);

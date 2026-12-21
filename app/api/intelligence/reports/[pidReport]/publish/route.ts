@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextResponse } from "next/server";
 
 import { requireAdmin, unauthorized } from "@/app/api/invoicing/_lib/invoicing";
@@ -6,7 +7,7 @@ import { publishReportEdition } from "@/lib/intelligence/reportWorkflow";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function POST(
+ async function activityPOST(
   request: Request,
   context: { params: Promise<{ pidReport: string }> },
 ) {
@@ -32,3 +33,5 @@ export async function POST(
 
   return NextResponse.json({ success: true });
 }
+
+export const POST = withAdminActivity('/api/intelligence/reports/[pidReport]/publish', activityPOST);

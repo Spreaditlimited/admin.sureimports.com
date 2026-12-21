@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 import { prisma } from '@/lib/prisma';
@@ -6,7 +7,7 @@ type RouteContext = {
   params: Promise<{ pidOrder: string }>;
 };
 
-export async function POST(_request: NextRequest, context: RouteContext) {
+ async function activityPOST(_request: NextRequest, context: RouteContext) {
   const access = await requireAdminServiceAccess('procurement', 'edit');
   if (!access.ok) return access.response;
 
@@ -88,3 +89,5 @@ export async function POST(_request: NextRequest, context: RouteContext) {
     },
   });
 }
+
+export const POST = withAdminActivity('/api/procurement/orders/[pidOrder]/claim', activityPOST);

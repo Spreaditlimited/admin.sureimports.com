@@ -1,3 +1,5 @@
+import { describeActivity } from '@/lib/activity/route';
+import { withAdminActivity } from '@/lib/activity/route';
 import { assertPhoneImeis } from '@/lib/shop/devices';
 import { DeviceError } from '@/lib/shop/device-policy';
 import { shopStatusLabel } from '@/lib/shop/order-status';
@@ -26,7 +28,7 @@ type ChannelReport = {
   source?: 'checkout' | 'profile' | 'faya_order';
 };
 
-export async function POST(request: NextRequest) {
+ async function activityPOST(request: NextRequest) {
   try {
     const access = await requireAdminServiceAccess('store_mgt', 'edit');
     if (!access.ok) return access.response;
@@ -118,6 +120,8 @@ export async function POST(request: NextRequest) {
     }, { timeout: 15000 });
 
     console.log(`✅ Order ${orderId} [${store.toUpperCase()}] - ${updatedCount} item(s) updated from ${previousStatus} to ${newStatus}`);
+
+    describeActivity({ orderId, beforeStatus: previousStatus, afterStatus: newStatus, itemsUpdated: updatedCount, trackingNumber: trackingNumber || null });
 
     const paymentTxRef = firstItem.ext1 || null;
     let trackingNumberEffective = trackingNumber || null;
@@ -328,3 +332,5 @@ export async function POST(request: NextRequest) {
     await prisma.$disconnect();
   }
 }
+
+export const POST = withAdminActivity('/api/store-sales/update-status', activityPOST);

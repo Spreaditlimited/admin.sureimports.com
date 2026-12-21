@@ -1,3 +1,4 @@
+import { beginActivity, finishActivity } from '@/lib/activity/store';
 import { guardPublicForm } from "@/lib/security/publicFormGuard";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -47,6 +48,7 @@ export async function POST(request: Request) {
       );
     }
 
+    const activityId = await beginActivity(user, '/api/auth/login', 'POST', {}, user.pidUser);
     const token = generateToken({
       pidUser: user.pidUser,
       userEmail: user.userEmail,
@@ -61,6 +63,7 @@ export async function POST(request: Request) {
       sameSite: "strict",
     });
 
+    await finishActivity(activityId, 'SUCCEEDED', 200);
     return response;
   } catch (error) {
     console.error("Login error:", error);

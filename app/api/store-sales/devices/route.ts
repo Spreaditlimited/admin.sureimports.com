@@ -1,3 +1,5 @@
+import { describeActivity } from '@/lib/activity/route';
+import { withAdminActivity } from '@/lib/activity/route';
 import { prisma } from "@/lib/prisma";
 import { requireAdminServiceAccess } from "@/app/api/_lib/adminAccess";
 import {
@@ -47,7 +49,7 @@ export async function GET(request: Request) {
     return failure(error);
   }
 }
-export async function PUT(request: Request) {
+ async function activityPUT(request: Request) {
   try {
     const access = await requireAdminServiceAccess("store_mgt", "edit");
     if (!access.ok) return access.response;
@@ -75,6 +77,7 @@ export async function PUT(request: Request) {
       reader.releaseLock();
     }
     const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    describeActivity({ orderId: body.orderId, saleId: body.saleId, change: 'Phone identifiers saved; detailed changes retained in device history.' });
     return Response.json(
       await savePhoneDevices(
         prisma,
@@ -90,3 +93,5 @@ export async function PUT(request: Request) {
     return failure(error);
   }
 }
+
+export const PUT = withAdminActivity('/api/store-sales/devices', activityPUT);

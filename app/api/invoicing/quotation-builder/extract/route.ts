@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import crypto from 'node:crypto';
 
 import { NextResponse } from 'next/server';
@@ -67,7 +68,7 @@ async function uploadSource(file: { name: string; mimeType: string; buffer: Buff
   };
 }
 
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
   const access = await requireAdminServiceAccess('invoicing', 'edit');
   if (!access.ok) return access.response;
 
@@ -94,3 +95,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const POST = withAdminActivity('/api/invoicing/quotation-builder/extract', activityPOST);

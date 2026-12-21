@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 // app/api/upload/route.ts
 import { PrismaClient } from '@prisma/client';
 import { random } from 'lodash';
@@ -11,7 +12,7 @@ import { uploadBufferToCloudinary } from '@/lib/cloudinary/upload';
 const prisma = new PrismaClient();
 
 
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
 
     const formData = await request.formData();
         const pidPost = formData.get('pidPost') as string;
@@ -147,3 +148,5 @@ export async function POST(request: Request) {
 
   //END
 }
+
+export const POST = withAdminActivity('/api/crud/posts/create', activityPOST);

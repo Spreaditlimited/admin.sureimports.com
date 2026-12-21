@@ -1,10 +1,11 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { PrismaClient } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import { destroyCloudinaryAsset } from '@/lib/cloudinary/destroy';
 
 const prisma = new PrismaClient();
 
-export async function DELETE(request: Request) {
+ async function activityDELETE(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const pidPublisher = searchParams.get('pidPublisher');
@@ -98,3 +99,5 @@ export async function DELETE(request: Request) {
     );
   }
 }
+
+export const DELETE = withAdminActivity('/api/crud/blog-publisher/delete', activityDELETE);

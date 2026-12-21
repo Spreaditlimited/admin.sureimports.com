@@ -1,6 +1,7 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 import { uploadBufferToCloudinary } from '@/lib/cloudinary/upload';
-export async function POST(request:Request){
+ async function activityPOST(request:Request){
  const access=await requireAdminServiceAccess('store_mgt','edit');if(!access.ok)return access.response;
  if(request.headers.get('origin')!==new URL(request.url).origin)return Response.json({message:'Use the admin upload control'},{status:403});
  try{const form=await request.formData(),file=form.get('file');if(!(file instanceof File)||!file.size||file.size>3*1024*1024)throw Error('Choose a JPG, PNG or WebP image up to 3 MB');
@@ -8,3 +9,5 @@ export async function POST(request:Request){
  const result=await uploadBufferToCloudinary(bytes,{folder:'admin-sureimports/commerce-content',overwrite:false});return Response.json({url:result.url},{headers:{'Cache-Control':'private, no-store'}});
  }catch(error){return Response.json({message:(error as Error).message||'Unable to upload image'},{status:400});}
 }
+
+export const POST = withAdminActivity('/api/commerce-content/media', activityPOST);

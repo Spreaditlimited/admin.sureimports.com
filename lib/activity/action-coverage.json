@@ -1,0 +1,164 @@
+[
+  {
+    "file": "app/(dashboard)/dashboard/body-camera-enquiries/actions.ts",
+    "name": "updateBodyCameraEnquiryAction",
+    "route": "/dashboard/body-camera-enquiries/actions:updateBodyCameraEnquiryAction",
+    "originalInnerHash": "56bc2bdcf4b639a898dfbe0e5d7efa88474d15c55a03c7c72439604b3ba30c25"
+  },
+  {
+    "file": "app/(dashboard)/dashboard/consultations/actions.ts",
+    "name": "updateConsultationBookingAction",
+    "route": "/dashboard/consultations/actions:updateConsultationBookingAction",
+    "originalInnerHash": "3e87a6af149638694e583f92f51bdcc393bc48bb6f10470b7bb63cb1549dc7ea"
+  },
+  {
+    "file": "app/(dashboard)/dashboard/consultations/actions.ts",
+    "name": "reconcileConsultationBookingAction",
+    "route": "/dashboard/consultations/actions:reconcileConsultationBookingAction",
+    "originalInnerHash": "d38da202f01fd22ef1b94a83b316584d9b828ba8575e9582a2c1d9bccc2c52f6"
+  },
+  {
+    "file": "app/(dashboard)/dashboard/corporate-sourcing/actions.ts",
+    "name": "updateCorporateGiftRequestAction",
+    "route": "/dashboard/corporate-sourcing/actions:updateCorporateGiftRequestAction",
+    "originalInnerHash": "03c2d9f609963ed69a9f170e7f064438c65e762243c266eee10144e30a43d7e8"
+  },
+  {
+    "file": "app/(dashboard)/dashboard/corporate-sourcing/actions.ts",
+    "name": "updateCorporateGiftRequestFormAction",
+    "route": "/dashboard/corporate-sourcing/actions:updateCorporateGiftRequestFormAction",
+    "originalInnerHash": "d2ca8324b1acabae2dd09a58250399f7cc331e16553e32b7062e2b74de1bca5f"
+  },
+  {
+    "file": "app/(dashboard)/dashboard/corporate-sourcing/actions.ts",
+    "name": "assignCorporateGiftRequestAction",
+    "route": "/dashboard/corporate-sourcing/actions:assignCorporateGiftRequestAction",
+    "originalInnerHash": "7167c4cf14b974b3bb9260c00fa9fd15cda445d9a3507723fe1d2a75530202ad"
+  },
+  {
+    "file": "app/(dashboard)/dashboard/intelligence/report-orders/actions.ts",
+    "name": "updateReportOrderAction",
+    "route": "/dashboard/intelligence/report-orders/actions:updateReportOrderAction",
+    "originalInnerHash": "d7381912519021aaa6528f2490d4688db786f1103cf47684c84b3afebd38ccb2"
+  },
+  {
+    "file": "app/(dashboard)/dashboard/intelligence/reviews/actions.ts",
+    "name": "updateIntelligenceReviewRequestAction",
+    "route": "/dashboard/intelligence/reviews/actions:updateIntelligenceReviewRequestAction",
+    "originalInnerHash": "821471f5f74e0f9e06840fad8b1e7c7a033dbe2c025849c00b42d3c7e88b6dc7"
+  },
+  {
+    "file": "app/(dashboard)/dashboard/marketing/seo/changes/[pidChange]/page.tsx",
+    "name": "applyMetadataAction",
+    "route": "/dashboard/marketing/seo/changes/[pidChange]/page:applyMetadataAction",
+    "originalInnerHash": "d60c8b2565ac3de8f2cb9d4a879e47af5830cc27c25cdf95425a75691581210e"
+  },
+  {
+    "file": "app/(dashboard)/dashboard/marketing/seo/changes/[pidChange]/page.tsx",
+    "name": "generateRewriteAction",
+    "route": "/dashboard/marketing/seo/changes/[pidChange]/page:generateRewriteAction",
+    "originalInnerHash": "30749b42d35666a89da68b5a2a1d62635f5a916b6e40794c53690f830b8f3b6d"
+  },
+  {
+    "file": "app/(dashboard)/dashboard/marketing/seo/changes/[pidChange]/page.tsx",
+    "name": "approveLinkAction",
+    "route": "/dashboard/marketing/seo/changes/[pidChange]/page:approveLinkAction",
+    "originalInnerHash": "ab769a0a3fcdb489293cf6b13cf1142debb10a2e3475b2415ecb2e43bb0f5f42"
+  },
+  {
+    "file": "app/(dashboard)/dashboard/marketing/seo/changes/[pidChange]/page.tsx",
+    "name": "discardRewriteAction",
+    "route": "/dashboard/marketing/seo/changes/[pidChange]/page:discardRewriteAction",
+    "originalInnerHash": "92fe6cba6c775248ee95db76ec5dd78324f0b1aba376f9f3892a712c12de6ddf"
+  },
+  {
+    "file": "app/(dashboard)/dashboard/marketing/seo/changes/[pidChange]/page.tsx",
+    "name": "rejectDraftAction",
+    "route": "/dashboard/marketing/seo/changes/[pidChange]/page:rejectDraftAction",
+    "originalInnerHash": "4d656d885e9f005a5120cb4f7f8c42519b2c15405eb91b9588ee5d0782756162"
+  },
+  {
+    "file": "app/(dashboard)/dashboard/marketing/seo/page.tsx",
+    "name": "updateOpportunityStatus",
+    "route": "/dashboard/marketing/seo/page:updateOpportunityStatus",
+    "originalInnerHash": "bb6623508ee859e6ed376ab01a76762f27b430ace7b09603a1a339b6b30e1260"
+  },
+  {
+    "file": "app/(dashboard)/dashboard/marketing/seo/page.tsx",
+    "name": "generateDraftAction",
+    "route": "/dashboard/marketing/seo/page:generateDraftAction",
+    "originalInnerHash": "14126b95bfea9cbe396371a54f91bd53c6dc02a43f65f83b0640450f58aff0b3"
+  },
+  {
+    "file": "app/(dashboard)/dashboard/social-studio/actions.ts",
+    "name": "generateSocialDraft",
+    "route": "/dashboard/social-studio/actions:generateSocialDraft",
+    "originalInnerHash": "d342470f809c1faf9261afa81ff5b96536a0ad17094a1e84195fcd60ef3e2905"
+  },
+  {
+    "file": "app/(dashboard)/dashboard/social-studio/actions.ts",
+    "name": "saveSocialCampaign",
+    "route": "/dashboard/social-studio/actions:saveSocialCampaign",
+    "originalInnerHash": "b21ff68f5bae5c12a4e3531b3a8097bc0ae67de3a9e27c119d496bf3f456ee94"
+  },
+  {
+    "file": "app/(dashboard)/dashboard/social-studio/actions.ts",
+    "name": "approveSocialCampaign",
+    "route": "/dashboard/social-studio/actions:approveSocialCampaign",
+    "originalInnerHash": "80f40b0b010be3269bd348a0946d14b61377ed349ed9a2fed2faf3a5722ae80d"
+  },
+  {
+    "file": "app/(dashboard)/dashboard/social-studio/actions.ts",
+    "name": "rejectSocialCampaign",
+    "route": "/dashboard/social-studio/actions:rejectSocialCampaign",
+    "originalInnerHash": "3ae53ca2e9fb82c28384aca051893d7e7593d09200694c04d20ae37ff6740cf2"
+  },
+  {
+    "file": "app/(dashboard)/dashboard/social-studio/actions.ts",
+    "name": "publishSocialCampaignNow",
+    "route": "/dashboard/social-studio/actions:publishSocialCampaignNow",
+    "originalInnerHash": "688a712263f1dcba80f52f33bbb484bb33a51469346cc4405af221a493f9c629"
+  },
+  {
+    "file": "app/(dashboard)/dashboard/social-studio/actions.ts",
+    "name": "resendSocialApproval",
+    "route": "/dashboard/social-studio/actions:resendSocialApproval",
+    "originalInnerHash": "260b9af1628a892bdaf07e12fb5b1d95932c422fef9e86d08708e24361b850aa"
+  },
+  {
+    "file": "app/(dashboard)/dashboard/verify-supplier/actions.ts",
+    "name": "saveSupplierVerificationSettings",
+    "route": "/dashboard/verify-supplier/actions:saveSupplierVerificationSettings",
+    "originalInnerHash": "3eb1f9db7d4628ee009e3989514c1fe9afcbb0694769291b2319f74d1cadabed"
+  },
+  {
+    "file": "app/(dashboard)/dashboard/verify-supplier/actions.ts",
+    "name": "researchSupplierTravel",
+    "route": "/dashboard/verify-supplier/actions:researchSupplierTravel",
+    "originalInnerHash": "9aba79fd99b2d50d5b581d7b298b6239c010c7617808b27ed7569a19474b6b11"
+  },
+  {
+    "file": "app/(dashboard)/dashboard/verify-supplier/actions.ts",
+    "name": "quoteSupplierTransport",
+    "route": "/dashboard/verify-supplier/actions:quoteSupplierTransport",
+    "originalInnerHash": "599f78a84e4edd0f571101dd8d3522897452f767ad5f6a1270638ef25c3825a2"
+  },
+  {
+    "file": "app/(dashboard)/dashboard/verify-supplier/actions.ts",
+    "name": "updateSupplierVerification",
+    "route": "/dashboard/verify-supplier/actions:updateSupplierVerification",
+    "originalInnerHash": "fe614af1770572ee011409654485878729dc2a2b6b708d7ad467a55dfa5443d0"
+  },
+  {
+    "file": "app/(dashboard)/dashboard/verify-supplier/actions.ts",
+    "name": "publishSupplierVerificationReport",
+    "route": "/dashboard/verify-supplier/actions:publishSupplierVerificationReport",
+    "originalInnerHash": "23d8f6d78c878ef35fa95a889028a70eaf1df2db1970a829e516bcd4e4e3d818"
+  },
+  {
+    "file": "app/utils/uploadImage.ts",
+    "name": "uploadImage",
+    "route": "/utils/uploadImage:uploadImage",
+    "originalInnerHash": "e7059c4ac7b14bd32e5072e543fd4492af621c3dbd3772a5bcd60b54ca0f694f"
+  }
+]

@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
@@ -10,7 +11,7 @@ export async function GET(request:NextRequest){
  try{const key=request.nextUrl.searchParams.get('history');const store=commerceContentStore(prisma);if(key)return Response.json({history:await store.history(key)},{headers});const edit=await requireAdminServiceAccess('store_mgt','edit');return Response.json({documents:await store.list(),canEdit:edit.ok},{headers});}
  catch{return Response.json({message:'Content storage is unavailable. Apply the approved migration before editing.'},{status:503,headers});}
 }
-export async function POST(request:Request){
+ async function activityPOST(request:Request){
  const access=await requireAdminServiceAccess('store_mgt','edit');if(!access.ok)return access.response;
  if(request.headers.get('origin')!==new URL(request.url).origin||request.headers.get('sec-fetch-site')==='cross-site')return Response.json({message:'Use the admin content workspace.'},{status:403,headers});
  try{
@@ -30,3 +31,5 @@ export async function POST(request:Request){
   const result=await store.write({...input,actor:access.admin.pidUser});return Response.json({ok:true,...result,message:input.action==='publish'?'Published. The website will use this content on its next fresh load.':'Draft saved. Public content is unchanged.'},{headers});
  }catch(error){if(typeof (error as {code?:unknown})?.code==='string'&&String((error as {code:string}).code).startsWith('P'))return Response.json({message:'Content storage is unavailable. Please retry or contact the administrator.'},{status:503,headers});const conflict=error instanceof ContentConflict;return Response.json({message:conflict?error.message:error instanceof Error?error.message:'Unable to update content'},{status:conflict?409:400,headers});}
 }
+
+export const POST = withAdminActivity('/api/commerce-content', activityPOST);

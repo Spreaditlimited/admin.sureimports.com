@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { getVehiclePlan } from "@/lib/vehicles/plans";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -74,7 +75,7 @@ async function reserveFollowUp(pidInvoice: string) {
   });
 }
 
-export async function GET(request: NextRequest) {
+ async function activityGET(request: NextRequest) {
   const cronAuthorized = hasValidCronSecret(request);
   if (!cronAuthorized) {
     const access = await requireAdminServiceAccess("invoicing", "edit");
@@ -239,3 +240,5 @@ export async function GET(request: NextRequest) {
     );
   }
 }
+
+export const GET = withAdminActivity('/api/cron/invoice-follow-ups', activityGET);

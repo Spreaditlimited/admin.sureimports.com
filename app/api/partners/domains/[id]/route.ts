@@ -1,8 +1,9 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { randomUUID, randomBytes } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { requirePartnerReviewer,reviewResponse,reviewError,ReviewError } from '@/lib/partners/review';
 export const dynamic='force-dynamic';
-export async function POST(request:Request,{params}:{params:Promise<{id:string}>}) {
+ async function activityPOST(request:Request,{params}:{params:Promise<{id:string}>}) {
   try {
     if(request.headers.get('origin')!==new URL(request.url).origin)throw new ReviewError('Invalid origin.',403);
     const admin=await requirePartnerReviewer();if(!admin)throw new ReviewError('Not authorized.',403);
@@ -23,3 +24,5 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
     return reviewResponse({message:'Domain control updated. No registration or DNS records were deleted.'});
   }catch(e){return reviewError(e);}
 }
+
+export const POST = withAdminActivity('/api/partners/domains/[id]', activityPOST);

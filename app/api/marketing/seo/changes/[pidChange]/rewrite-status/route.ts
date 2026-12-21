@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextResponse } from 'next/server'
 
 import {
@@ -42,7 +43,7 @@ function progressFor(status: string | null, elapsed: number) {
   return { percent: 8, stage: 'Preparing the background rewrite' }
 }
 
-export async function POST(
+ async function activityPOST(
   _request: Request,
   { params }: { params: Promise<{ pidChange: string }> },
 ) {
@@ -107,3 +108,5 @@ export async function POST(
     )
   }
 }
+
+export const POST = withAdminActivity('/api/marketing/seo/changes/[pidChange]/rewrite-status', activityPOST);

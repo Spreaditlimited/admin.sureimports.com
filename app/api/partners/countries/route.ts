@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { prisma } from '@/lib/prisma';
 import { countryPolicySchema, parseStoredCountryPolicy } from '@/lib/partners/country-policy';
 import { requirePartnerReviewer, ReviewError, reviewError, reviewResponse } from '@/lib/partners/review';
@@ -9,7 +10,7 @@ export async function GET() {
     return reviewResponse({countries:rows.map(row=>parseStoredCountryPolicy(JSON.parse(row.policyJson)))});
   } catch(error){return reviewError(error);}
 }
-export async function POST(request:Request) {
+ async function activityPOST(request:Request) {
   try {
     if (request.headers.get('origin')!==new URL(request.url).origin) throw new ReviewError('Invalid request origin.',403);
     const actor=await requirePartnerReviewer(); if(!actor)throw new ReviewError('Not authorized.',403);
@@ -32,3 +33,5 @@ export async function POST(request:Request) {
     return reviewResponse({country:result,message:'Country policy saved. Existing applications retain their verification rules; existing subscription prices do not change automatically.'});
   }catch(error){return reviewError(error);}
 }
+
+export const POST = withAdminActivity('/api/partners/countries', activityPOST);

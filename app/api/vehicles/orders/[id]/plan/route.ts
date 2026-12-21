@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { verifiedProfileBank } from "@/lib/banking/profile";
 import { refundAmounts } from "@/lib/vehicles/refunds";
 import { prisma } from "@/lib/prisma";
@@ -6,7 +7,7 @@ import { sameOrigin, inputText } from "@/lib/vehicles/http";
 import { getVehiclePlan } from "@/lib/vehicles/plans";
 import { moneyMinor } from "@/lib/vehicles/installments";
 import { vehicleEvent, vehicleId } from "@/lib/vehicles/events";
-export async function POST(
+ async function activityPOST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -191,3 +192,5 @@ export async function POST(
     );
   }
 }
+
+export const POST = withAdminActivity('/api/vehicles/orders/[id]/plan', activityPOST);

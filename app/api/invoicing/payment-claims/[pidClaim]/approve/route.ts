@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import {
   verifyVehicleCredit,
   applyPlanCredit,
@@ -29,7 +30,7 @@ import {
 import { recordPaidShippingCommission } from "@/lib/affiliate/shippingCommissions";
 import { sendAffiliateAccountNotification } from "@/lib/affiliate/emailNotifications";
 
-export async function POST(
+ async function activityPOST(
   _request: NextRequest,
   { params }: { params: Promise<{ pidClaim: string }> },
 ) {
@@ -385,3 +386,5 @@ export async function POST(
     );
   }
 }
+
+export const POST = withAdminActivity('/api/invoicing/payment-claims/[pidClaim]/approve', activityPOST);

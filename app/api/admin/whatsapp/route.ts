@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 
@@ -141,7 +142,7 @@ export async function GET() {
   }
 }
 
-export async function PATCH(request: NextRequest) {
+ async function activityPATCH(request: NextRequest) {
   const access = await requireAdminServiceAccess(ADMIN_SERVICE_KEY, 'edit');
   if (!access.ok) return access.response;
 
@@ -209,3 +210,5 @@ export async function PATCH(request: NextRequest) {
     );
   }
 }
+
+export const PATCH = withAdminActivity('/api/admin/whatsapp', activityPATCH);

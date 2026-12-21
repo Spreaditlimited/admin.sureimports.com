@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextResponse } from 'next/server';
 
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
@@ -9,7 +10,7 @@ import { prisma } from '@/lib/prisma';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function POST(_request: Request, context: { params: Promise<{ pidQuotation: string }> }) {
+ async function activityPOST(_request: Request, context: { params: Promise<{ pidQuotation: string }> }) {
   const access = await requireAdminServiceAccess('invoicing', 'edit');
   if (!access.ok) return access.response;
 
@@ -110,3 +111,5 @@ export async function POST(_request: Request, context: { params: Promise<{ pidQu
     );
   }
 }
+
+export const POST = withAdminActivity('/api/invoicing/quotation-builder/[pidQuotation]/send', activityPOST);

@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import xMail from '@/lib/email/xMail2';
@@ -51,7 +52,7 @@ async function getLinkedShippingOnlyInvoice(pidShippingOnly: string) {
   });
 }
 
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
   const formData = await request.formData();
   const serviceType = String(formData.get('serviceType') || '');
 
@@ -272,3 +273,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const POST = withAdminActivity('/api/status-processing', activityPOST);

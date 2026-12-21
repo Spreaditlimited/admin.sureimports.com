@@ -1,4 +1,6 @@
 "use server";
+import { runAdminAction } from '@/lib/activity/action';
+
 
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
@@ -159,6 +161,7 @@ async function notifyCustomer(
 }
 
 export async function saveSupplierVerificationSettings(input: unknown) {
+return runAdminAction('/dashboard/verify-supplier/actions:saveSupplierVerificationSettings', {input}, async()=>{
   await currentAdmin();
   const parsed = z
     .object({
@@ -224,6 +227,7 @@ export async function saveSupplierVerificationSettings(input: unknown) {
     feeNaira: settings.feeNgnKobo / 100,
     feeUsd: settings.feeUsdCents / 100,
   };
+});
 }
 
 function optionTotal(
@@ -265,6 +269,7 @@ function travelResearchPrompt(input: {
 }
 
 export async function researchSupplierTravel(input: unknown) {
+return runAdminAction('/dashboard/verify-supplier/actions:researchSupplierTravel', {input}, async()=>{
   const admin = await currentAdmin();
   const parsed = z
     .object({
@@ -443,9 +448,11 @@ export async function researchSupplierTravel(input: unknown) {
   });
   revalidatePath("/dashboard/verify-supplier");
   return travelEstimateJson;
+});
 }
 
 export async function quoteSupplierTransport(input: unknown) {
+return runAdminAction('/dashboard/verify-supplier/actions:quoteSupplierTransport', {input}, async()=>{
   const admin = await currentAdmin();
   const parsed = z
     .object({
@@ -518,6 +525,7 @@ export async function quoteSupplierTransport(input: unknown) {
   );
   revalidatePath("/dashboard/verify-supplier");
   return { ok: true };
+});
 }
 
 const allowedTransitions: Record<string, string[]> = {
@@ -528,6 +536,7 @@ const allowedTransitions: Record<string, string[]> = {
 };
 
 export async function updateSupplierVerification(input: unknown) {
+return runAdminAction('/dashboard/verify-supplier/actions:updateSupplierVerification', {input}, async()=>{
   const admin = await currentAdmin();
   const parsed = z
     .object({
@@ -600,9 +609,11 @@ export async function updateSupplierVerification(input: unknown) {
   );
   revalidatePath("/dashboard/verify-supplier");
   return { ok: true };
+});
 }
 
 export async function publishSupplierVerificationReport(input: unknown) {
+return runAdminAction('/dashboard/verify-supplier/actions:publishSupplierVerificationReport', {input}, async()=>{
   const admin = await currentAdmin();
   const parsed = z
     .object({
@@ -659,4 +670,5 @@ export async function publishSupplierVerificationReport(input: unknown) {
   );
   revalidatePath("/dashboard/verify-supplier");
   return { ok: true };
+});
 }

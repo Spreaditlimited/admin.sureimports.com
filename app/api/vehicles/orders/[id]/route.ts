@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { getVehiclePlan, getPlanSettings } from "@/lib/vehicles/plans";
 import {
   planTerms,
@@ -18,7 +19,7 @@ import {
 } from "@/lib/vehicles/policy";
 import { randomBytes } from "node:crypto";
 
-export async function POST(
+ async function activityPOST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -318,3 +319,5 @@ export async function POST(
     return Response.json({ message: (e as Error).message }, { status: 400 });
   }
 }
+
+export const POST = withAdminActivity('/api/vehicles/orders/[id]', activityPOST);

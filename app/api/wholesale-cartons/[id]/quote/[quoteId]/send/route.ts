@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
@@ -6,7 +7,7 @@ import { sendDraftQuote } from '../../route';
 import { validAdminOrigin } from '@/lib/wholesaleCartonOrigin';
 import { randomUUID } from 'node:crypto';
 
-export async function POST(request:Request,context:{params:Promise<{id:string;quoteId:string}>}){
+ async function activityPOST(request:Request,context:{params:Promise<{id:string;quoteId:string}>}){
  if(!validAdminOrigin(request))return NextResponse.json({message:'Please reload the admin page and try again.'},{status:403});
  const access=await requireAdminServiceAccess('store_mgt','edit');if(!access.ok)return access.response;
  const {id,quoteId}=await context.params;
@@ -18,7 +19,7 @@ export async function POST(request:Request,context:{params:Promise<{id:string;qu
  return sendDraftQuote({id,quoteId,version:quote.version,requestNumber:row.requestNumber,customerEmail:row.customerEmail,customerName:row.customerName,grandTotalNgn:Number(quote.grandTotalNgn),adminId:access.admin.pidUser});
 }
 
-export async function DELETE(request:Request,context:{params:Promise<{id:string;quoteId:string}>}){
+ async function activityDELETE(request:Request,context:{params:Promise<{id:string;quoteId:string}>}){
  if(!validAdminOrigin(request))return NextResponse.json({message:'Please reload the admin page and try again.'},{status:403});
  const access=await requireAdminServiceAccess('store_mgt','edit');if(!access.ok)return access.response;
  const {id,quoteId}=await context.params;
@@ -31,3 +32,6 @@ export async function DELETE(request:Request,context:{params:Promise<{id:string;
  });
  return changed?NextResponse.json({message:'Unsent draft discarded. You can prepare a corrected quote.'}):NextResponse.json({message:'Unsent draft not found.'},{status:404});
 }
+
+export const POST = withAdminActivity('/api/wholesale-cartons/[id]/quote/[quoteId]/send', activityPOST);
+export const DELETE = withAdminActivity('/api/wholesale-cartons/[id]/quote/[quoteId]/send', activityDELETE);

@@ -1,4 +1,6 @@
 'use server';
+import { runAdminAction } from '@/lib/activity/action';
+
 
 import { revalidatePath } from 'next/cache';
 
@@ -20,6 +22,7 @@ function clean(value: FormDataEntryValue | null, max: number) {
 }
 
 export async function updateBodyCameraEnquiryAction(formData: FormData) {
+return runAdminAction('/dashboard/body-camera-enquiries/actions:updateBodyCameraEnquiryAction', {formData}, async()=>{
   const admin = await requireBodyCameraEditAccess();
   const pidEnquiry = clean(formData.get('pidEnquiry'), 80);
   const status = clean(formData.get('status'), 40);
@@ -57,4 +60,5 @@ export async function updateBodyCameraEnquiryAction(formData: FormData) {
   });
 
   revalidatePath('/dashboard/body-camera-enquiries');
+});
 }

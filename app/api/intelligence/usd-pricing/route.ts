@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 import { prisma } from '@/lib/prisma';
 export async function GET() {
@@ -6,7 +7,7 @@ export async function GET() {
   const prices = await prisma.$queryRaw`SELECT planKey,priceUsdCents,extraCreditPriceUsdCents,revision FROM intelligence_usd_pricing ORDER BY planKey`;
   return Response.json({ prices }, { headers: { 'Cache-Control': 'no-store' } });
 }
-export async function PUT(request: Request) {
+ async function activityPUT(request: Request) {
   const access = await requireAdminServiceAccess('system_settings', 'edit');
   if (!access.ok) return access.response;
   if (request.headers.get('origin') !== new URL(request.url).origin || request.headers.get('sec-fetch-site') === 'cross-site') return Response.json({ message: 'Invalid origin.' }, { status: 403 });
@@ -26,3 +27,5 @@ export async function PUT(request: Request) {
     throw error;
   }
 }
+
+export const PUT = withAdminActivity('/api/intelligence/usd-pricing', activityPUT);

@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextResponse } from "next/server";
 
 import { requireAdmin, unauthorized } from "@/app/api/invoicing/_lib/invoicing";
@@ -12,7 +13,7 @@ function storageDeletionSucceeded(result: unknown) {
   return ["ok", "not found", "not_found"].includes(value);
 }
 
-export async function DELETE(
+ async function activityDELETE(
   _request: Request,
   context: { params: Promise<{ pidReport: string }> },
 ) {
@@ -83,3 +84,5 @@ export async function DELETE(
 
   return NextResponse.json({ success: true });
 }
+
+export const DELETE = withAdminActivity('/api/intelligence/reports/[pidReport]', activityDELETE);

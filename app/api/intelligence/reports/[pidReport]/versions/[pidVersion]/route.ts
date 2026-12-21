@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextResponse } from "next/server";
 
 import { requireAdmin, unauthorized } from "@/app/api/invoicing/_lib/invoicing";
@@ -7,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function DELETE(
+ async function activityDELETE(
   _request: Request,
   context: {
     params: Promise<{ pidReport: string; pidVersion: string }>;
@@ -76,3 +77,5 @@ export async function DELETE(
 
   return NextResponse.json({ success: true });
 }
+
+export const DELETE = withAdminActivity('/api/intelligence/reports/[pidReport]/versions/[pidVersion]', activityDELETE);

@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
@@ -15,7 +16,7 @@ function toBoolean(value: unknown) {
   return ['true', 'yes', '1', 'on'].includes(normalized);
 }
 
-export async function POST(request: NextRequest) {
+ async function activityPOST(request: NextRequest) {
   try {
     const access = await requireAdminServiceAccess(SHIPPING_ONLY_SERVICE_KEY, 'edit');
     if (!access.ok) return access.response;
@@ -121,3 +122,5 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export const POST = withAdminActivity('/api/shipping-only/requests', activityPOST);

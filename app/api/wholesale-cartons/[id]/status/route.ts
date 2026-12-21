@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -8,7 +9,7 @@ import { validAdminOrigin } from '@/lib/wholesaleCartonOrigin';
 
 const inputSchema=z.object({status:z.enum(['PROCESSING','SHIPPED','COMPLETED','CANCELLED']),note:z.string().trim().max(1000).optional()});
 const allowed:Record<string,string[]>={SUBMITTED:['CANCELLED'],UNDER_REVIEW:['CANCELLED'],CHANGES_REQUESTED:['CANCELLED'],PAID:['PROCESSING'],PROCESSING:['SHIPPED'],SHIPPED:['COMPLETED']};
-export async function POST(request:Request,context:{params:Promise<{id:string}>}){
+ async function activityPOST(request:Request,context:{params:Promise<{id:string}>}){
  if(!validAdminOrigin(request))return NextResponse.json({message:'Please reload the admin page and try again.'},{status:403});
  const access=await requireAdminServiceAccess('store_mgt','edit');if(!access.ok)return access.response;
  let input:z.infer<typeof inputSchema>;try{input=inputSchema.parse(await request.json())}catch{return NextResponse.json({message:'Choose a valid status.'},{status:400})}
@@ -35,3 +36,5 @@ export async function POST(request:Request,context:{params:Promise<{id:string}>}
   return NextResponse.json({message:'Wholesale request status updated.',status:input.status});
  }catch(error){return NextResponse.json({message:error instanceof Error?error.message:'Could not update status.'},{status:409})}
 }
+
+export const POST = withAdminActivity('/api/wholesale-cartons/[id]/status', activityPOST);

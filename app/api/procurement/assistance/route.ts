@@ -1,8 +1,9 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdminServiceAccess } from "@/app/api/_lib/adminAccess";
 
-export async function GET() {
+ async function activityGET() {
   const access = await requireAdminServiceAccess("procurement", "view");
   if (!access.ok) return access.response;
   const expiringCases = await prisma.procurement_assistance_cases.findMany({
@@ -95,3 +96,5 @@ export async function GET() {
     })),
   );
 }
+
+export const GET = withAdminActivity('/api/procurement/assistance', activityGET);

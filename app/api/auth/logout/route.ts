@@ -1,9 +1,10 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { verifyToken } from "@/lib/jwt";
 import { NextResponse } from "next/server";
 
-export async function POST() {
+ async function activityPOST() {
   const pushCookie = process.env.NODE_ENV === "production" ? "__Host-si-support-push" : "si-support-push";
   if (process.env.SUPPORT_CHAT_ENABLED === "true") {
     try {
@@ -27,3 +28,5 @@ export async function POST() {
   response.cookies.set(pushCookie, "", {httpOnly:true,secure:process.env.NODE_ENV === "production",expires:new Date(0),path:"/",sameSite:"strict"});
   return response;
 }
+
+export const POST = withAdminActivity('/api/auth/logout', activityPOST);

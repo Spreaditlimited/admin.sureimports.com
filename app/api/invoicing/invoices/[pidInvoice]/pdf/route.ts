@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
 import { createInvoicePdfBuffer, invoicePdfFilename } from '@/lib/invoicing/invoicePdf';
 import { loadInvoiceDocument } from '@/lib/invoicing/loadInvoiceDocument';
@@ -5,7 +6,7 @@ import { canAdminAccessInvoiceCreatedBy, requireAdmin, unauthorized } from '../.
 
 export const runtime = 'nodejs';
 
-export async function GET(
+ async function activityGET(
   _request: NextRequest,
   { params }: { params: Promise<{ pidInvoice: string }> },
 ) {
@@ -37,3 +38,5 @@ export async function GET(
     );
   }
 }
+
+export const GET = withAdminActivity('/api/invoicing/invoices/[pidInvoice]/pdf', activityGET);

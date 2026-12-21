@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { PrismaClient } from '@prisma/client';
 import getFileExt from '@/app/utils/fileExt';
 import fileFilter from '@/app/utils/fileFilter';
@@ -17,7 +18,7 @@ function generateSlug(name: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-export async function PUT(request: Request) {
+ async function activityPUT(request: Request) {
   try {
     const formData = await request.formData();
 
@@ -191,3 +192,5 @@ export async function PUT(request: Request) {
     );
   }
 }
+
+export const PUT = withAdminActivity('/api/crud/blog-publisher/update', activityPUT);

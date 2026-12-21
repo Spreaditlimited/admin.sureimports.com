@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { processAccountWelcomes } from '@/lib/webinar/delivery';
 import { NextResponse } from 'next/server';
 
@@ -7,7 +8,7 @@ import { processMarketingSequence } from '@/lib/marketing/sequenceRun';
 
 export const maxDuration = 60;
 
-export async function GET(request: Request) {
+ async function activityGET(request: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
     return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
@@ -31,3 +32,5 @@ export async function GET(request: Request) {
     );
   }
 }
+
+export const GET = withAdminActivity('/api/cron/marketing-send', activityGET);

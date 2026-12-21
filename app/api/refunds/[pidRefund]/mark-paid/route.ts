@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { recordLegacyManualRefund, archiveTestRefund } from '@/lib/refunds/admin-actions';
 import { prepareFailedPayPalRetry } from '@/lib/refunds/retry-paypal';
 import { linkExternalPayPalRefund } from '@/lib/refunds/external-paypal';
@@ -8,7 +9,7 @@ import { confirmForeignBankRefund } from '@/lib/refunds/settle-bank';
 import { processOriginalPayPalRefund, checkOriginalPayPalRefund } from '@/lib/refunds/paypal-settlement';
 import { reopenLegacyRefundRequest } from '@/lib/refunds/reopen-request';
 
-export async function POST(request: NextRequest, { params }: { params: Promise<{ pidRefund: string }> }) {
+ async function activityPOST(request: NextRequest, { params }: { params: Promise<{ pidRefund: string }> }) {
   const access = await requireAdminServiceAccess('refunds', 'edit');
   if (!access.ok) return access.response;
   if (request.headers.get('origin') !== request.nextUrl.origin || request.headers.get('sec-fetch-site') === 'cross-site') return NextResponse.json({ message: 'Invalid origin.' }, { status: 403 });
@@ -48,3 +49,5 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ statusx: 'FAILED', message: error instanceof Error ? error.message : 'Unable to confirm this refund. Refresh its status.' }, { status: 409 });
   }
 }
+
+export const POST = withAdminActivity('/api/refunds/[pidRefund]/mark-paid', activityPOST);

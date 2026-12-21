@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
@@ -170,7 +171,7 @@ export async function GET(
   }
 }
 
-export async function PATCH(
+ async function activityPATCH(
   request: NextRequest,
   { params }: { params: Promise<{ pidInvoice: string }> },
 ) {
@@ -346,3 +347,5 @@ export async function PATCH(
     );
   }
 }
+
+export const PATCH = withAdminActivity('/api/invoicing/invoices/[pidInvoice]', activityPATCH);

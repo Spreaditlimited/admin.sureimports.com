@@ -1,8 +1,9 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextResponse } from 'next/server';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 import { requestSandboxRecipientVerification } from '@/lib/marketing/ses';
 
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
   const access = await requireAdminServiceAccess('admin_mgt', 'edit');
   if (!access.ok) return access.response;
   try {
@@ -13,3 +14,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ statusx: 'ERROR', message: error instanceof Error ? error.message : 'Verification request failed.' }, { status: 400 });
   }
 }
+
+export const POST = withAdminActivity('/api/marketing/email/recipient-verification', activityPOST);

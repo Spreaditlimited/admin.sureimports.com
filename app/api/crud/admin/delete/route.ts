@@ -1,8 +1,9 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { ADMIN_SERVICE_KEY, requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 
-export async function GET(request: NextRequest) {
+ async function activityGET(request: NextRequest) {
   const access = await requireAdminServiceAccess(ADMIN_SERVICE_KEY, 'edit');
   if (!access.ok) return access.response;
 
@@ -24,3 +25,5 @@ export async function GET(request: NextRequest) {
     );
   }
 }
+
+export const GET = withAdminActivity('/api/crud/admin/delete', activityGET);

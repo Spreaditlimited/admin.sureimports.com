@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
 import { releaseMatureAffiliateCommissions } from '@/lib/affiliate/commissionRelease';
 
@@ -10,7 +11,7 @@ function authorized(request: NextRequest) {
   return Boolean(secret && request.headers.get('authorization') === `Bearer ${secret}`);
 }
 
-export async function GET(request: NextRequest) {
+ async function activityGET(request: NextRequest) {
   if (!authorized(request)) return NextResponse.json({ message: 'Unauthorized.' }, { status: 401 });
   const rawLimit = Number(request.nextUrl.searchParams.get('limit') || 100);
   const limit = Number.isFinite(rawLimit) ? rawLimit : 100;
@@ -25,3 +26,5 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ message: 'Commission release run failed.' }, { status: 500 });
   }
 }
+
+export const GET = withAdminActivity('/api/cron/affiliate-commission-release', activityGET);

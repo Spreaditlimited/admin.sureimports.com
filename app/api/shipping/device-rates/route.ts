@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { prisma } from '@/lib/prisma';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 import { getDeviceShippingSettings } from '@/lib/procurement/deviceShippingSettings';
@@ -7,7 +8,7 @@ export async function GET() {
   const edit = await requireAdminServiceAccess('shipping_plans', 'edit');
   return Response.json({ ...await getDeviceShippingSettings(), canEdit: edit.ok }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
-export async function PUT(request: Request) {
+ async function activityPUT(request: Request) {
   const access = await requireAdminServiceAccess('shipping_plans', 'edit');
   if (!access.ok) return access.response;
   if (request.headers.get('origin') !== new URL(request.url).origin) return Response.json({ message: 'Save from the admin dashboard.' }, { status: 403 });
@@ -19,3 +20,5 @@ export async function PUT(request: Request) {
   if (!changed) return Response.json({ message: 'Rates changed in another session. Reload before saving.' }, { status: 409 });
   return Response.json({ ...await getDeviceShippingSettings(), canEdit: true });
 }
+
+export const PUT = withAdminActivity('/api/shipping/device-rates', activityPUT);

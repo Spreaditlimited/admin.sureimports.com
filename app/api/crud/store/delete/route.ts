@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 // app/api/upload/route.ts
 import { createPrismaClient } from '@/lib/prisma';
 import { random } from 'lodash';
@@ -12,7 +13,7 @@ const prisma = createPrismaClient();
 
 
 //export async function POST(request: Request) {
-  export async function GET(request: NextRequest) {
+   async function activityGET(request: NextRequest) {
 
 const pidProduct = request.nextUrl.searchParams.get('pidProduct') as any;
 
@@ -37,3 +38,5 @@ const pidProduct = request.nextUrl.searchParams.get('pidProduct') as any;
 
   //END
 }
+
+export const GET = withAdminActivity('/api/crud/store/delete', activityGET);

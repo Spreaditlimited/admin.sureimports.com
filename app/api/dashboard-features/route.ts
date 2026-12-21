@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 import { prisma } from '@/lib/prisma';
 import { defaultFeatureRules, validateFeatureRules } from '@/lib/features/catalog';
@@ -12,7 +13,7 @@ export async function GET() {
     return Response.json({ rules, revision: row?.revision ?? 0, updatedAt: row?.updatedAt ?? null }, { headers: { 'Cache-Control': 'no-store' } });
   } catch { return Response.json({ message: 'Feature settings are unavailable. Check that the dashboard feature migration has been applied.' }, { status: 503 }); }
 }
-export async function PUT(request: Request) {
+ async function activityPUT(request: Request) {
   const access = await requireAdminServiceAccess('system_settings', 'edit');
   if (!access.ok) return access.response;
   if (request.headers.get('origin') !== new URL(request.url).origin || request.headers.get('sec-fetch-site') === 'cross-site') return Response.json({ message: 'Invalid origin.' }, { status: 403 });
@@ -24,3 +25,5 @@ export async function PUT(request: Request) {
     return Response.json({ revision: body.revision + 1, message: 'Feature availability saved. Customers receive changes on their next dashboard refresh.' });
   } catch { return Response.json({ message: 'Unable to save feature availability. Please try again.' }, { status: 503 }); }
 }
+
+export const PUT = withAdminActivity('/api/dashboard-features', activityPUT);

@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { createHash, randomBytes, randomUUID } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
@@ -146,7 +147,7 @@ async function getRun(pidRun: string) {
   return rows[0] || null
 }
 
-export async function POST(request: NextRequest) {
+ async function activityPOST(request: NextRequest) {
   const admin = await requireAdmin()
   if (!admin || !isSuperAdmin(admin.userStatus)) return unauthorized()
 
@@ -222,3 +223,5 @@ export async function GET(request: NextRequest) {
   if (!run) return NextResponse.json({ error: 'Import run was not found.' }, { status: 404 })
   return NextResponse.json(statusPayload(run))
 }
+
+export const POST = withAdminActivity('/api/marketing/seo/gsc-import', activityPOST);

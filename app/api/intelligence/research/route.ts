@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
 
 import { uploadBufferToCloudinary } from '@/lib/cloudinary/upload';
@@ -1403,7 +1404,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+ async function activityPOST(request: NextRequest) {
   try {
     const admin = await requireAdmin();
     if (!admin) return unauthorized();
@@ -1684,7 +1685,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function DELETE(request: NextRequest) {
+ async function activityDELETE(request: NextRequest) {
   try {
     const admin = await requireAdmin();
     if (!admin) return unauthorized();
@@ -1763,7 +1764,7 @@ export async function DELETE(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
+ async function activityPATCH(request: NextRequest) {
   try {
     const admin = await requireAdmin();
     if (!admin) return unauthorized();
@@ -2210,3 +2211,7 @@ export async function PATCH(request: NextRequest) {
     );
   }
 }
+
+export const POST = withAdminActivity('/api/intelligence/research', activityPOST);
+export const DELETE = withAdminActivity('/api/intelligence/research', activityDELETE);
+export const PATCH = withAdminActivity('/api/intelligence/research', activityPATCH);

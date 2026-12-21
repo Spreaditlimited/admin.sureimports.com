@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { after, NextResponse } from 'next/server';
 import { requireAffiliateAdmin, trustedAdminRequest } from '@/lib/affiliate/adminAuth';
 import { reviewAffiliateConversion } from '@/lib/affiliate/payoutOperations';
@@ -5,7 +6,7 @@ import { sendAffiliateAccountNotification } from '@/lib/affiliate/emailNotificat
 
 export const runtime = 'nodejs';
 
-export async function POST(request: Request, context: { params: Promise<{ pidConversion: string }> }) {
+ async function activityPOST(request: Request, context: { params: Promise<{ pidConversion: string }> }) {
   if (!trustedAdminRequest(request)) return NextResponse.json({ message: 'Request not allowed.' }, { status: 403 });
   if (!(await requireAffiliateAdmin('edit'))) return NextResponse.json({ message: 'Unauthorized.' }, { status: 401 });
   const { pidConversion } = await context.params;
@@ -38,3 +39,5 @@ export async function POST(request: Request, context: { params: Promise<{ pidCon
     return NextResponse.json({ message: error instanceof Error ? error.message : 'Commission review failed.' }, { status: 400 });
   }
 }
+
+export const POST = withAdminActivity('/api/affiliate-conversions/[pidConversion]/review', activityPOST);

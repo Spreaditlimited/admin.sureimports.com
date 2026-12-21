@@ -1,4 +1,6 @@
 'use server'
+import { runAdminAction } from '@/lib/activity/action';
+
 
 import { random } from 'lodash';
 import { uploadBufferToCloudinary } from '@/lib/cloudinary/upload';
@@ -8,6 +10,7 @@ import validFile from '@/app/utils/fileValidation';
 
 //////////////////// IMAGE UPLOAD ////////////////////
 export async function uploadImage(formData: FormData) {
+return runAdminAction('/utils/uploadImage:uploadImage', {formData}, async()=>{
 
   //GET FILE FROM FROM
   const file = formData.get('file') as File;
@@ -46,4 +49,5 @@ export async function uploadImage(formData: FormData) {
     console.error('Error uploading file:', error);
     return { success: false, message: 'Error uploading file' };
   }
+});
 }

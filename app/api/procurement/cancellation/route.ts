@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextResponse } from "next/server";
 import { requireAdminServiceAccess } from "@/app/api/_lib/adminAccess";
 import {
@@ -30,7 +31,7 @@ export async function GET(request: Request) {
     );
   }
 }
-export async function POST(request: Request) {
+ async function activityPOST(request: Request) {
   const access = await requireAdminServiceAccess("procurement", "edit");
   if (!access.ok) return access.response;
   if (
@@ -84,3 +85,5 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const POST = withAdminActivity('/api/procurement/cancellation', activityPOST);

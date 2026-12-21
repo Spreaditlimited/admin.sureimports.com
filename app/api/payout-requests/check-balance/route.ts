@@ -1,7 +1,8 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 import { NextRequest, NextResponse } from 'next/server';
 
-export async function POST(request: NextRequest) {
+ async function activityPOST(request: NextRequest) {
   const access = await requireAdminServiceAccess('payout_requests', 'view');
   if (!access.ok) return access.response;
   try {
@@ -61,3 +62,5 @@ export async function POST(request: NextRequest) {
   }
 }
 
+
+export const POST = withAdminActivity('/api/payout-requests/check-balance', activityPOST);

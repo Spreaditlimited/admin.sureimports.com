@@ -1,3 +1,4 @@
+import { withAdminActivity, describeActivity } from '@/lib/activity/route';
 import { parseListingContent, saveListingContent } from '@/lib/commerce-content/listing-store';
 import { listingKey } from '@/lib/commerce-content/listing';
 import { ContentConflict } from '@/lib/commerce-content/store';
@@ -33,6 +34,7 @@ async function updateListing(request: Request) {
         const productImage = formData.get('file') as File;
         const pidProduct = formData.get('pidProduct') as string;
         const productName = formData.get('productName') as string;
+        describeActivity({ pidProduct, productName, operation: 'update listing' });
         const productCategory = formData.get('productCategory') as string;
         const productBrand = formData.get('productBrand') as string;
         const productPrice = formData.get('productPrice') as string;
@@ -181,4 +183,6 @@ async function updateListing(request: Request) {
   //END
 }
 
-export async function POST(request:Request){try{return await updateListing(request);}catch(error){return NextResponse.json({statusx:'SAVE_FAILED',message:error instanceof ContentConflict?error.message:'The product could not be saved. Reload and retry; no partial listing was saved.'},{status:error instanceof ContentConflict || (error as {code?:string}).code==='P2002'?409:400});}}
+ async function activityPOST(request:Request){try{return await updateListing(request);}catch(error){return NextResponse.json({statusx:'SAVE_FAILED',message:error instanceof ContentConflict?error.message:'The product could not be saved. Reload and retry; no partial listing was saved.'},{status:error instanceof ContentConflict || (error as {code?:string}).code==='P2002'?409:400});}}
+
+export const POST = withAdminActivity('/api/crud/store/update', activityPOST);

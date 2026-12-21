@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -6,7 +7,7 @@ import { createUniqueInvoiceNumber, generatePid, toMoneyInput } from '@/app/api/
 import { getCartonRequest, parseJson, type CartonLine } from '@/lib/wholesaleCartonRequests';
 import { validAdminOrigin } from '@/lib/wholesaleCartonOrigin';
 
-export async function POST(request:Request,context:{params:Promise<{id:string}>}){
+ async function activityPOST(request:Request,context:{params:Promise<{id:string}>}){
  if(!validAdminOrigin(request))return NextResponse.json({message:'Please reload the admin page and try again.'},{status:403});
  const access=await requireAdminServiceAccess('invoicing','edit');if(!access.ok)return access.response;
  const storeAccess=await requireAdminServiceAccess('store_mgt','edit');if(!storeAccess.ok)return storeAccess.response;
@@ -46,7 +47,7 @@ export async function POST(request:Request,context:{params:Promise<{id:string}>}
  }catch(error){console.error('Wholesale invoice creation failed',error);return NextResponse.json({message:error instanceof Error?error.message:'Could not create invoice.'},{status:503})}
 }
 
-export async function DELETE(request:Request,context:{params:Promise<{id:string}>}){
+ async function activityDELETE(request:Request,context:{params:Promise<{id:string}>}){
  if(!validAdminOrigin(request))return NextResponse.json({message:'Please reload the admin page and try again.'},{status:403});
  const access=await requireAdminServiceAccess('invoicing','edit');if(!access.ok)return access.response;
  const storeAccess=await requireAdminServiceAccess('store_mgt','edit');if(!storeAccess.ok)return storeAccess.response;
@@ -67,3 +68,6 @@ export async function DELETE(request:Request,context:{params:Promise<{id:string}
   return NextResponse.json({message:'Unissued invoice draft voided. Prepare and send a revised quote for customer approval.'});
  }catch(error){return NextResponse.json({message:error instanceof Error?error.message:'Could not void invoice draft.'},{status:409})}
 }
+
+export const POST = withAdminActivity('/api/wholesale-cartons/[id]/invoice', activityPOST);
+export const DELETE = withAdminActivity('/api/wholesale-cartons/[id]/invoice', activityDELETE);

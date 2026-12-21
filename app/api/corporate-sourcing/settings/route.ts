@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/lib/activity/route';
 import { NextResponse } from 'next/server';
 
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
@@ -12,7 +13,7 @@ export async function GET() {
   return NextResponse.json({ success: true, data: await getCorporateSourcingPricing() });
 }
 
-export async function PATCH(request: Request) {
+ async function activityPATCH(request: Request) {
   const access = await requireAdminServiceAccess('corporate_gifts', 'edit');
   if (!access.ok) return access.response;
   const body = await request.json().catch(() => ({}));
@@ -24,3 +25,5 @@ export async function PATCH(request: Request) {
   const data = await updateCorporateSourcingPricing(priceNaira, priceUsdCents);
   return NextResponse.json({ success: true, data });
 }
+
+export const PATCH = withAdminActivity('/api/corporate-sourcing/settings', activityPATCH);

@@ -133,6 +133,7 @@ const store: MenuItem[] = [
       { title: "Wholesale Phones", path: "/dashboard/store/wholesale" },
       { title: "Add Products", path: "/dashboard/store/add" },
       { title: "Store Orders", path: "/dashboard/store-sales" },
+      { title: "NCC IMEI export", path: "/dashboard/store/ncc-export" },
     ],
   },
 ];
@@ -285,9 +286,7 @@ export function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
   const visibleMarketing = marketing.filter((item) =>
     item.serviceKey ? canAccess(item.serviceKey) : isSuperAdmin,
   );
-  const visibleSystemSettings = systemSettings.filter((item) =>
-    canAccess(item.serviceKey),
-  );
+  const visibleSystemSettings = [...systemSettings.filter((item) => canAccess(item.serviceKey)), ...(isSuperAdmin ? [{ title: "Activity Log", icon: ShieldCheck, path: "/dashboard/admin/activity" }] : [])];
 
   // Handle responsive behavior
   useEffect(() => {
