@@ -21,10 +21,6 @@
       "schedule": "0 * * * *"
     },
     {
-      "path": "/api/cron/affiliate-commission-release",
-      "schedule": "17 * * * *"
-    },
-    {
       "path": "/api/cron/vehicle-notifications",
       "schedule": "*/5 * * * *"
     },

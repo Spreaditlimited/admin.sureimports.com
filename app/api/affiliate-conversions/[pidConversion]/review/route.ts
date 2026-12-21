@@ -1,5 +1,5 @@
 import { after, NextResponse } from 'next/server';
-import { requireAffiliatePayoutAdmin, trustedAdminRequest } from '@/lib/affiliate/adminAuth';
+import { requireAffiliateAdmin, trustedAdminRequest } from '@/lib/affiliate/adminAuth';
 import { reviewAffiliateConversion } from '@/lib/affiliate/payoutOperations';
 import { sendAffiliateAccountNotification } from '@/lib/affiliate/emailNotifications';
 
@@ -7,13 +7,14 @@ export const runtime = 'nodejs';
 
 export async function POST(request: Request, context: { params: Promise<{ pidConversion: string }> }) {
   if (!trustedAdminRequest(request)) return NextResponse.json({ message: 'Request not allowed.' }, { status: 403 });
-  if (!(await requireAffiliatePayoutAdmin())) return NextResponse.json({ message: 'Unauthorized.' }, { status: 401 });
+  if (!(await requireAffiliateAdmin('edit'))) return NextResponse.json({ message: 'Unauthorized.' }, { status: 401 });
   const { pidConversion } = await context.params;
   const body = await request.json().catch(() => ({}));
   const decision = String(body.decision || '').toUpperCase();
-  if (!['AVAILABLE', 'VOIDED'].includes(decision)) return NextResponse.json({ message: 'Invalid review decision.' }, { status: 400 });
+  if (!['RECHECK', 'VOIDED'].includes(decision)) return NextResponse.json({ message: 'Invalid review decision.' }, { status: 400 });
   try {
-    const conversion = await reviewAffiliateConversion(pidConversion, decision as 'AVAILABLE' | 'VOIDED');
+    const conversion = await reviewAffiliateConversion(pidConversion, decision as 'RECHECK' | 'VOIDED');
+    if(decision==='RECHECK')return NextResponse.json({status:'PENDING',message:'Queued for the automatic safety checks. The 14-day period still applies.'},{status:202});
     after(() => sendAffiliateAccountNotification({
       affiliateId: conversion.affiliateId,
       eventKey: `commission:${decision.toLowerCase()}:${conversion.pidConversion}`,

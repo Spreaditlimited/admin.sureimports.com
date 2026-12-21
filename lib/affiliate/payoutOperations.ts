@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { assertRefundsReconciled, assertNoUnreservedRefundDeductions } from '@/lib/refunds/payout-guard';
 import 'server-only';
 
@@ -448,14 +449,21 @@ export async function listAffiliatePayoutOperations() {
   });
 }
 
-export async function listAffiliateConversionsForReview() {
+export async function listAffiliateConversionsForReview(reference?:string) {
+  const priority=reference?[]:await prisma.$queryRaw<Array<{id:number}>>`SELECT c.id FROM affiliate_conversions c LEFT JOIN affiliate_release_checks r ON r.conversionId=c.id WHERE c.status IN ('PENDING','AVAILABLE','VOIDED') ORDER BY CASE WHEN c.status='PENDING' AND r.outcome='HELD' THEN 0 WHEN c.status='PENDING' THEN 1 ELSE 2 END,c.createdAt DESC,c.id DESC LIMIT 100`;
   const conversions = await prisma.affiliate_conversions.findMany({
-    where: { status: { in: ['PENDING', 'AVAILABLE', 'VOIDED'] } },
+    where: reference?{pidConversion:reference}:{id:{in:priority.map(row=>row.id)}},
     include: { affiliate: true, service: true, payoutItem: true },
     orderBy: { createdAt: 'desc' },
     take: 100,
   });
+  const checks = conversions.length ? await prisma.$queryRaw<Array<{conversionId:number;reason:string|null}>>(Prisma.sql`SELECT conversionId,reason FROM affiliate_release_checks WHERE conversionId IN (${Prisma.join(conversions.map(row=>row.id))})`) : [];
+  const holds=new Map(checks.map(row=>[row.conversionId,row.reason]));
+  const ranks=new Map(priority.map((row,index)=>[row.id,index]));
+  if(!reference)conversions.sort((a,b)=>(ranks.get(a.id)??100)-(ranks.get(b.id)??100));
   return conversions.map((conversion) => ({
+    releaseAt: conversion.releaseAt,
+    holdReason: holds.get(conversion.id) || null,
     pidConversion: conversion.pidConversion,
     affiliate: `${decryptAffiliateValue(conversion.affiliate.firstNameCiphertext)} ${decryptAffiliateValue(conversion.affiliate.lastNameCiphertext)}`.trim(),
     referralCode: conversion.affiliate.referralCode,
@@ -472,33 +480,21 @@ export async function listAffiliateConversionsForReview() {
   }));
 }
 
-export async function reviewAffiliateConversion(
-  pidConversion: string,
-  decision: 'AVAILABLE' | 'VOIDED',
-) {
-  const conversion = await prisma.affiliate_conversions.findUnique({
-    where: { pidConversion },
-    include: { payoutItem: true, service: { select: { displayName: true } } },
+export async function reviewAffiliateConversion(pidConversion:string,decision:'RECHECK'|'VOIDED') {
+  return prisma.$transaction(async tx=>{
+    await tx.$queryRaw`SELECT id FROM affiliate_conversions WHERE pidConversion=${pidConversion} FOR UPDATE`;
+    const c=await tx.affiliate_conversions.findUnique({where:{pidConversion},include:{payoutItem:true,service:{select:{displayName:true}}}});
+    if(!c)throw Error('Commission was not found.');
+    if(c.payoutItem)throw Error('A commission reserved for payout cannot be changed.');
+    if(decision==='RECHECK'){
+      if(c.status!=='PENDING')throw Error('Only pending commissions can be rechecked.');
+      await tx.$executeRaw`INSERT INTO affiliate_release_checks (conversionId,outcome,reason,nextCheckAt) VALUES (${c.id},'RETRY',NULL,NOW(3)) ON DUPLICATE KEY UPDATE nextCheckAt=NOW(3)`;
+      return {...c,serviceName:c.service.displayName};
+    }
+    if(!['PENDING','AVAILABLE'].includes(c.status))throw Error('This commission cannot be voided.');
+    const changed=await tx.affiliate_conversions.updateMany({where:{id:c.id,status:c.status,payoutItem:{is:null}},data:{status:'VOIDED',voidedAt:new Date(),reversedFromStatus:c.status,reversalReason:'Commission was voided during administrator review.',reversalReference:`admin-review:${pidConversion}`}});
+    if(changed.count!==1)throw Error('Commission changed. Refresh and try again.');
+    const updated=await tx.affiliate_conversions.findUniqueOrThrow({where:{id:c.id}});
+    return {...updated,serviceName:c.service.displayName};
   });
-  if (!conversion) throw new Error('Commission was not found.');
-  if (conversion.payoutItem) throw new Error('A commission reserved for payout cannot be changed.');
-  if (decision === 'AVAILABLE' && conversion.status !== 'PENDING') {
-    throw new Error('Only pending commissions can be approved.');
-  }
-  if (decision === 'VOIDED' && !['PENDING', 'AVAILABLE'].includes(conversion.status)) {
-    throw new Error('This commission cannot be voided.');
-  }
-  const updated = await prisma.affiliate_conversions.update({
-    where: { id: conversion.id },
-    data: decision === 'AVAILABLE'
-      ? { status: 'AVAILABLE', approvedAt: new Date(), availableAt: new Date(), voidedAt: null }
-      : {
-          status: 'VOIDED',
-          voidedAt: new Date(),
-          reversedFromStatus: conversion.status,
-          reversalReason: 'Commission was voided during administrator review.',
-          reversalReference: `admin-review:${pidConversion}`,
-        },
-  });
-  return { ...updated, serviceName: conversion.service.displayName };
 }

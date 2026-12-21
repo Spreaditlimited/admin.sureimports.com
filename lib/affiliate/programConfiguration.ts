@@ -76,6 +76,7 @@ function normalizeInput(input: AffiliateProgramServiceInput, creating: boolean) 
     throw new Error('Review period must be between 0 and 365 days.');
   }
 
+  if (['BUY_FROM_CHINESE_WEBSITES','SUPPLIER_REPORTS','PHONES_AND_LAPTOPS','SUPPLIER_INTELLIGENCE','SUPPLIER_VERIFICATION','SHIP_WITH_US','LINESCOUT_SOURCING'].includes(serviceKey) && (approvalMode!=='AUTOMATIC'||reviewPeriodDays!==14)) throw new Error('These services release eligible commissions automatically after 14 days.');
   const percentageRate = commissionType === 'PERCENTAGE'
     ? decimal(input.percentageRate, 'Percentage rate', 100)
     : null;
@@ -85,6 +86,7 @@ function normalizeInput(input: AffiliateProgramServiceInput, creating: boolean) 
     const raw = rawRates.find((rate) => clean(rate.currency, 3).toUpperCase() === currency);
     if (!raw) continue;
     const rateActive = boolean(raw.active);
+    if(serviceKey==='PHONES_AND_LAPTOPS'&&currency!=='NGN'&&rateActive)throw new Error('Retail gadget commissions are NGN only.');
     rates.push({
       currency,
       fixedAmount: rateActive ? decimal(raw.fixedAmount, `${currency} fixed commission`, 1_000_000_000) : null,
@@ -271,9 +273,9 @@ export async function createAffiliateProgramService(input: AffiliateProgramServi
 }
 
 export async function updateAffiliateProgramService(pidService: string, input: AffiliateProgramServiceInput, actor: string) {
-  const normalized = normalizeInput(input, false);
-  const existing = await prisma.affiliate_program_services.findUnique({ where: { pidService }, select: { id: true } });
+  const existing = await prisma.affiliate_program_services.findUnique({ where: { pidService }, select: { id: true, serviceKey:true } });
   if (!existing) throw new Error('Affiliate service was not found.');
+  const normalized = normalizeInput({...input,serviceKey:existing.serviceKey}, false);
   await prisma.$transaction(async (tx) => {
     await tx.affiliate_program_services.update({
       where: { pidService },

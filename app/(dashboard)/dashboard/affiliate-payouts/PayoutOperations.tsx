@@ -32,6 +32,8 @@ type Conversion = {
   status: string;
   createdAt: string | Date;
   lockedToPayout: boolean;
+  releaseAt: string | Date | null;
+  holdReason: string | null;
 };
 
 const money = (amount: number, currency: string) =>
@@ -92,7 +94,7 @@ export function CommissionReview({ conversions }: { conversions: Conversion[] })
   const router = useRouter();
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
-  async function review(pidConversion: string, decision: 'AVAILABLE' | 'VOIDED') {
+  async function review(pidConversion: string, decision: 'RECHECK' | 'VOIDED') {
     setBusy(`${pidConversion}:${decision}`); setError('');
     try {
       const response = await fetch(`/api/affiliate-conversions/${encodeURIComponent(pidConversion)}/review`, {
@@ -106,10 +108,10 @@ export function CommissionReview({ conversions }: { conversions: Conversion[] })
     } finally { setBusy(''); }
   }
   return <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-    <header className="border-b border-border bg-muted/20 p-6"><h2 className="text-xl font-black">Commission review</h2><p className="mt-1 text-sm text-muted-foreground">Confirm eligible commissions before affiliates can request payout.</p></header>
+    <header className="border-b border-border bg-muted/20 p-6"><h2 className="text-xl font-black">Commission review</h2><p className="mt-1 text-sm text-muted-foreground">Eligible commissions become available automatically after 14 days. Investigate held entries; routine approval is not required.</p></header>
     {error ? <div className="border-b border-destructive/20 bg-destructive/10 px-6 py-4 text-sm font-semibold text-destructive">{error}</div> : null}
     <div className="overflow-x-auto"><table className="w-full min-w-[76rem] text-left text-sm"><thead className="border-b border-border bg-muted/30 text-[10px] font-bold uppercase tracking-widest text-muted-foreground"><tr><th className="px-5 py-4">Commission</th><th className="px-5 py-4">Affiliate</th><th className="px-5 py-4">Service</th><th className="px-5 py-4">Eligible payment</th><th className="px-5 py-4">Commission</th><th className="px-5 py-4">Status</th><th className="px-5 py-4">Review</th></tr></thead>
-      <tbody className="divide-y divide-border">{conversions.length ? conversions.map((item) => <tr key={item.pidConversion}><td className="px-5 py-4"><strong className="font-mono text-xs">{item.pidConversion}</strong><p className="mt-1 text-xs text-muted-foreground">{new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(item.createdAt))}</p></td><td className="px-5 py-4"><strong>{item.affiliate}</strong><p className="mt-1 font-mono text-xs text-muted-foreground">{item.referralCode}</p></td><td className="px-5 py-4"><strong>{item.service}</strong><p className="mt-1 max-w-52 truncate text-xs text-muted-foreground">{item.orderReference}</p></td><td className="px-5 py-4">{money(item.eligibleAmount, item.paymentCurrency)}</td><td className="px-5 py-4 font-bold">{money(item.commissionAmount, item.commissionCurrency)}</td><td className="px-5 py-4"><span className="rounded-md bg-muted px-2 py-1 text-[10px] font-bold uppercase">{item.status}</span></td><td className="px-5 py-4"><div className="flex gap-2">{item.status === 'PENDING' ? <button className="rounded-md bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50" disabled={Boolean(busy)} onClick={() => review(item.pidConversion, 'AVAILABLE')}>Approve</button> : null}{['PENDING', 'AVAILABLE'].includes(item.status) && !item.lockedToPayout ? <button className="rounded-md border border-destructive/30 px-3 py-2 text-xs font-bold text-destructive disabled:opacity-50" disabled={Boolean(busy)} onClick={() => review(item.pidConversion, 'VOIDED')}>Void</button> : null}</div></td></tr>) : <tr><td colSpan={7} className="px-6 py-16 text-center text-muted-foreground">No commissions awaiting review.</td></tr>}</tbody>
+      <tbody className="divide-y divide-border">{conversions.length ? conversions.map((item) => <tr key={item.pidConversion}><td className="px-5 py-4"><strong className="font-mono text-xs">{item.pidConversion}</strong><p className="mt-1 text-xs text-muted-foreground">{new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(item.createdAt))}</p></td><td className="px-5 py-4"><strong>{item.affiliate}</strong><p className="mt-1 font-mono text-xs text-muted-foreground">{item.referralCode}</p></td><td className="px-5 py-4"><strong>{item.service}</strong><p className="mt-1 max-w-52 truncate text-xs text-muted-foreground">{item.orderReference}</p></td><td className="px-5 py-4">{money(item.eligibleAmount, item.paymentCurrency)}</td><td className="px-5 py-4 font-bold">{money(item.commissionAmount, item.commissionCurrency)}</td><td className="px-5 py-4"><span className="rounded-md bg-muted px-2 py-1 text-[10px] font-bold uppercase">{item.status}</span>{item.status==='PENDING'&&item.holdReason?<p className="mt-2 max-w-xs text-xs text-amber-700 dark:text-amber-300">Held: {item.holdReason.toLowerCase().replaceAll('_',' ')}</p>:item.status==='PENDING'&&item.releaseAt?<p className="mt-2 text-xs text-muted-foreground">Due {new Intl.DateTimeFormat('en-GB',{dateStyle:'medium'}).format(new Date(item.releaseAt))}</p>:null}</td><td className="px-5 py-4"><div className="flex gap-2">{item.status === 'PENDING' ? <button className="rounded-md bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50" disabled={Boolean(busy)} onClick={() => review(item.pidConversion, 'RECHECK')}>Recheck</button> : null}{['PENDING', 'AVAILABLE'].includes(item.status) && !item.lockedToPayout ? <button className="rounded-md border border-destructive/30 px-3 py-2 text-xs font-bold text-destructive disabled:opacity-50" disabled={Boolean(busy)} onClick={() => review(item.pidConversion, 'VOIDED')}>Void</button> : null}</div></td></tr>) : <tr><td colSpan={7} className="px-6 py-16 text-center text-muted-foreground">No commissions awaiting review.</td></tr>}</tbody>
     </table></div>
   </section>;
 }

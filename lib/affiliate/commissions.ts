@@ -74,6 +74,7 @@ export async function recordProcurementAffiliateConversion(
       eligibleAmount,
       commissionCurrency: currency,
       commissionAmount,
+      commissionRate: service.percentageRate,
       status: 'PENDING',
       releaseMode,
       releaseAt,

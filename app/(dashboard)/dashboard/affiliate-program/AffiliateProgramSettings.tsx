@@ -21,10 +21,12 @@ const field = 'h-11 rounded-lg border border-input bg-background px-3 text-sm fo
 
 function ServiceEditor({ service, onDone }: { service?: ProgramService; onDone: () => void }) {
   const router = useRouter();
+  const automaticPolicy=Boolean(service&&['BUY_FROM_CHINESE_WEBSITES','SUPPLIER_REPORTS','PHONES_AND_LAPTOPS','SUPPLIER_INTELLIGENCE','SUPPLIER_VERIFICATION','SHIP_WITH_US','LINESCOUT_SOURCING'].includes(service.serviceKey));
+  const gadgets=service?.serviceKey==='PHONES_AND_LAPTOPS';
   const [commissionType, setCommissionType] = useState(service?.commissionType || 'FIXED');
   const [active, setActive] = useState(service?.active ?? true);
   const [recurring, setRecurring] = useState(service?.recurring ?? false);
-  const [approvalMode, setApprovalMode] = useState(service?.approvalMode || 'MANUAL');
+  const [approvalMode, setApprovalMode] = useState(automaticPolicy?'AUTOMATIC':service?.approvalMode || 'MANUAL');
   const [ngnActive, setNgnActive] = useState(rateFor(service, 'NGN')?.active ?? true);
   const [usdActive, setUsdActive] = useState(rateFor(service, 'USD')?.active ?? false);
   const [busy, setBusy] = useState(false);
@@ -44,7 +46,7 @@ function ServiceEditor({ service, onDone }: { service?: ProgramService; onDone: 
       commissionType, percentageRate: form.get('percentageRate'), eligibleAmountBasis: form.get('eligibleAmountBasis'),
       recurring, approvalMode, reviewPeriodDays: form.get('reviewPeriodDays'),
       exclusionNotes: form.get('exclusionNotes'), active, sortOrder: form.get('sortOrder'),
-      rates: [{ currency: 'NGN', fixedAmount: form.get('ngnAmount'), active: ngnActive }, { currency: 'USD', fixedAmount: form.get('usdAmount'), active: usdActive }],
+      rates: [{ currency: 'NGN', fixedAmount: form.get('ngnAmount'), active: ngnActive }, { currency: 'USD', fixedAmount: form.get('usdAmount'), active: gadgets?false:usdActive }],
       unitRates,
       eventRules,
     };
@@ -69,12 +71,12 @@ function ServiceEditor({ service, onDone }: { service?: ProgramService; onDone: 
       <label className="grid gap-2 text-xs font-bold"><span>Eligible amount basis</span><input name="eligibleAmountBasis" defaultValue={service?.eligibleAmountBasis || 'QUALIFYING_PAYMENT'} required placeholder="QUALIFYING_PAYMENT" className={`${field} font-mono text-xs font-bold uppercase`} /></label>
       {commissionType === 'PERCENTAGE' ? <label className="grid gap-2 text-xs font-bold"><span>Percentage rate</span><div className="relative"><input name="percentageRate" type="number" min="0.0001" max="100" step="0.0001" defaultValue={service?.percentageRate ?? ''} required className={`${field} w-full pr-10 font-bold`} /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">%</span></div></label> : commissionType === 'FIXED' ? <>
         <RateField currency="NGN" active={ngnActive} setActive={setNgnActive} defaultAmount={rateFor(service, 'NGN')?.fixedAmount} />
-        <RateField currency="USD" active={usdActive} setActive={setUsdActive} defaultAmount={rateFor(service, 'USD')?.fixedAmount} />
+        {gadgets?<p className="self-end rounded-lg border border-border bg-muted/20 p-3 text-xs text-muted-foreground">Gadgets are Nigeria retail purchases. Commission is paid in NGN only.</p>:<RateField currency="USD" active={usdActive} setActive={setUsdActive} defaultAmount={rateFor(service, 'USD')?.fixedAmount} />}
       </> : <UnitRateEditor rates={unitRates} onChange={setUnitRates} />}
       {(eventRules.length > 0 || service?.serviceKey === 'LINESCOUT_SOURCING') ? <EventRuleEditor rules={eventRules} onChange={setEventRules} /> : null}
       <label className="grid gap-2 text-xs font-bold"><span>Display order</span><input name="sortOrder" type="number" min="0" max="10000" step="1" defaultValue={service?.sortOrder ?? 0} className={field} /></label>
-      <fieldset className="grid gap-2"><legend className="mb-2 text-xs font-bold">Commission release</legend><div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1"><button type="button" onClick={() => setApprovalMode('MANUAL')} className={`rounded-md px-3 py-2.5 text-xs font-bold ${approvalMode === 'MANUAL' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'}`}>Manual review</button><button type="button" onClick={() => setApprovalMode('AUTOMATIC')} className={`rounded-md px-3 py-2.5 text-xs font-bold ${approvalMode === 'AUTOMATIC' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'}`}>Automatic</button></div></fieldset>
-      <label className="grid gap-2 text-xs font-bold"><span>Review period (days)</span><input name="reviewPeriodDays" type="number" min="0" max="365" step="1" defaultValue={service?.reviewPeriodDays ?? 14} required className={field} /><small className="font-medium leading-relaxed text-muted-foreground">Automatic commissions become available after this many complete days. Manual review is never auto-released.</small></label>
+      <fieldset className="grid gap-2"><legend className="mb-2 text-xs font-bold">Commission release</legend><div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1"><button type="button" disabled={automaticPolicy} onClick={() => setApprovalMode('MANUAL')} className={`rounded-md px-3 py-2.5 text-xs font-bold ${approvalMode === 'MANUAL' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'}`}>Manual review</button><button type="button" onClick={() => setApprovalMode('AUTOMATIC')} className={`rounded-md px-3 py-2.5 text-xs font-bold ${approvalMode === 'AUTOMATIC' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'}`}>Automatic</button></div></fieldset>
+      <label className="grid gap-2 text-xs font-bold"><span>Review period (days)</span><input name="reviewPeriodDays" type="number" min="0" max="365" step="1" defaultValue={automaticPolicy?14:service?.reviewPeriodDays ?? 14} readOnly={automaticPolicy} required className={field} /><small className="font-medium leading-relaxed text-muted-foreground">Eligible commissions become available after 14 complete days and the automatic safety checks. Held entries remain pending for investigation.</small></label>
       <label className="grid gap-2 text-xs font-bold lg:col-span-2"><span>Exclusions and qualification notes</span><textarea name="exclusionNotes" defaultValue={service?.exclusionNotes || ''} rows={3} placeholder="State costs or conditions that do not earn commission." className="rounded-lg border border-input bg-background p-3 text-sm font-medium outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" /></label>
     </div>
     <div className="mt-5 flex flex-wrap items-center gap-5 border-t border-border pt-5">
