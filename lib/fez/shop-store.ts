@@ -395,7 +395,7 @@ export function shopDeliveryStore(
           } else if (action === "book") {
             if (!canBook)
               throw new ShopDeliveryError(
-                "Payment management permission is required to approve the courier charge.",
+                "Deliveries or Dashboard & Payments management access is required to approve the courier charge.",
                 403,
               );
             if (!shopBookingEnabled(source))

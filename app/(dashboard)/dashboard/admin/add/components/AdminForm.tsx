@@ -207,7 +207,7 @@ const Page = () => {
                     </h3>
                 </div>
                 <div className="p-6">
-<p className="mb-4 text-sm text-muted-foreground">Selected features allow viewing and managing that area. Deliveries is assigned separately from Shipping Only. Linked orders also require their service access; approving courier charges requires Dashboard & Payments. Refunds must be selected separately from Payout Requests. Partner management (applications, wallets and country policies) and Marketing are reserved for super admins.</p>
+<p className="mb-4 text-sm text-muted-foreground">Selected features allow viewing and managing that area. Deliveries is assigned separately from Shipping Only. Linked orders also require their service access; Deliveries management access includes approving courier charges. Dashboard & Payments can also approve charges for orders they can manage. Refunds must be selected separately from Payout Requests. Partner management (applications, wallets and country policies) and Marketing are reserved for super admins.</p>
                     <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-4 rounded-lg border border-dashed border-border transition-opacity ${authorizationLevel === 'L1' ? 'opacity-40 pointer-events-none' : 'opacity-100'}`}>
                         {SERVICE_OPTIONS.map((service) => (
                             <label key={service.key} className="flex items-center gap-3 p-3 bg-muted/30 border border-border rounded-md hover:bg-muted transition-colors cursor-pointer group">

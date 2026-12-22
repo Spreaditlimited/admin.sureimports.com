@@ -7,6 +7,13 @@ import { shopDeliveryStore } from "@/lib/fez/shop-store";
 import { ShopDeliveryError } from "@/lib/fez/shop-policy";
 import { kickFezJob } from "@/lib/fez/http";
 export const maxDuration = 60;
+// Delivery operators can approve courier charges without wider payment access.
+async function canApproveCourierCharge() {
+  const deliveries = await requireAdminServiceAccess("deliveries", "edit");
+  if (deliveries.ok) return true;
+  const payments = await requireAdminServiceAccess("dashboard", "edit");
+  return payments.ok;
+}
 const headers = { "Cache-Control": "private, no-store" };
 const store = shopDeliveryStore(prisma);
 function failure(e: unknown) {
@@ -88,7 +95,7 @@ export async function GET(request: Request) {
     }
     const data = await store.read(orderId);
     const edit = await requireAdminServiceAccess(service, "edit"),
-      finance = await requireAdminServiceAccess("dashboard", "edit");
+      canApproveCharge = await canApproveCourierCharge();
     const linkedEdit = linkedService
       ? await requireAdminServiceAccess(linkedService, "edit")
       : null;
@@ -97,7 +104,7 @@ export async function GET(request: Request) {
       {
         ...data,
         canEdit,
-        canBook: canEdit && finance.ok,
+        canBook: canEdit && canApproveCharge,
         ...(q.get("configuration") === "1"
           ? { configuration: await configuration() }
           : {}),
@@ -163,14 +170,12 @@ async function activityPOST(request: Request) {
         if (!linkedAccess.ok) return linkedAccess.response;
       }
     }
-    const finance =
-      body.action === "book"
-        ? await requireAdminServiceAccess("dashboard", "edit")
-        : null;
+    const canApproveCharge =
+      body.action === "book" ? await canApproveCourierCharge() : false;
     const result = await store.change(
       body.orderId,
       access.admin.pidUser,
-      !!finance?.ok,
+      canApproveCharge,
       body,
     );
     describeActivity({

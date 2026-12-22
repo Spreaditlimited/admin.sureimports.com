@@ -471,7 +471,7 @@ export default function ShopFezPanel({
                   {j.status === "QUOTED" && !data.canBook && (
                     <p className="text-sm text-muted-foreground">
                       An admin with delivery editing and Dashboard &amp;
-                      Payments edit access must approve the courier charge.
+                      Deliveries or Dashboard & Payments management access is required to approve the courier charge.
                     </p>
                   )}
                   {j.status === "QUOTED" && data.canBook && (
