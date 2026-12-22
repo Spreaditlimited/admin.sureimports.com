@@ -32,18 +32,36 @@ export async function GET() {
         createdAt: Date;
       }[]
     >(
-      Prisma.sql`SELECT reference orderId,relatedReference,'GENERAL' kind,createdAt FROM fez_deliveries WHERE ${general.ok ? 1 : 0}=1 AND (sourceType IS NULL OR (sourceType='SHIPPING_ONLY' AND ${shipping.ok ? 1 : 0}=1) OR (sourceType='PROCUREMENT' AND ${procurement.ok ? 1 : 0}=1)) UNION ALL SELECT orderId,NULL relatedReference,'STORE' kind,MAX(createdAt) createdAt FROM shop_fez_jobs WHERE ${store.ok ? 1 : 0}=1 AND orderId NOT LIKE 'DELIVERY-%' GROUP BY orderId ORDER BY createdAt DESC LIMIT 50`,
+      Prisma.sql`SELECT reference orderId,relatedReference,'GENERAL' kind,createdAt,sourceType,sourceId FROM fez_deliveries WHERE ${general.ok ? 1 : 0}=1 AND (sourceType IS NULL OR (sourceType='SHIPPING_ONLY' AND ${shipping.ok ? 1 : 0}=1) OR (sourceType='PROCUREMENT' AND ${procurement.ok ? 1 : 0}=1)) UNION ALL SELECT orderId,NULL relatedReference,'STORE' kind,MAX(createdAt) createdAt,'STORE' sourceType,orderId sourceId FROM shop_fez_jobs WHERE ${store.ok ? 1 : 0}=1 AND orderId NOT LIKE 'DELIVERY-%' GROUP BY orderId ORDER BY createdAt DESC LIMIT 50`,
     );
     const jobs = rows.length
       ? await prisma.$queryRaw<any[]>(
-          Prisma.sql`SELECT j.orderId,j.status,j.quoteExpiresAt,j.trackingId,j.providerStatus FROM shop_fez_jobs j WHERE j.orderId IN (${Prisma.join(rows.map((r) => r.orderId))}) AND NOT EXISTS (SELECT 1 FROM shop_fez_jobs newer WHERE newer.orderId=j.orderId AND (newer.createdAt>j.createdAt OR (newer.createdAt=j.createdAt AND newer.id>j.id)))`,
+          Prisma.sql`SELECT j.orderId,j.status,j.quoteExpiresAt,j.trackingId,j.providerStatus,j.quoteTotalMinor,JSON_UNQUOTE(JSON_EXTRACT(j.input,'$.recipient.name')) recipientName,JSON_UNQUOTE(JSON_EXTRACT(j.input,'$.recipient.city')) recipientCity,JSON_UNQUOTE(JSON_EXTRACT(j.input,'$.recipient.state')) recipientState,JSON_UNQUOTE(JSON_EXTRACT(j.input,'$.description')) description FROM shop_fez_jobs j WHERE j.orderId IN (${Prisma.join(rows.map((r) => r.orderId))}) AND NOT EXISTS (SELECT 1 FROM shop_fez_jobs newer WHERE newer.orderId=j.orderId AND (newer.createdAt>j.createdAt OR (newer.createdAt=j.createdAt AND newer.id>j.id)))`,
         )
       : [];
     const latest = new Map(jobs.map((j) => [j.orderId, j]));
     const edit = await requireAdminServiceAccess("deliveries", "edit");
     return Response.json(
       {
-        deliveries: rows.map((r) => ({ ...r, ...latest.get(r.orderId) })),
+        deliveries: rows.map((r) => {
+          const job = latest.get(r.orderId);
+          const text = (value: unknown) =>
+            typeof value === "string" && value !== "null" && value.trim()
+              ? value.trim()
+              : null;
+          return {
+            ...r,
+            ...job,
+            recipientName: text(job?.recipientName),
+            destination:
+              [text(job?.recipientCity), text(job?.recipientState)]
+                .filter(Boolean)
+                .join(", ") || null,
+            description: text(job?.description),
+            quoteTotalMinor:
+              job?.quoteTotalMinor == null ? null : Number(job.quoteTotalMinor),
+          };
+        }),
         canCreate: edit.ok,
       },
       { headers },

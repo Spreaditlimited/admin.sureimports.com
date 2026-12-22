@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { shopStatusLabel } from "@/lib/shop/order-status";
 import { getShippingOnlyStatusLabel } from "@/lib/shippingOnlyStatus";
-import { FileText, Truck, Search } from "lucide-react";
+import { FileText, Truck, Check } from "lucide-react";
+import { AdminSearchInput } from "@/components/search/AdminSearchInput";
 import { adminButtons } from "@/lib/ui/admin-buttons";
 type Order = {
   id: string;
@@ -68,10 +69,10 @@ export default function DeliveryBookingStart({
   return (
     <section className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
       <div>
-        <h2 className="text-base font-semibold">Arrange a delivery</h2>
+        <h2 className="text-base font-semibold">What are we delivering?</h2>
         <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-          Start with a parcel, or choose an existing order to bring its saved
-          details into the booking.
+          Choose how to start. You will review the addresses and parcel details
+          before requesting a quote.
         </p>
       </div>
       <div className="grid max-w-3xl gap-3 sm:grid-cols-2">
@@ -88,7 +89,7 @@ export default function DeliveryBookingStart({
             className={cn(
               adminButtons.outline,
               "justify-start gap-3 px-4 py-4 text-left",
-              mode === value ? "ring-1 ring-primary" : "",
+              mode === value ? "bg-muted" : "",
             )}
           >
             {value === "DIRECT" ? (
@@ -106,6 +107,12 @@ export default function DeliveryBookingStart({
                   : "Shipping only, procurement or shop."}
               </span>
             </span>
+            {mode === value && (
+              <Check
+                className="ml-auto h-4 w-4 shrink-0 text-primary"
+                aria-hidden="true"
+              />
+            )}
           </button>
         ))}
       </div>
@@ -156,19 +163,18 @@ export default function DeliveryBookingStart({
             </label>
             <label className="space-y-1.5 text-sm">
               <span>Find an order</span>
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                <input
-                  maxLength={80}
-                  value={query}
-                  onChange={(e) => {
-                    setQuery(e.target.value);
-                    setSelected(null);
-                  }}
-                  placeholder="Order reference, customer name or item"
-                  className="w-full rounded-lg border border-border bg-background py-2 pl-9 pr-3"
-                />
-              </div>
+              <AdminSearchInput
+                compact
+                showAction={false}
+                maxLength={80}
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setSelected(null);
+                }}
+                placeholder="Order reference, customer name or item"
+                aria-label="Find an order for delivery"
+              />
             </label>
           </div>
           {error && (

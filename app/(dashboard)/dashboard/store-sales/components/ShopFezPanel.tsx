@@ -1,5 +1,20 @@
 "use client";
 import FezTrackingDetails from "./FezTrackingDetails";
+import DeliveryProgress from "@/components/deliveries/DeliveryProgress";
+export type DeliveryPanelSummary = {
+  orderId: string;
+  kind: string;
+  relatedReference: string | null;
+  sourceType: string | null;
+  recipientName: string | null;
+  destination: string | null;
+  description: string | null;
+  status: string | null;
+  providerStatus: string | null;
+  trackingId: string | null;
+  quoteExpiresAt: string | null;
+  quoteTotalMinor: number | null;
+};
 import { adminButtons } from "@/lib/ui/admin-buttons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Truck, RefreshCw, PackageCheck } from "lucide-react";
@@ -98,7 +113,7 @@ function ContactFields({
   return (
     <fieldset
       disabled={disabled}
-      className="space-y-3 rounded-lg border border-border p-3"
+      className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6"
     >
       <legend className="px-1 text-sm font-medium">{label}</legend>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -159,15 +174,19 @@ export default function ShopFezPanel({
   orderId,
   status,
   initialOpen = false,
+  workspace = false,
+  onSummary,
 }: {
   orderId: string;
   status: string;
   initialOpen?: boolean;
+  workspace?: boolean;
+  onSummary?: (summary: DeliveryPanelSummary) => void;
 }) {
   const [data, setData] = useState<Data | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [open, setOpen] = useState(initialOpen),
+    [open, setOpen] = useState(initialOpen || workspace),
     [pickup, setPickup] = useState(empty),
     [recipient, setRecipient] = useState(empty),
     [weight, setWeight] = useState(""),
@@ -284,33 +303,99 @@ export default function ShopFezPanel({
       (data?.kind === "STORE"
         ? data.items.every((i) => i.status === "DELIVERED")
         : status === "DELIVERED");
+  useEffect(() => {
+    if (!data || !onSummary) return;
+    const current = data.jobs.find((job) => job.status !== "CANCELLED");
+    const contact = current?.input.recipient || data.recipient;
+    onSummary({
+      orderId: data.orderId,
+      kind: data.kind || "GENERAL",
+      relatedReference: data.relatedReference || null,
+      sourceType: data.source?.type || (data.kind === "STORE" ? "STORE" : null),
+      recipientName: contact.name || null,
+      destination:
+        [contact.city, contact.state].filter(Boolean).join(", ") || null,
+      description: current?.input.description || data.description || null,
+      status: current?.status || null,
+      providerStatus: current?.providerStatus || null,
+      trackingId: current?.trackingId || null,
+      quoteExpiresAt: current?.quoteExpiresAt || null,
+      quoteTotalMinor: current?.quoteTotalMinor ?? null,
+    });
+  }, [data, onSummary]);
+  const tracking = (job: Job) =>
+    job.trackingUrl ? (
+      <FezTrackingDetails
+        trackingUrl={job.trackingUrl}
+        notificationEmail={
+          job.notificationEmail || job.input.recipient.email || ""
+        }
+        notification={job.notification}
+        canEdit={!!data?.canEdit}
+        busy={busy}
+        onEmail={(email) =>
+          act("email", { jobId: job.id, email, confirmedEmail: true })
+        }
+      />
+    ) : null;
+  async function refreshDetails() {
+    if (acting.current) return;
+    acting.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      acting.current = false;
+      setBusy(false);
+    }
+  }
   return (
-    <section className="space-y-4 rounded-xl border border-border bg-card p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="flex items-center gap-2 text-base font-semibold">
-            <Truck className="h-4 w-4 text-primary" />
-            Fez delivery
-          </h3>
-          <p className="mt-1 max-w-xl text-sm leading-6 text-muted-foreground">
-            Arrange delivery from your Nigeria pickup address to the customer. A
-            quote does not create a shipment.
-          </p>
+    <section
+      className={
+        workspace
+          ? "space-y-6"
+          : "space-y-4 rounded-xl border border-border bg-card p-4"
+      }
+    >
+      {!workspace && (
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="flex items-center gap-2 text-base font-semibold">
+              <Truck className="h-4 w-4 text-primary" />
+              Fez delivery
+            </h3>
+            <p className="mt-1 max-w-xl text-sm leading-6 text-muted-foreground">
+              Arrange delivery from your Nigeria pickup address to the customer.
+              A quote does not create a shipment.
+            </p>
+          </div>
+          <button
+            type="button"
+            className={button}
+            disabled={busy}
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+          >
+            {open
+              ? "Hide details"
+              : active
+                ? "View delivery"
+                : "Arrange delivery"}
+          </button>
         </div>
-        <button
-          type="button"
-          className={button}
-          disabled={busy}
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-        >
-          {open
-            ? "Hide details"
-            : active
-              ? "View delivery"
-              : "Arrange delivery"}
-        </button>
-      </div>
+      )}
+      {workspace && data && (
+        <DeliveryProgress
+          record={active || {}}
+          now={now}
+          quoteTotalMinor={active?.quoteTotalMinor}
+          busy={busy}
+          onRefresh={() => void refreshDetails()}
+        />
+      )}
       {data?.source && (
         <div className="rounded-lg border border-border bg-muted/30 p-3 text-sm">
           <p className="font-medium">
@@ -346,26 +431,37 @@ export default function ShopFezPanel({
           </p>
         ) : (
           <div className="space-y-4">
-            {!data.bookingEnabled && (
+            {!data.bookingEnabled && active?.status !== "BOOKED" && (
               <p className="rounded-lg border border-border bg-muted/40 p-3 text-sm leading-6 text-muted-foreground">
                 Live booking is disabled. You can prepare a parcel and request a
                 quote.
               </p>
+            )}
+            {workspace && active?.trackingUrl && (
+              <section aria-label="Customer tracking and updates">
+                {tracking(active)}
+              </section>
             )}
             {data.jobs
               .filter((j) => j.status !== "CANCELLED")
               .map((j) => (
                 <article
                   key={j.id}
-                  className="space-y-3 rounded-lg border border-border p-4"
+                  className={
+                    workspace
+                      ? "space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-6"
+                      : "space-y-3 rounded-lg border border-border p-4"
+                  }
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-semibold">
-                      {quoteExpired(j)
-                        ? "Quote expired"
-                        : j.providerStatus || labels[j.status] || j.status}
-                    </p>
-                    {j.quoteTotalMinor !== null && (
+                    <h3 className="text-sm font-semibold">
+                      {workspace
+                        ? "Addresses & parcel"
+                        : quoteExpired(j)
+                          ? "Quote expired"
+                          : j.providerStatus || labels[j.status] || j.status}
+                    </h3>
+                    {!workspace && j.quoteTotalMinor !== null && (
                       <p className="text-lg font-semibold tabular-nums">
                         {money(j.quoteTotalMinor)}
                       </p>
@@ -395,10 +491,32 @@ export default function ShopFezPanel({
                       </div>
                     ))}
                   </div>
-                  <p className="text-sm text-muted-foreground">
-                    {j.input.description} · {j.input.weightKg} kg · Declared
-                    value {money(j.input.valueMinor)}
-                  </p>
+                  <dl className="grid gap-4 rounded-xl bg-muted/30 p-4 text-sm sm:grid-cols-[1.5fr_0.7fr_1fr]">
+                    <div>
+                      <dt className="text-xs text-muted-foreground">
+                        Parcel contents
+                      </dt>
+                      <dd className="mt-1 font-medium">
+                        {j.input.description}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-muted-foreground">
+                        Packed weight
+                      </dt>
+                      <dd className="mt-1 font-medium">
+                        {j.input.weightKg} kg
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-muted-foreground">
+                        Declared value
+                      </dt>
+                      <dd className="mt-1 font-medium">
+                        {money(j.input.valueMinor)}
+                      </dd>
+                    </div>
+                  </dl>
                   {j.trackingId && (
                     <p className="flex flex-wrap items-center gap-2 text-sm">
                       <PackageCheck className="h-4 w-4 text-primary" />
@@ -410,24 +528,7 @@ export default function ShopFezPanel({
                       </span>
                     </p>
                   )}
-                  {j.trackingUrl && (
-                    <FezTrackingDetails
-                      trackingUrl={j.trackingUrl}
-                      notificationEmail={
-                        j.notificationEmail || j.input.recipient.email || ""
-                      }
-                      notification={j.notification}
-                      canEdit={data.canEdit}
-                      busy={busy}
-                      onEmail={(email) =>
-                        act("email", {
-                          jobId: j.id,
-                          email,
-                          confirmedEmail: true,
-                        })
-                      }
-                    />
-                  )}
+                  {!workspace && tracking(j)}
                   {j.status === "UNCERTAIN" && (
                     <p data-si-notice="warning" className="text-sm">
                       Fez may have received this booking. Check the existing
@@ -551,7 +652,7 @@ export default function ShopFezPanel({
                         >
                           {busy
                             ? "Requesting booking…"
-                            : "Confirm and book Fez delivery"}
+                            : "Approve charge & book delivery"}
                         </button>
                       </div>
                     )}
@@ -570,22 +671,27 @@ export default function ShopFezPanel({
                       "Mark the products Arrived before requesting delivery."}
                   </p>
                 )}
-                <ContactFields
-                  label="Pickup from"
-                  value={pickup}
-                  onChange={setPickup}
-                  disabled={busy || !data.canEdit || !canPrepare}
-                />
-                <ContactFields
-                  label="Customer delivery details"
-                  value={recipient}
-                  onChange={setRecipient}
-                  disabled={busy || !data.canEdit || !canPrepare}
-                />
+                <div className="grid gap-5 xl:grid-cols-2">
+                  <ContactFields
+                    label="Pickup from"
+                    value={pickup}
+                    onChange={setPickup}
+                    disabled={busy || !data.canEdit || !canPrepare}
+                  />
+                  <ContactFields
+                    label="Customer delivery details"
+                    value={recipient}
+                    onChange={setRecipient}
+                    disabled={busy || !data.canEdit || !canPrepare}
+                  />
+                </div>
                 <fieldset
                   disabled={busy || !data.canEdit || !canPrepare}
-                  className="grid gap-3 sm:grid-cols-2"
+                  className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2 sm:p-6"
                 >
+                  <legend className="px-1 text-sm font-semibold">
+                    Parcel details
+                  </legend>
                   <label className="block space-y-1 text-sm">
                     <span>Packed billable weight (kg)</span>
                     <input

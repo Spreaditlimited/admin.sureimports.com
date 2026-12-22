@@ -1,0 +1,137 @@
+.card {
+  margin-bottom: 24px;
+  border: 1px solid var(--si-border);
+  border-radius: var(--si-radius-card);
+  overflow: hidden;
+  background: var(--si-surface);
+  box-shadow: var(--si-shadow);
+}
+.overview {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 32px;
+  padding: 28px;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.badge[data-tone="neutral"] {
+  background: var(--si-inset);
+  color: var(--si-muted);
+}
+.badge[data-tone="info"] {
+  background: var(--si-soft);
+  color: var(--si-accent);
+}
+.badge[data-tone="warning"] {
+  background: var(--si-warning-soft);
+  color: var(--si-warning);
+}
+.badge[data-tone="success"] {
+  background: var(--si-success-soft);
+  color: var(--si-success);
+}
+.overview h2 {
+  margin: 12px 0 8px;
+  font-size: clamp(20px, 2vw, 25px);
+  line-height: 1.3;
+  letter-spacing: -0.025em;
+  color: var(--si-ink);
+}
+.overview p {
+  max-width: 66ch;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--si-muted);
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 16px;
+  flex-shrink: 0;
+  text-align: right;
+}
+.moneyLabel {
+  display: block;
+  font-size: 11px;
+  color: var(--si-muted);
+  margin-bottom: 4px;
+}
+.money {
+  display: block;
+  font-size: 23px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  color: var(--si-ink);
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--si-border);
+  background: var(--si-inset);
+  margin: 0;
+  padding: 16px 28px;
+  list-style: none;
+  gap: 16px;
+}
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--si-muted);
+}
+.stepNumber {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--si-border);
+  border-radius: 50%;
+  font-size: 11px;
+  flex-shrink: 0;
+  background: var(--si-surface);
+}
+.steps li[aria-current="step"] {
+  color: var(--si-accent);
+  font-weight: 600;
+}
+.steps li[aria-current="step"] .stepNumber,
+.steps li[data-done="true"] .stepNumber {
+  background: var(--si-primary);
+  color: var(--si-on-primary);
+  border-color: var(--si-primary);
+}
+@media (max-width: 760px) {
+  .overview {
+    padding: 20px;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .side {
+    width: 100%;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    text-align: left;
+  }
+  .money {
+    font-size: 21px;
+  }
+  .steps {
+    padding: 16px 20px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
+}
