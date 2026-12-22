@@ -1,3 +1,4 @@
+import { lockDeliveryAdmin, enforceQuoteCooldown } from "./quote-guard";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { createHash, randomUUID } from "node:crypto";
 import { assertPhoneImeis } from "../shop/devices";
@@ -276,6 +277,8 @@ export function shopDeliveryStore(
       const action = input.action;
       return db.$transaction(
         async (tx) => {
+          if (action === "quote" || action === "requote")
+            await lockDeliveryAdmin(tx, actorId);
           const order = await deliveryOrder(tx, ref, true);
           if (action === "quote") {
             if (order.source && !order.source.ready)
@@ -311,11 +314,26 @@ export function shopDeliveryStore(
             const [active] = await tx.$queryRaw<
               ShopFezJob[]
             >`SELECT * FROM shop_fez_jobs WHERE activeKey=${order.orderId}`;
-            if (active)
+            if (active) {
+              if (active.requestHash === requestHash) return { id: active.id };
               throw new ShopDeliveryError(
                 "A delivery request already exists. Review it before requesting another.",
                 409,
               );
+            }
+            const [duplicate] = await tx.$queryRaw<Array<{ orderId: string }>>`
+              SELECT orderId FROM shop_fez_jobs
+              WHERE createdBy=${actorId} AND requestHash=${requestHash}
+                AND activeKey IS NOT NULL
+                AND createdAt>DATE_SUB(NOW(3),INTERVAL 1 DAY) LIMIT 1`;
+            if (duplicate)
+              throw new ShopDeliveryError(
+                "This parcel already has a delivery request. Open " +
+                  duplicate.orderId +
+                  " from Recent deliveries instead of requesting another quote.",
+                409,
+              );
+            await enforceQuoteCooldown(tx, actorId);
             const id = randomUUID(),
               reference = "SI-SHOP-" + id;
             await tx.$executeRaw`INSERT INTO shop_fez_jobs(id,orderId,activeKey,requestKey,requestHash,orderHash,reference,status,input,createdBy,notificationEmail) VALUES(${id},${order.orderId},${order.orderId},${requestKey},${requestHash},${order.hash},${reference},'QUOTE_QUEUED',${JSON.stringify(parcel)},${actorId},${parcel.recipient.email || null})`;
@@ -334,7 +352,25 @@ export function shopDeliveryStore(
           >`SELECT * FROM shop_fez_jobs WHERE id=${id} AND orderId=${order.orderId} FOR UPDATE`;
           if (!j)
             throw new ShopDeliveryError("Delivery request not found.", 404);
-          if (action === "email") {
+          if (action === "requote") {
+            if (j.attemptedAt || j.trackingId || j.status !== "QUOTED")
+              throw new ShopDeliveryError(
+                "Only an unbooked quote can be renewed. Check the existing delivery first.",
+                409,
+              );
+            if (j.quoteExpiresAt && j.quoteExpiresAt > new Date())
+              return { id: j.id };
+            await deliveryReady(tx, order.orderId, j.orderHash);
+            await enforceQuoteCooldown(tx, actorId);
+            await tx.$executeRaw`UPDATE shop_fez_jobs SET status='QUOTE_QUEUED',quoteTotalMinor=NULL,quoteExpiresAt=NULL,authorizedTotalMinor=NULL,authorizedBy=NULL,authorizedAt=NULL,leaseUntil=NULL,lastError=NULL,attempts=0,availableAt=NOW(3),updatedAt=NOW(3) WHERE id=${j.id}`;
+            await deliveryEvent(
+              tx,
+              j.id,
+              actorId,
+              "QUOTE_RENEWED",
+              "Requested a fresh quote for the same parcel. No booking or debit authorised.",
+            );
+          } else if (action === "email") {
             if (j.status !== "BOOKED" || !j.trackingId)
               throw new ShopDeliveryError(
                 "Tracking emails are available after booking.",

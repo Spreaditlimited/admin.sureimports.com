@@ -1,6 +1,6 @@
 "use client";
 import { adminButtons } from "@/lib/ui/admin-buttons";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import DeliveryBookingStart from "./DeliveryBookingStart";
 import { RefreshCw, Truck } from "lucide-react";
 import ShopFezPanel from "../../store-sales/components/ShopFezPanel";
@@ -31,6 +31,7 @@ export default function DeliveryWorkspace() {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [loading, setLoading] = useState(true);
+  const creating = useRef(false);
   const load = useCallback(async () => {
     const r = await fetch("/api/deliveries", { cache: "no-store" }),
       d = await r.json();
@@ -44,6 +45,8 @@ export default function DeliveryWorkspace() {
       .finally(() => setLoading(false));
   }, [load]);
   async function create(sourceType = "DIRECT", sourceId = "", related = "") {
+    if (creating.current) return;
+    creating.current = true;
     setBusy(true);
     setError("");
     try {
@@ -68,6 +71,7 @@ export default function DeliveryWorkspace() {
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      creating.current = false;
       setBusy(false);
     }
   }

@@ -175,6 +175,18 @@ export default function ShopFezPanel({
     [description, setDescription] = useState(""),
     [instructions, setInstructions] = useState(""),
     [confirm, setConfirm] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, []);
+  const quoteExpired = (j: Job) =>
+    j.status === "QUOTED" &&
+    (!j.quoteExpiresAt || new Date(j.quoteExpiresAt).getTime() <= now);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (error) errorRef.current?.focus();
+  }, [error]);
   const key = useRef(""),
     initialised = useRef(false),
     endpoint = "/api/deliveries/request";
@@ -239,7 +251,10 @@ export default function ShopFezPanel({
     }, 5000);
     return () => clearInterval(timer);
   }, [pending, load]);
+  const acting = useRef(false);
   async function act(action: string, extra: Record<string, unknown> = {}) {
+    if (acting.current) return;
+    acting.current = true;
     setBusy(true);
     setError("");
     try {
@@ -256,7 +271,9 @@ export default function ShopFezPanel({
       await load();
     } catch (e) {
       setError((e as Error).message);
+      setNow(Date.now());
     } finally {
+      acting.current = false;
       setBusy(false);
     }
   }
@@ -312,7 +329,7 @@ export default function ShopFezPanel({
         </div>
       )}
       {error && (
-        <p role="alert" data-si-notice="error">
+        <p ref={errorRef} tabIndex={-1} role="alert" data-si-notice="error">
           {error}
         </p>
       )}
@@ -344,7 +361,9 @@ export default function ShopFezPanel({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm font-semibold">
-                      {j.providerStatus || labels[j.status] || j.status}
+                      {quoteExpired(j)
+                        ? "Quote expired"
+                        : j.providerStatus || labels[j.status] || j.status}
                     </p>
                     {j.quoteTotalMinor !== null && (
                       <p className="text-lg font-semibold tabular-nums">
@@ -468,52 +487,74 @@ export default function ShopFezPanel({
                         </button>
                       )}
                   </div>
-                  {j.status === "QUOTED" && !data.canBook && (
-                    <p className="text-sm text-muted-foreground">
-                      An admin with delivery editing and Dashboard &amp;
-                      Deliveries or Dashboard & Payments management access is required to approve the courier charge.
-                    </p>
-                  )}
-                  {j.status === "QUOTED" && data.canBook && (
-                    <div className="space-y-3 border-t border-border pt-3">
-                      <label className="flex items-start gap-2 text-sm leading-6">
-                        <input
-                          type="checkbox"
-                          className="mt-1.5 h-4 w-4 shrink-0 accent-primary"
-                          checked={confirm}
-                          onChange={(e) => setConfirm(e.target.checked)}
-                        />
-                        <span>
-                          I have checked both addresses and the complete parcel.
-                          I approve the Fez charge of{" "}
-                          {money(j.quoteTotalMinor || 0)} to the Sure Imports
-                          account.
-                        </span>
-                      </label>
-                      <button
-                        type="button"
-                        className={adminButtons.primary}
-                        disabled={
-                          busy ||
-                          !confirm ||
-                          !data.bookingEnabled ||
-                          !canPrepare
-                        }
-                        onClick={() =>
-                          void act("book", {
-                            jobId: j.id,
-                            authoriseCharge: true,
-                            confirmedParcel: true,
-                            authorizedTotalMinor: j.quoteTotalMinor,
-                          })
-                        }
-                      >
-                        {busy
-                          ? "Requesting booking…"
-                          : "Confirm and book Fez delivery"}
-                      </button>
+                  {quoteExpired(j) && (
+                    <div data-si-notice="warning" className="space-y-3 text-sm">
+                      <p>
+                        This quote has expired. Request a fresh price, then
+                        approve the new charge. No shipment has been booked.
+                      </p>
+                      {data.canEdit && !j.attemptedAt && !j.trackingId && (
+                        <button
+                          type="button"
+                          className={adminButtons.primary}
+                          disabled={busy || !canPrepare}
+                          onClick={() => void act("requote", { jobId: j.id })}
+                        >
+                          {busy
+                            ? "Requesting fresh quote…"
+                            : "Get a fresh Fez quote"}
+                        </button>
+                      )}
                     </div>
                   )}
+                  {j.status === "QUOTED" && !data.canBook && (
+                    <p className="text-sm text-muted-foreground">
+                      Deliveries or Dashboard &amp; Payments management access
+                      is required to approve the courier charge.
+                    </p>
+                  )}
+                  {j.status === "QUOTED" &&
+                    !quoteExpired(j) &&
+                    data.canBook && (
+                      <div className="space-y-3 border-t border-border pt-3">
+                        <label className="flex items-start gap-2 text-sm leading-6">
+                          <input
+                            type="checkbox"
+                            className="mt-1.5 h-4 w-4 shrink-0 accent-primary"
+                            checked={confirm}
+                            onChange={(e) => setConfirm(e.target.checked)}
+                          />
+                          <span>
+                            I have checked both addresses and the complete
+                            parcel. I approve the Fez charge of{" "}
+                            {money(j.quoteTotalMinor || 0)} to the Sure Imports
+                            account.
+                          </span>
+                        </label>
+                        <button
+                          type="button"
+                          className={adminButtons.primary}
+                          disabled={
+                            busy ||
+                            !confirm ||
+                            !data.bookingEnabled ||
+                            !canPrepare
+                          }
+                          onClick={() =>
+                            void act("book", {
+                              jobId: j.id,
+                              authoriseCharge: true,
+                              confirmedParcel: true,
+                              authorizedTotalMinor: j.quoteTotalMinor,
+                            })
+                          }
+                        >
+                          {busy
+                            ? "Requesting booking…"
+                            : "Confirm and book Fez delivery"}
+                        </button>
+                      </div>
+                    )}
                 </article>
               ))}
             {!active && (

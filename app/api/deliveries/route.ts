@@ -4,6 +4,7 @@ import {
 } from "@/lib/fez/linked-orders";
 import { shopDeliveryStore } from "@/lib/fez/shop-store";
 import { ShopDeliveryError } from "@/lib/fez/shop-policy";
+import { lockDeliveryAdmin } from "@/lib/fez/quote-guard";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -143,16 +144,30 @@ async function activityPOST(request: Request) {
       });
       return Response.json({ reference: linked, kind: "GENERAL" }, { headers });
     }
-    const id = randomUUID(),
-      reference = "DELIVERY-" + id;
-    await prisma.$executeRaw`INSERT INTO fez_deliveries(id,reference,relatedReference,createdBy) VALUES(${id},${reference},${relatedReference || null},${access.admin.pidUser})`;
+    const { reference, resumed } = await prisma.$transaction(async (tx) => {
+      await lockDeliveryAdmin(tx, access.admin.pidUser);
+      const [existing] = await tx.$queryRaw<Array<{ reference: string }>>`
+        SELECT d.reference FROM fez_deliveries d
+        WHERE d.createdBy=${access.admin.pidUser} AND d.sourceType IS NULL AND d.sourceId IS NULL
+          AND NOT EXISTS(SELECT 1 FROM shop_fez_jobs j WHERE j.orderId=d.reference)
+        ORDER BY d.createdAt DESC LIMIT 1 FOR UPDATE`;
+      if (existing) {
+        await tx.$executeRaw`UPDATE fez_deliveries SET relatedReference=${relatedReference || null} WHERE reference=${existing.reference}`;
+        return { reference: existing.reference, resumed: true };
+      }
+      const id = randomUUID(),
+        reference = "DELIVERY-" + id;
+      await tx.$executeRaw`INSERT INTO fez_deliveries(id,reference,relatedReference,createdBy) VALUES(${id},${reference},${relatedReference || null},${access.admin.pidUser})`;
+      return { reference, resumed: false };
+    });
     describeActivity({
       reference,
       relatedReference: relatedReference || null,
-      action:
-        "Created a standalone delivery draft; no carrier booking or charge",
+      action: resumed
+        ? "Resumed the existing empty delivery draft; no carrier booking or charge"
+        : "Created a standalone delivery draft; no carrier booking or charge",
     });
-    return Response.json({ reference }, { headers });
+    return Response.json({ reference, resumed }, { headers });
   } catch (e) {
     return Response.json(
       {

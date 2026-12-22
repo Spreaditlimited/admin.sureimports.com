@@ -3310,6 +3310,7 @@ model shop_fez_jobs {
  @@unique([orderId,requestKey],map:"shop_fez_request")
  @@index([status,availableAt],map:"shop_fez_due")
  @@index([orderId,createdAt],map:"shop_fez_order")
+ @@index([createdBy,requestHash],map:"shop_fez_creator_parcel")
 }
 model shop_fez_events {
  id String @id @db.VarChar(36)
@@ -3320,6 +3321,7 @@ model shop_fez_events {
  createdAt DateTime @default(now()) @db.DateTime(3)
  job shop_fez_jobs @relation(fields:[jobId],references:[id],onDelete:Restrict,onUpdate:Restrict,map:"shop_fez_event_request")
  @@index([jobId,createdAt],map:"shop_fez_event_job")
+ @@index([actorId,createdAt],map:"shop_fez_event_actor")
 }
 model shop_fez_control {
  id Int @id
@@ -3335,6 +3337,7 @@ model fez_deliveries {
  sourceId String? @db.VarChar(191)
  createdBy String @db.VarChar(191)
  createdAt DateTime @default(now()) @db.DateTime(3)
+ @@index([createdBy,createdAt],map:"fez_delivery_creator")
  @@index([createdAt,id],map:"fez_delivery_date")
  @@unique([sourceType,sourceId],map:"fez_delivery_source")
 }
