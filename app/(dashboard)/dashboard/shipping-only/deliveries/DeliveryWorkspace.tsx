@@ -10,6 +10,7 @@ type Delivery = {
   kind: string;
   createdAt: string;
   status?: string;
+  quoteExpiresAt?: string | null;
   trackingId?: string | null;
   providerStatus?: string | null;
 };
@@ -31,6 +32,11 @@ export default function DeliveryWorkspace() {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [loading, setLoading] = useState(true);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, []);
   const creating = useRef(false);
   const load = useCallback(async () => {
     const r = await fetch("/api/deliveries", { cache: "no-store" }),
@@ -188,9 +194,13 @@ export default function DeliveryWorkspace() {
                   )}
                 </span>
                 <span className="shrink-0 text-sm font-normal text-muted-foreground">
-                  {r.providerStatus ||
-                    labels[r.status || ""] ||
-                    "Draft · no shipment booked"}
+                  {r.status === "QUOTED" &&
+                  (!r.quoteExpiresAt ||
+                    new Date(r.quoteExpiresAt).getTime() <= now)
+                    ? "Quote expired"
+                    : r.providerStatus ||
+                      labels[r.status || ""] ||
+                      "Draft · no shipment booked"}
                 </span>
               </button>
             ))}

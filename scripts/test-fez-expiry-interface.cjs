@@ -118,3 +118,62 @@ data.canBook = false;
 html = render();
 assert.ok(!html.includes("Get a fresh Fez quote"));
 console.log("PASS read-only interface cannot renew quote");
+// Keep the delivery list and the detail panel consistent as quotes expire.
+mocks["./DeliveryBookingStart"] = { default: icon };
+mocks["../../store-sales/components/ShopFezPanel"] = { default: icon };
+mocks.react.useState = (initial) => {
+  const position = index++;
+  return [
+    position === 0
+      ? data
+      : position === 5
+        ? false
+        : typeof initial === "function"
+          ? initial()
+          : initial,
+    () => {},
+  ];
+};
+const listContext = {
+  exports: {},
+  require: (id) => {
+    assert.ok(mocks[id], id);
+    return mocks[id];
+  },
+  Date,
+};
+vm.runInNewContext(
+  ts.transpileModule(
+    fs.readFileSync(
+      root +
+        "/app/(dashboard)/dashboard/shipping-only/deliveries/DeliveryWorkspace.tsx",
+      "utf8",
+    ),
+    {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+        jsx: ts.JsxEmit.ReactJSX,
+        esModuleInterop: true,
+      },
+    },
+  ).outputText,
+  listContext,
+);
+const renderList = () => {
+  index = 0;
+  return renderToStaticMarkup(React.createElement(listContext.exports.default));
+};
+data = [
+  {
+    orderId: "DELIVERY-1",
+    status: "QUOTED",
+    quoteExpiresAt: new Date(0).toISOString(),
+  },
+];
+assert.match(renderList(), /Quote expired/);
+data[0].quoteExpiresAt = new Date(Date.now() + 1800000).toISOString();
+assert.match(renderList(), /Quote ready/);
+console.log(
+  "PASS recent delivery list distinguishes expired and current quotes",
+);
