@@ -41,6 +41,7 @@ interface ProductItem {
 }
 
 interface GroupedOrder {
+  sourceInvoiceId?: string | null;
   orderId: string;
   pidUser: string;
   status: string;
@@ -284,6 +285,22 @@ export default function OrderDetailsModal({
           </button>
         </div>
 
+        {order.sourceInvoiceId && (
+          <div className="border-b border-border px-4 py-3 sm:px-6">
+            <a
+              href={
+                "/dashboard/invoicing/" +
+                encodeURIComponent(order.sourceInvoiceId)
+              }
+              className={adminButtons.outline}
+            >
+              View paid invoice
+            </a>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Payment was recorded on the invoice and is not charged again here.
+            </p>
+          </div>
+        )}
         {/* 2. Scrollable Body */}
         <div className="flex-none md:flex-1 md:overflow-y-auto p-4 sm:p-6 custom-scrollbar bg-background">
           <div className="mb-6 flex flex-wrap justify-end gap-4">

@@ -1,7 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
-import { shopCheckoutContacts } from '@/lib/shop/orderWhatsapp';
-import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { shopCheckoutContacts } from "@/lib/shop/orderWhatsapp";
+import { requireAdminServiceAccess } from "@/app/api/_lib/adminAccess";
 
 // Interface for individual product items
 interface ProductItem {
@@ -15,6 +15,7 @@ interface ProductItem {
 
 // Interface for grouped order
 interface GroupedOrder {
+  sourceInvoiceId?: string | null;
   orderId: string; // ext1 or pidStore for single-item orders
   pidUser: string;
   status: string;
@@ -56,26 +57,26 @@ function groupSalesByOrderId(sales: any[]): Map<string, any[]> {
 
 export async function GET(request: NextRequest) {
   try {
-    const access = await requireAdminServiceAccess('store_mgt', 'view');
+    const access = await requireAdminServiceAccess("store_mgt", "view");
     if (!access.ok) return access.response;
 
     const searchParams = request.nextUrl.searchParams;
 
     // Pagination parameters
-    const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '10');
+    const page = parseInt(searchParams.get("page") || "1");
+    const limit = parseInt(searchParams.get("limit") || "10");
 
     // Filter parameters
-    const search = searchParams.get('search') || '';
-    const status = searchParams.get('status') || '';
-    const store = searchParams.get('store') || 'main'; // 'main' or 'faya' (default: main)
+    const search = searchParams.get("search") || "";
+    const status = searchParams.get("status") || "";
+    const store = searchParams.get("store") || "main"; // 'main' or 'faya' (default: main)
 
     // Build where clause based on store type
     const where: any = {};
 
     // Search filter - different fields for each store
     if (search) {
-      if (store === 'faya') {
+      if (store === "faya") {
         where.OR = [
           { pidStore: { contains: search } },
           { product_name: { contains: search } },
@@ -100,23 +101,26 @@ export async function GET(request: NextRequest) {
       where.status = status;
     }
 
-    console.log(`Store Sales [${store.toUpperCase()}] Where clause:`, JSON.stringify(where, null, 2));
+    console.log(
+      `Store Sales [${store.toUpperCase()}] Where clause:`,
+      JSON.stringify(where, null, 2),
+    );
 
     let allSales: any[] = [];
     let allFilteredSales: { total_price: string }[];
 
-    if (store === 'faya') {
+    if (store === "faya") {
       // Get all matching sales for faya store
       allSales = await prisma.store_sales_faya.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        orderBy: { createdAt: "desc" },
       });
       allFilteredSales = allSales;
     } else {
       // Get all matching sales for main store
       allSales = await prisma.store_sales.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        orderBy: { createdAt: "desc" },
       });
       allFilteredSales = allSales;
     }
@@ -126,8 +130,11 @@ export async function GET(request: NextRequest) {
       new Set(
         allSales
           .map((sale) => sale.pidProduct)
-          .filter((pid): pid is string => typeof pid === 'string' && pid.trim().length > 0)
-      )
+          .filter(
+            (pid): pid is string =>
+              typeof pid === "string" && pid.trim().length > 0,
+          ),
+      ),
     );
 
     const storeProducts = pidProducts.length
@@ -140,7 +147,7 @@ export async function GET(request: NextRequest) {
     const productNameByPid = new Map<string, string>();
     for (const p of storeProducts) {
       if (p.pidProduct) {
-        productNameByPid.set(p.pidProduct, p.productName || '');
+        productNameByPid.set(p.pidProduct, p.productName || "");
       }
     }
 
@@ -156,15 +163,21 @@ export async function GET(request: NextRequest) {
         userShippingAddress2: string | null;
       }
     >();
-    const paymentByTxRef = new Map<string, { paymentExt1: string | null; paymentExt2: string | null }>();
+    const paymentByTxRef = new Map<
+      string,
+      { paymentExt1: string | null; paymentExt2: string | null }
+    >();
 
-    if (store === 'main') {
+    if (store === "main") {
       const pidUsers = Array.from(
         new Set(
           allSales
             .map((sale) => sale.pidUser)
-            .filter((pid): pid is string => typeof pid === 'string' && pid.trim().length > 0)
-        )
+            .filter(
+              (pid): pid is string =>
+                typeof pid === "string" && pid.trim().length > 0,
+            ),
+        ),
       );
 
       if (pidUsers.length) {
@@ -194,15 +207,23 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const refs = Array.from(new Set(allSales.map((sale) => sale.ext1).filter(Boolean)));
-    const checkoutContactByRef = store === 'main'
-      ? await shopCheckoutContacts(refs as string[])
-      : new Map();
+    const refs = Array.from(
+      new Set(allSales.map((sale) => sale.ext1).filter(Boolean)),
+    );
+    const checkoutContactByRef =
+      store === "main"
+        ? await shopCheckoutContacts(refs as string[])
+        : new Map();
     if (refs.length > 0) {
       const payments = await prisma.payments.findMany({
         where: { txRef: { in: refs as string[] } },
-        select: { txRef: true, paymentExt1: true, paymentExt2: true, createdAt: true },
-        orderBy: { createdAt: 'desc' },
+        select: {
+          txRef: true,
+          paymentExt1: true,
+          paymentExt2: true,
+          createdAt: true,
+        },
+        orderBy: { createdAt: "desc" },
       });
       for (const payment of payments) {
         if (!payment.txRef || paymentByTxRef.has(payment.txRef)) continue;
@@ -223,34 +244,51 @@ export async function GET(request: NextRequest) {
       const firstItem = items[0];
 
       // Calculate totals
-      const totalQuantity = items.reduce((sum, item) => sum + (parseInt(item.quantity) || 0), 0);
-      const totalPrice = items.reduce((sum, item) => sum + (parseFloat(item.total_price) || 0), 0);
+      const totalQuantity = items.reduce(
+        (sum, item) => sum + (parseInt(item.quantity) || 0),
+        0,
+      );
+      const totalPrice = items.reduce(
+        (sum, item) => sum + (parseFloat(item.total_price) || 0),
+        0,
+      );
 
       // Build product items array
-      const productItems: ProductItem[] = items.map(item => ({
+      const productItems: ProductItem[] = items.map((item) => ({
         pidStore: item.pidStore,
         pidProduct: item.pidProduct,
-        product_name: item.product_name || productNameByPid.get(item.pidProduct) || 'Unnamed Product',
+        product_name:
+          item.product_name ||
+          productNameByPid.get(item.pidProduct) ||
+          "Unnamed Product",
         quantity: item.quantity,
         unit_price: item.unit_price,
         total_price: item.total_price,
       }));
 
       // Get user details for main store (includes shipping addresses)
-      const userDetails = store === 'main' && firstItem.pidUser
-        ? userByPid.get(firstItem.pidUser) || null
+      const userDetails =
+        store === "main" && firstItem.pidUser
+          ? userByPid.get(firstItem.pidUser) || null
+          : null;
+
+      const paymentMeta = firstItem.ext1
+        ? paymentByTxRef.get(firstItem.ext1)
         : null;
 
-      const paymentMeta = firstItem.ext1 ? paymentByTxRef.get(firstItem.ext1) : null;
-
       // For main store: use payment-time shipping snapshot first, then profile fallback.
-      const mainStoreShippingAddress = paymentMeta?.paymentExt1?.trim()
-        || userDetails?.userShippingAddress2?.trim()
-        || userDetails?.userShippingAddress?.trim()
-        || null;
+      const invoiceContact = checkoutContactByRef.get(orderId);
+      const mainStoreShippingAddress =
+        invoiceContact?.shippingAddress?.trim() ||
+        paymentMeta?.paymentExt1?.trim() ||
+        userDetails?.userShippingAddress2?.trim() ||
+        userDetails?.userShippingAddress?.trim() ||
+        null;
 
       const groupedOrder: GroupedOrder = {
         orderId,
+        sourceInvoiceId:
+          firstItem.ext2 === "INVOICE_PAID" ? firstItem.ext1 : null,
         pidUser: firstItem.pidUser,
         status: firstItem.status,
         createdAt: firstItem.createdAt,
@@ -259,29 +297,52 @@ export async function GET(request: NextRequest) {
         totalQuantity,
         totalPrice,
         // Customer info
-        fullName: store === 'faya'
-          ? firstItem.fullName
-          : (userDetails ? `${userDetails.userFirstname || ''} ${userDetails.userLastname || ''}`.trim() || null : null),
-        phone: store === 'faya'
-          ? firstItem.phone
-          : (firstItem.ext1 ? checkoutContactByRef.get(firstItem.ext1)?.whatsappNumber : null) || userDetails?.userPhone || null,
+        fullName:
+          store === "faya"
+            ? firstItem.fullName
+            : invoiceContact?.customerName ||
+              (userDetails
+                ? `${userDetails.userFirstname || ""} ${userDetails.userLastname || ""}`.trim() ||
+                  null
+                : null),
+        phone:
+          store === "faya"
+            ? firstItem.phone
+            : (firstItem.ext1
+                ? checkoutContactByRef.get(firstItem.ext1)?.whatsappNumber
+                : null) ||
+              userDetails?.userPhone ||
+              null,
         // Shipping address: Faya uses order.address, Main uses userShippingAddress2 (priority) or userShippingAddress
-        address: store === 'faya' ? firstItem.address : mainStoreShippingAddress,
-        deliveryOption: store === 'faya' ? firstItem.deliveryOption : null,
-        deliveryLocation: store === 'faya' ? firstItem.deliveryLocation : null,
-        userEmail: store === 'faya' ? null : userDetails?.userEmail || (firstItem.ext1 ? checkoutContactByRef.get(firstItem.ext1)?.email : null) || null,
-        activeTab: store === 'faya' ? firstItem.activeTab : null,
-        purchaseType: store === 'faya' ? firstItem.purchaseType : null,
+        address:
+          store === "faya" ? firstItem.address : mainStoreShippingAddress,
+        deliveryOption: store === "faya" ? firstItem.deliveryOption : null,
+        deliveryLocation: store === "faya" ? firstItem.deliveryLocation : null,
+        userEmail:
+          store === "faya"
+            ? null
+            : (firstItem.ext2 === "INVOICE_PAID" ? invoiceContact?.email : null) ||
+              userDetails?.userEmail ||
+              (firstItem.ext1
+                ? checkoutContactByRef.get(firstItem.ext1)?.email
+                : null) ||
+              null,
+        activeTab: store === "faya" ? firstItem.activeTab : null,
+        purchaseType: store === "faya" ? firstItem.purchaseType : null,
         // Tracking info is stored on payment metadata to avoid clashing with payment method.
-        trackingNumber: paymentMeta?.paymentExt2 || null,
-        trackingCompany: null, // No longer using ext2 for company
+        trackingNumber:
+          invoiceContact?.trackingNumber || paymentMeta?.paymentExt2 || null,
+        trackingCompany: invoiceContact?.trackingCompany || null, // No longer using ext2 for company
       };
 
       allGroupedOrders.push(groupedOrder);
     }
 
     // Sort by createdAt descending
-    allGroupedOrders.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    allGroupedOrders.sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
 
     // Apply pagination to grouped orders
     const totalCount = allGroupedOrders.length;
@@ -296,10 +357,12 @@ export async function GET(request: NextRequest) {
     // Calculate total pages
     const totalPages = Math.ceil(totalCount / limit);
 
-    console.log(`Found ${paginatedOrders.length} grouped orders [${store.toUpperCase()}], total orders: ${totalCount}, total amount: ${filteredTotalAmount}`);
+    console.log(
+      `Found ${paginatedOrders.length} grouped orders [${store.toUpperCase()}], total orders: ${totalCount}, total amount: ${filteredTotalAmount}`,
+    );
 
     return NextResponse.json({
-      statusx: 'SUCCESS',
+      statusx: "SUCCESS",
       data: paginatedOrders,
       totalCount,
       totalPages,
@@ -309,17 +372,17 @@ export async function GET(request: NextRequest) {
       store,
     });
   } catch (error: any) {
-    console.error('Error fetching store sales:', error);
+    console.error("Error fetching store sales:", error);
     return NextResponse.json(
       {
-        statusx: 'ERROR',
-        message: 'Failed to fetch store sales',
+        statusx: "ERROR",
+        message: "Failed to fetch store sales",
         error: error.message,
         data: [],
         totalCount: 0,
         totalPages: 0,
       },
-      { status: 500 }
+      { status: 500 },
     );
   } finally {
     await prisma.$disconnect();

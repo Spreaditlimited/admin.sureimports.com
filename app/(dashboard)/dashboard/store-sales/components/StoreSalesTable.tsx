@@ -1,5 +1,6 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
 import { shopStatusLabel } from '@/lib/shop/order-status';
 import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import { useEffect, useState, useCallback } from 'react';
@@ -34,6 +35,7 @@ interface ProductItem {
 }
 
 interface GroupedOrder {
+  sourceInvoiceId?: string | null;
   orderId: string;
   pidUser: string;
   status: string;
@@ -58,6 +60,7 @@ const ITEMS_PER_PAGE_OPTIONS = [10, 25, 50, 100];
 const STATUS_OPTIONS = ['', 'PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'COMPLETED'];
 
 export default function StoreSalesTable() {
+  const searchParams = useSearchParams();
   const [orders, setOrders] = useState<GroupedOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +73,7 @@ export default function StoreSalesTable() {
   const [totalAmount, setTotalAmount] = useState(0);
 
   // Filter state
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(searchParams.get('search') || '');
   const [status, setStatus] = useState('');
 
   // Modal state

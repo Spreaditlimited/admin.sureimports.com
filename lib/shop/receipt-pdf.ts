@@ -76,7 +76,10 @@ export function shopReceiptPdf(data: ReceiptData, devices: PhoneUnit[] = []) {
     y += 14;
   };
   tableHead();
-  for (const item of data.items) {
+  for (const item of [
+    ...data.items,
+    ...(data.invoiceBreakdown?.otherItems || []),
+  ]) {
     const name = doc.splitTextToSize(clean(item.name), 85);
     const height = Math.max(14, name.length * 5 + 7);
     if (y + height > 270) {
@@ -96,6 +99,10 @@ export function shopReceiptPdf(data: ReceiptData, devices: PhoneUnit[] = []) {
     doc.line(17, y - 6, 194, y - 6);
   }
   y += 4;
+  if (data.invoiceBreakdown?.discountMinor)
+    line('Invoice discount: -' + money(data.invoiceBreakdown.discountMinor));
+  if (data.invoiceBreakdown?.taxMinor)
+    line('Invoice tax: ' + money(data.invoiceBreakdown.taxMinor));
   line(`TOTAL PAID: ${money(data.totalMinor)}`, true);
   line('Balance due for these items: NGN 0.00');
   line(`Payment reference(s): ${data.paymentReferences.join(', ')}`);

@@ -230,7 +230,7 @@ export function shopDeliveryStore(
       >`SELECT userFirstname,userLastname,userEmail,userPhone,userShippingAddress,userShippingAddress2 FROM users WHERE pidUser=${customerId} LIMIT 1`;
       const checkouts = await db.$queryRaw<
         any[]
-      >`SELECT customerName,email,whatsappNumber,shippingAddress FROM shop_checkouts WHERE reference=${order.orderId} LIMIT 1`;
+      >`SELECT customerName,email,whatsappNumber,shippingAddress FROM shop_checkouts WHERE reference=${order.orderId} UNION ALL SELECT customerName,email,whatsappNumber,shippingAddress FROM invoice_shop_orders WHERE pidInvoice=${order.orderId} LIMIT 1`;
       const c = checkouts[0],
         u = users[0];
       const payments = await db.$queryRaw<

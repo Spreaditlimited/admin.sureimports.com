@@ -15,6 +15,16 @@ export type ReceiptData = {
   paymentMethod: string;
   paymentReferences: string[];
   sourceInvoice: string | null;
+  invoiceBreakdown?: {
+    otherItems: Array<{
+      name: string;
+      quantity: number;
+      unitMinor: number;
+      totalMinor: number;
+    }>;
+    discountMinor: number;
+    taxMinor: number;
+  };
   items: Array<{
     saleId: string;
     name: string;
@@ -93,7 +103,7 @@ export async function ensureShopReceipt(
       'Order prices need reconciliation before a receipt can be issued.',
       409,
     );
-  const totalMinor = lines.reduce((n, x) => n + x.totalMinor, 0);
+  let totalMinor = lines.reduce((n, x) => n + x.totalMinor, 0);
   const user = await db.users.findUnique({ where: { pidUser: sale.pidUser } });
   const [checkout] = await db.$queryRaw<
     Array<{
@@ -134,6 +144,7 @@ export async function ensureShopReceipt(
     user?.userShippingAddress ||
     '';
   let paymentReferences = payments.map((x) => x.txRef || x.pidPayment);
+  let invoiceBreakdown: ReceiptData['invoiceBreakdown'];
   if (sale.ext2 === 'INVOICE_PAID') {
     const [invoice] = await db.$queryRaw<
       Array<{
@@ -141,6 +152,9 @@ export async function ensureShopReceipt(
         status: string;
         currency: string;
         grandTotal: string;
+        subtotal: string;
+        discountTotal: string;
+        taxTotal: string;
         amountPaid: string;
         balanceDue: string;
         invoiceNumber: string;
@@ -153,16 +167,69 @@ export async function ensureShopReceipt(
     const invoicePayments = await db.$queryRaw<
       Array<{ pidInvoicePayment: string; amount: string; currency: string }>
     >`SELECT pidInvoicePayment,amount,currency FROM invoice_payments WHERE pidInvoice=${key}`;
+    const invoiceItems = await db.$queryRaw<
+      Array<{
+        shopProductId: string | null;
+        shopSaleId: string | null;
+        description: string;
+        quantity: string;
+        unitPrice: string;
+        lineTotal: string;
+      }>
+    >`SELECT shopProductId,shopSaleId,description,quantity,unitPrice,lineTotal FROM invoice_items WHERE pidInvoice=${key} ORDER BY lineNo`;
+    const mapped = invoiceItems.filter((item) => item.shopProductId);
+    let expectedTotal = totalMinor;
+    if (mapped.length) {
+      if (
+        mapped.length !== lines.length ||
+        mapped.some(
+          (item) =>
+            !lines.some(
+              (line) =>
+                line.saleId === item.shopSaleId &&
+                line.quantity === Number(item.quantity) &&
+                line.unitMinor === Math.round(Number(item.unitPrice) * 100) &&
+                line.totalMinor === Math.round(Number(item.lineTotal) * 100),
+            ),
+        )
+      )
+        throw new DeviceError('Invoice shop items need reconciliation.', 409);
+      const subtotal = invoiceItems.reduce(
+        (sum, item) => sum + Math.round(Number(item.lineTotal) * 100),
+        0,
+      );
+      const discountMinor = Math.round(
+          Number(invoice?.discountTotal || 0) * 100,
+        ),
+        taxMinor = Math.round(Number(invoice?.taxTotal || 0) * 100);
+      expectedTotal = subtotal - discountMinor + taxMinor;
+      if (subtotal !== Math.round(Number(invoice?.subtotal) * 100))
+        throw new DeviceError('Invoice subtotal needs reconciliation.', 409);
+      invoiceBreakdown = {
+        otherItems: invoiceItems
+          .filter((item) => !item.shopProductId)
+          .map((item) => ({
+            name: item.description,
+            quantity: Number(item.quantity),
+            unitMinor: Math.round(Number(item.unitPrice) * 100),
+            totalMinor: Math.round(Number(item.lineTotal) * 100),
+          })),
+        discountMinor,
+        taxMinor,
+      };
+    }
     if (
       !invoice ||
       invoice.pidUser !== sale.pidUser ||
       invoice.status !== 'PAID' ||
+      invoice.currency !== 'NGN' ||
       Number(invoice.balanceDue) !== 0 ||
-      Math.round(Number(invoice.grandTotal) * 100) !== totalMinor ||
-      Math.round(Number(invoice.amountPaid) * 100) !== totalMinor ||
+      Math.round(Number(invoice.grandTotal) * 100) !== expectedTotal ||
+      Math.round(Number(invoice.amountPaid) * 100) !== expectedTotal ||
       invoicePayments.some((x) => x.currency !== invoice.currency)
     )
       throw new DeviceError('The linked invoice needs reconciliation.', 409);
+    totalMinor = expectedTotal;
     paidMinor = invoicePayments.reduce(
       (n, x) => n + Math.round(Number(x.amount) * 100),
       0,
@@ -205,6 +272,7 @@ export async function ensureShopReceipt(
     paymentMethod,
     paymentReferences: [...new Set(paymentReferences)],
     sourceInvoice,
+    ...(invoiceBreakdown ? { invoiceBreakdown } : {}),
     items: lines,
   };
   // Unique orderKey makes retries and simultaneous downloads use the same receipt.

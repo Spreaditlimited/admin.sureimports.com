@@ -55,6 +55,7 @@ function fixture({ environment = 'live', changed = false, initialStatus = 'COMPL
       return provider(initialStatus);
     } },
     '@/app/api/invoicing/_lib/invoicing': { createUniqueReceiptNumber: async () => 'RCT-1', derivePaymentStatus: () => 'PAID' },
+    '@/lib/wholesaleCartonLifecycle': { markWholesaleCartonPaid: async () => { throw new Error('Unexpected wholesale invoice in this fixture'); } },
     '@/lib/invoiceLinkedService': { parseInvoiceLinkedRequestId: () => ({ type: 'shipping-only', id: 'SHIP1' }) },
     '@/lib/affiliate/shippingCommissions': { recordPaidShippingCommission: async () => { counts.commissions++; } },
   });

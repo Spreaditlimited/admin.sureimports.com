@@ -1,4 +1,5 @@
-import { withAdminActivity } from '@/lib/activity/route';
+import { fulfilPaidInvoiceShopItems } from "@/lib/invoicing/shop-products";
+import { withAdminActivity } from "@/lib/activity/route";
 import {
   verifyVehicleCredit,
   applyPlanCredit,
@@ -30,7 +31,7 @@ import {
 import { recordPaidShippingCommission } from "@/lib/affiliate/shippingCommissions";
 import { sendAffiliateAccountNotification } from "@/lib/affiliate/emailNotifications";
 
- async function activityPOST(
+async function activityPOST(
   _request: NextRequest,
   { params }: { params: Promise<{ pidClaim: string }> },
 ) {
@@ -185,6 +186,7 @@ import { sendAffiliateAccountNotification } from "@/lib/affiliate/emailNotificat
         });
 
         if (newStatus === "PAID") {
+          await fulfilPaidInvoiceShopItems(tx, claim.pidInvoice);
           const linkedService = parseInvoiceLinkedRequestId(
             claim.invoice.linkedRequestId,
           );
@@ -201,7 +203,11 @@ import { sendAffiliateAccountNotification } from "@/lib/affiliate/emailNotificat
             });
           }
           if (linkedService.type === "wholesale-carton") {
-            await markWholesaleCartonPaid(tx, linkedService.id, claim.pidInvoice);
+            await markWholesaleCartonPaid(
+              tx,
+              linkedService.id,
+              claim.pidInvoice,
+            );
           }
         }
 
@@ -387,4 +393,7 @@ import { sendAffiliateAccountNotification } from "@/lib/affiliate/emailNotificat
   }
 }
 
-export const POST = withAdminActivity('/api/invoicing/payment-claims/[pidClaim]/approve', activityPOST);
+export const POST = withAdminActivity(
+  "/api/invoicing/payment-claims/[pidClaim]/approve",
+  activityPOST,
+);

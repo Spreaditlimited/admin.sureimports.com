@@ -2324,6 +2324,10 @@ model invoice_items {
   invoice        invoices @relation(fields: [pidInvoice], references: [pidInvoice], onDelete: Cascade)
 
   @@index([pidInvoice])
+  shopProductId String? @db.VarChar(191)
+  shopSnapshot Json?
+  shopSaleId String? @unique(map: "invoice_items_shopSaleId_key") @db.VarChar(191)
+  @@index([shopProductId], map: "invoice_items_shopProductId_idx")
 }
 
 model invoice_payments {
@@ -3373,4 +3377,17 @@ model blog_listing_revision {
   id Int @id
   revision BigInt @default(1) @db.UnsignedBigInt
   updatedAt DateTime @default(now()) @db.DateTime(3)
+}
+
+model invoice_shop_orders {
+ pidInvoice String @id @db.VarChar(191)
+ pidUser String @db.VarChar(191)
+ customerName String? @db.VarChar(191)
+ email String? @db.VarChar(191)
+ whatsappNumber String? @db.VarChar(32)
+ shippingAddress String? @db.Text
+ trackingNumber String? @db.VarChar(191)
+ trackingCompany String? @db.VarChar(191)
+ createdAt DateTime @default(now()) @db.DateTime(3)
+ @@index([pidUser],map:"invoice_shop_orders_user_idx")
 }

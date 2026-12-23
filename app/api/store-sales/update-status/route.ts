@@ -181,7 +181,27 @@ async function activityPOST(request: NextRequest) {
 
     const paymentTxRef = firstItem.ext1 || null;
     let trackingNumberEffective = trackingNumber || null;
-    if (paymentTxRef) {
+    const invoiceFunded = store === "main" && firstItem.ext2 === "INVOICE_PAID";
+    if (invoiceFunded && paymentTxRef) {
+      if (trackingNumber || trackingCompany)
+        await prisma.invoice_shop_orders.updateMany({
+          where: { pidInvoice: paymentTxRef },
+          data: {
+            ...(trackingNumber
+              ? { trackingNumber: String(trackingNumber).slice(0, 191) }
+              : {}),
+            ...(trackingCompany
+              ? { trackingCompany: String(trackingCompany).slice(0, 191) }
+              : {}),
+          },
+        });
+      const saved = await prisma.invoice_shop_orders.findUnique({
+        where: { pidInvoice: paymentTxRef },
+      });
+      trackingNumberEffective =
+        trackingNumberEffective || saved?.trackingNumber || null;
+    }
+    if (paymentTxRef && !invoiceFunded) {
       if (trackingNumber) {
         await prisma.payments.updateMany({
           where: { txRef: paymentTxRef },
@@ -305,6 +325,10 @@ async function activityPOST(request: NextRequest) {
     const checkoutContact = firstItem.ext1
       ? checkoutContactByRef.get(firstItem.ext1)
       : null;
+    if (store === "main" && firstItem.ext2 === "INVOICE_PAID") {
+      userEmail = checkoutContact?.email || userEmail;
+      mainStoreShippingAddress = checkoutContact?.shippingAddress || mainStoreShippingAddress;
+    }
     if (!userEmail && store === "main")
       userEmail = checkoutContact?.email || null;
     const checkoutNumber = checkoutContact?.whatsappNumber || "";
@@ -342,7 +366,8 @@ async function activityPOST(request: NextRequest) {
             ? firstItem.fullName ||
               `${userDetails?.userFirstname || ""} ${userDetails?.userLastname || ""}`.trim() ||
               "Valued Customer"
-            : `${userDetails?.userFirstname || ""} ${userDetails?.userLastname || ""}`.trim() ||
+            : checkoutContact?.customerName ||
+              `${userDetails?.userFirstname || ""} ${userDetails?.userLastname || ""}`.trim() ||
               "Valued Customer";
 
         // Shipping address: Faya uses order.address, Main uses pre-computed mainStoreShippingAddress
@@ -390,8 +415,8 @@ async function activityPOST(request: NextRequest) {
 
         const emailSent = Boolean(
           userEmail &&
-            emailResult.status === "fulfilled" &&
-            emailResult.value?.accepted,
+          emailResult.status === "fulfilled" &&
+          emailResult.value?.accepted,
         );
         email = !userEmail
           ? { status: "skipped", reason: "no_customer_email" }
@@ -471,4 +496,7 @@ async function activityPOST(request: NextRequest) {
   }
 }
 
-export const POST = withAdminActivity('/api/store-sales/update-status', activityPOST);
+export const POST = withAdminActivity(
+  "/api/store-sales/update-status",
+  activityPOST,
+);

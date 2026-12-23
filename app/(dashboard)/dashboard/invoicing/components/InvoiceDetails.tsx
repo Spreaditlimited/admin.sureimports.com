@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { adminButtons } from '@/lib/ui/admin-buttons';
 import { toast } from 'sonner';
 import { 
   FileText, 
@@ -54,7 +55,7 @@ interface InvoiceData {
   notes: string | null;
   quotation: { pidQuotation: string; quotationNumber: string; customerName: string; status: string } | null;
   affiliateCommission: { billingUnit: string; eligibleQuantity: string; commissionCurrency: string; unitRate: string; commissionAmount: string; sourceType: string; status: string; affiliate: { referralCode: string } } | null;
-  items: Array<{ pidInvoiceItem: string; description: string; quantity: string; unitPrice: string; lineTotal: string }>;
+  items: Array<{ shopProductId?: string | null; shopSaleId?: string | null; pidInvoiceItem: string; description: string; quantity: string; unitPrice: string; lineTotal: string }>;
   payments: Array<{ pidInvoicePayment: string; amount: string; paymentMethod: string; reference: string | null; paidAt: string }>;
   paymentClaims: PaymentClaim[];
   receipts: Array<{ pidReceipt: string; receiptNumber: string; amount: string; deliveryStatus: string }>;
@@ -287,6 +288,7 @@ export default function InvoiceDetails({ pidInvoice }: { pidInvoice: string }) {
         </div>
 
         <div className="px-6 py-4 bg-card flex flex-wrap items-center gap-3">
+          {data.items.some(item => item.shopSaleId) && <Link href={'/dashboard/store-sales?search=' + encodeURIComponent(pidInvoice)} className={adminButtons.outline}>View shop order</Link>}
           <Link
             href={`/dashboard/invoicing/${pidInvoice}/preview`}
             target="_blank"

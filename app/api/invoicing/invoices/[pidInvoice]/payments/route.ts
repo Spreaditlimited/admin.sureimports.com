@@ -1,3 +1,4 @@
+import { fulfilPaidInvoiceShopItems } from '@/lib/invoicing/shop-products';
 import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -15,11 +16,14 @@ import { getCustomerInvoiceBaseUrl } from '../../../_lib/customerInvoiceBaseUrl'
 import { sendReceiptNotification } from '@/lib/notifications/invoicing';
 import { parseInvoiceLinkedRequestId } from '@/lib/invoiceLinkedService';
 import { markWholesaleCartonPaid } from '@/lib/wholesaleCartonLifecycle';
-import { appendBusinessName, getUserBusinessName } from '@/lib/userBusinessName';
+import {
+  appendBusinessName,
+  getUserBusinessName,
+} from '@/lib/userBusinessName';
 import { recordPaidShippingCommission } from '@/lib/affiliate/shippingCommissions';
 import { sendAffiliateAccountNotification } from '@/lib/affiliate/emailNotifications';
 
- async function activityPOST(
+async function activityPOST(
   request: NextRequest,
   { params }: { params: Promise<{ pidInvoice: string }> },
 ) {
@@ -37,24 +41,48 @@ import { sendAffiliateAccountNotification } from '@/lib/affiliate/emailNotificat
         : null;
 
     if (!Number.isFinite(Number(amount)) || Number(amount) <= 0) {
-      return NextResponse.json({ statusx: 'ERROR', message: 'Valid payment amount is required' }, { status: 400 });
+      return NextResponse.json(
+        { statusx: 'ERROR', message: 'Valid payment amount is required' },
+        { status: 400 },
+      );
     }
     if (!paymentMethod) {
-      return NextResponse.json({ statusx: 'ERROR', message: 'paymentMethod is required' }, { status: 400 });
+      return NextResponse.json(
+        { statusx: 'ERROR', message: 'paymentMethod is required' },
+        { status: 400 },
+      );
     }
 
     const invoice = await prisma.invoices.findUnique({ where: { pidInvoice } });
-    if (invoice?.linkedRequestId?.startsWith('vehicle:')) return NextResponse.json({ message: 'Review and confirm vehicle payment claims from the Vehicles workspace.' }, { status: 409 });
+    if (invoice?.linkedRequestId?.startsWith('vehicle:'))
+      return NextResponse.json(
+        {
+          message:
+            'Review and confirm vehicle payment claims from the Vehicles workspace.',
+        },
+        { status: 409 },
+      );
     if (!invoice) {
-      return NextResponse.json({ statusx: 'ERROR', message: 'Invoice not found' }, { status: 404 });
+      return NextResponse.json(
+        { statusx: 'ERROR', message: 'Invoice not found' },
+        { status: 404 },
+      );
     }
-    if (!(await canAdminAccessInvoiceCreatedBy(admin, invoice.createdByPidUser))) {
-      return NextResponse.json({ statusx: 'ERROR', message: 'Forbidden' }, { status: 403 });
+    if (
+      !(await canAdminAccessInvoiceCreatedBy(admin, invoice.createdByPidUser))
+    ) {
+      return NextResponse.json(
+        { statusx: 'ERROR', message: 'Forbidden' },
+        { status: 403 },
+      );
     }
 
     if (invoice.status === 'DRAFT' || invoice.status === 'CANCELLED') {
       return NextResponse.json(
-        { statusx: 'ERROR', message: `Cannot record payment for invoice in ${invoice.status} status` },
+        {
+          statusx: 'ERROR',
+          message: `Cannot record payment for invoice in ${invoice.status} status`,
+        },
         { status: 400 },
       );
     }
@@ -82,7 +110,8 @@ import { sendAffiliateAccountNotification } from '@/lib/affiliate/emailNotificat
           {
             statusx: 'PENDING_PAYMENT_CLAIM',
             code: 'PENDING_PAYMENT_CLAIM',
-            message: 'A pending payment claim exists for this invoice. Confirm the claim or explicitly record a separate payment.',
+            message:
+              'A pending payment claim exists for this invoice. Confirm the claim or explicitly record a separate payment.',
             data: { paymentClaims: pendingClaims },
           },
           { status: 409 },
@@ -110,9 +139,13 @@ import { sendAffiliateAccountNotification } from '@/lib/affiliate/emailNotificat
 
     const result = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM invoices WHERE pidInvoice = ${pidInvoice} FOR UPDATE`;
-      const currentInvoice = await tx.invoices.findUniqueOrThrow({ where: { pidInvoice } });
+      const currentInvoice = await tx.invoices.findUniqueOrThrow({
+        where: { pidInvoice },
+      });
       if (currentInvoice.updatedAt.getTime() !== invoice.updatedAt.getTime()) {
-        throw new Error('The invoice changed while recording payment. Refresh the invoice and check its payments before retrying.');
+        throw new Error(
+          'The invoice changed while recording payment. Refresh the invoice and check its payments before retrying.',
+        );
       }
       const payment = await tx.invoice_payments.create({
         data: {
@@ -146,7 +179,10 @@ import { sendAffiliateAccountNotification } from '@/lib/affiliate/emailNotificat
           serviceID: invoice.pidInvoice,
           serviceName: 'Invoice Payment',
           serviceDescription: `Invoice ${invoice.invoiceNumber}`,
-          txDateProcesser: (paidAt ? new Date(paidAt) : new Date()).toISOString(),
+          txDateProcesser: (paidAt
+            ? new Date(paidAt)
+            : new Date()
+          ).toISOString(),
           txDateServer: new Date().toISOString(),
           xStatus: 'active',
         },
@@ -164,7 +200,10 @@ import { sendAffiliateAccountNotification } from '@/lib/affiliate/emailNotificat
       });
 
       if (newStatus === 'PAID') {
-        const linkedService = parseInvoiceLinkedRequestId(invoice.linkedRequestId);
+        await fulfilPaidInvoiceShopItems(tx, pidInvoice);
+        const linkedService = parseInvoiceLinkedRequestId(
+          invoice.linkedRequestId,
+        );
         if (linkedService.type === 'corporate-gift') {
           await tx.corporate_gift_request.updateMany({
             where: { pidRequest: linkedService.id },
@@ -182,9 +221,13 @@ import { sendAffiliateAccountNotification } from '@/lib/affiliate/emailNotificat
         }
       }
 
-      const affiliateCommission = newStatus === 'PAID'
-        ? await recordPaidShippingCommission(tx, { pidInvoice, grossAmount: updatedInvoice.grandTotal })
-        : null;
+      const affiliateCommission =
+        newStatus === 'PAID'
+          ? await recordPaidShippingCommission(tx, {
+              pidInvoice,
+              grossAmount: updatedInvoice.grandTotal,
+            })
+          : null;
 
       const receipt = await tx.receipts.create({
         data: {
@@ -207,9 +250,7 @@ import { sendAffiliateAccountNotification } from '@/lib/affiliate/emailNotificat
               pidInvoice,
               status: 'PENDING_CONFIRMATION',
               claimedAmount: toMoneyInput(amountNum),
-              ...(paymentReference
-                ? { paymentReference }
-                : {}),
+              ...(paymentReference ? { paymentReference } : {}),
             },
             orderBy: { claimedAt: 'asc' },
             select: { pidClaim: true },
@@ -270,7 +311,13 @@ import { sendAffiliateAccountNotification } from '@/lib/affiliate/emailNotificat
         },
       });
 
-      return { payment, updatedInvoice, receipt, approvedPaymentClaimPid, affiliateCommission };
+      return {
+        payment,
+        updatedInvoice,
+        receipt,
+        approvedPaymentClaimPid,
+        affiliateCommission,
+      };
     });
 
     if (result.affiliateCommission) {
@@ -281,24 +328,35 @@ import { sendAffiliateAccountNotification } from '@/lib/affiliate/emailNotificat
         eventType: 'COMMISSION_RECORDED',
         subject: 'A shipping commission was recorded',
         title: 'Ship with Us commission recorded',
-        message: 'A shipping request you own has been fully paid. Your unit-based commission is now pending review.',
+        message:
+          'A shipping request you own has been fully paid. Your unit-based commission is now pending review.',
         facts: [
           { label: 'Invoice', value: invoice.invoiceNumber },
-          { label: 'Quantity', value: `${Number(entry.snapshot.eligibleQuantity)} ${entry.snapshot.billingUnit}` },
-          { label: 'Rate', value: `${entry.snapshot.commissionCurrency} ${Number(entry.snapshot.unitRate)} / ${entry.snapshot.billingUnit}` },
-          { label: 'Commission', value: `${entry.snapshot.commissionCurrency} ${Number(entry.snapshot.commissionAmount).toLocaleString()}` },
+          {
+            label: 'Quantity',
+            value: `${Number(entry.snapshot.eligibleQuantity)} ${entry.snapshot.billingUnit}`,
+          },
+          {
+            label: 'Rate',
+            value: `${entry.snapshot.commissionCurrency} ${Number(entry.snapshot.unitRate)} / ${entry.snapshot.billingUnit}`,
+          },
+          {
+            label: 'Commission',
+            value: `${entry.snapshot.commissionCurrency} ${Number(entry.snapshot.commissionAmount).toLocaleString()}`,
+          },
         ],
-        actionLabel: 'View commission ledger', actionPath: '/dashboard/earnings',
+        actionLabel: 'View commission ledger',
+        actionPath: '/dashboard/earnings',
       });
     }
 
     const customerEmail = invoice.customerEmail;
     if (customerEmail) {
       const businessName = await getUserBusinessName(invoice.pidUser);
-      const customerName = appendBusinessName(
-        invoice.customerName || 'Customer',
-        businessName,
-      ) || invoice.customerName || 'Customer';
+      const customerName =
+        appendBusinessName(invoice.customerName || 'Customer', businessName) ||
+        invoice.customerName ||
+        'Customer';
       const token = await createOrGetInvoiceAccessToken({
         pidInvoice,
         createdByPidUser: admin.pidUser,
@@ -331,13 +389,23 @@ import { sendAffiliateAccountNotification } from '@/lib/affiliate/emailNotificat
       }
     }
 
-    return NextResponse.json({ statusx: 'SUCCESS', data: result }, { status: 201 });
+    return NextResponse.json(
+      { statusx: 'SUCCESS', data: result },
+      { status: 201 },
+    );
   } catch (error: any) {
     return NextResponse.json(
-      { statusx: 'ERROR', message: 'Failed to record payment', error: error.message },
+      {
+        statusx: 'ERROR',
+        message: 'Failed to record payment',
+        error: error.message,
+      },
       { status: 500 },
     );
   }
 }
 
-export const POST = withAdminActivity('/api/invoicing/invoices/[pidInvoice]/payments', activityPOST);
+export const POST = withAdminActivity(
+  '/api/invoicing/invoices/[pidInvoice]/payments',
+  activityPOST,
+);

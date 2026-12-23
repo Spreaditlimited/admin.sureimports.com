@@ -192,8 +192,9 @@ export function warrantyStore(db: PrismaClient) {
           category: string | null;
           conditionSnapshot: string | null;
           items: unknown;
+          invoiceShopSnapshot: unknown;
         }>
-      >`SELECT s.pidStore,s.product_name,s.quantity,s.status,p.productCategory AS category,p.productCondition AS conditionSnapshot,c.items FROM store_sales s LEFT JOIN store p ON p.pidProduct=s.pidProduct LEFT JOIN shop_checkouts c ON c.reference=s.ext1 AND c.status='PAID' WHERE s.pidUser=${actor.id} AND s.status IN ('PAID','PROCESSING','SHIPPED','DELIVERED','COMPLETED') ORDER BY s.createdAt DESC LIMIT 200`;
+      >`SELECT s.pidStore,s.product_name,s.quantity,s.status,COALESCE(JSON_UNQUOTE(JSON_EXTRACT(ii.shopSnapshot,'$.productCategory')),p.productCategory) AS category,p.productCondition AS conditionSnapshot,c.items,ii.shopSnapshot AS invoiceShopSnapshot FROM store_sales s LEFT JOIN store p ON p.pidProduct=s.pidProduct LEFT JOIN invoice_items ii ON ii.shopSaleId=s.pidStore LEFT JOIN shop_checkouts c ON c.reference=s.ext1 AND c.status='PAID' WHERE s.pidUser=${actor.id} AND s.status IN ('PAID','PROCESSING','SHIPPED','DELIVERED','COMPLETED') ORDER BY s.createdAt DESC LIMIT 200`;
       return rows
         .filter((r) => deviceKind(r.category))
         .map((r) => ({
@@ -299,8 +300,9 @@ export function warrantyStore(db: PrismaClient) {
               ext1: string | null;
               category: string | null;
               items: unknown;
+              invoiceShopSnapshot: unknown;
             }>
-          >`SELECT s.*,p.productCategory AS category,c.items FROM store_sales s LEFT JOIN store p ON p.pidProduct=s.pidProduct LEFT JOIN shop_checkouts c ON c.reference=s.ext1 AND c.status='PAID' WHERE s.pidStore=${saleId} AND s.pidUser=${actor.id} FOR UPDATE`;
+          >`SELECT s.*,COALESCE(JSON_UNQUOTE(JSON_EXTRACT(ii.shopSnapshot,'$.productCategory')),p.productCategory) AS category,c.items,ii.shopSnapshot AS invoiceShopSnapshot FROM store_sales s LEFT JOIN store p ON p.pidProduct=s.pidProduct LEFT JOIN invoice_items ii ON ii.shopSaleId=s.pidStore LEFT JOIN shop_checkouts c ON c.reference=s.ext1 AND c.status='PAID' WHERE s.pidStore=${saleId} AND s.pidUser=${actor.id} FOR UPDATE`;
           if (
             !sale ||
             ![
@@ -320,7 +322,8 @@ export function warrantyStore(db: PrismaClient) {
           const item = Array.isArray(items)
             ? items.find((x) => x.pidProduct === sale.pidProduct)
             : null;
-          const sold = item?.warrantySnapshot;
+          const savedInvoice = decode<any>(sale.invoiceShopSnapshot);
+          const sold = item?.warrantySnapshot || savedInvoice?.warrantySnapshot;
           kind =
             deviceKind(sold?.kind) || deviceKind(sale.category) || fault.kind;
           if (!deviceKind(sold?.kind) && !deviceKind(sale.category))

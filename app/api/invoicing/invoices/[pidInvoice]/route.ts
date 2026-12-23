@@ -1,7 +1,14 @@
-import { withAdminActivity } from '@/lib/activity/route';
-import { NextRequest, NextResponse } from 'next/server';
-import { Prisma } from '@prisma/client';
-import { prisma } from '@/lib/prisma';
+import {
+  assertShopInvoiceAmounts,
+  prepareInvoiceItems,
+  hasShopLines,
+  InvoiceShopError,
+} from "@/lib/invoicing/shop-products";
+import { requireAdminServiceAccess } from "@/app/api/_lib/adminAccess";
+import { withAdminActivity } from "@/lib/activity/route";
+import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import {
   canAdminAccessInvoiceCreatedBy,
   canTransitionStatus,
@@ -11,38 +18,65 @@ import {
   toMoneyInput,
   unauthorized,
   writeAuditLog,
-} from '../../_lib/invoicing';
-import { parseInvoiceLinkedRequestId } from '@/lib/invoiceLinkedService';
-import { getUserBusinessName } from '@/lib/userBusinessName';
-import { resolveInvoiceCustomerIdentity } from '@/lib/invoicing/invoiceCustomer';
-import { reverseAffiliateConversions } from '@/lib/affiliate/reversals';
-import { recordPaidShippingCommission } from '@/lib/affiliate/shippingCommissions';
-import { sendAffiliateAccountNotification } from '@/lib/affiliate/emailNotifications';
+} from "../../_lib/invoicing";
+import { parseInvoiceLinkedRequestId } from "@/lib/invoiceLinkedService";
+import { getUserBusinessName } from "@/lib/userBusinessName";
+import { resolveInvoiceCustomerIdentity } from "@/lib/invoicing/invoiceCustomer";
+import { reverseAffiliateConversions } from "@/lib/affiliate/reversals";
+import { recordPaidShippingCommission } from "@/lib/affiliate/shippingCommissions";
+import { sendAffiliateAccountNotification } from "@/lib/affiliate/emailNotifications";
 
-async function recordCommissionForPaidInvoice(pidInvoice: string, invoiceNumber: string, grandTotal: Prisma.Decimal) {
-  const entry = await prisma.$transaction((tx) => recordPaidShippingCommission(tx, { pidInvoice, grossAmount: grandTotal }));
+async function recordCommissionForPaidInvoice(
+  pidInvoice: string,
+  invoiceNumber: string,
+  grandTotal: Prisma.Decimal,
+) {
+  const entry = await prisma.$transaction((tx) =>
+    recordPaidShippingCommission(tx, { pidInvoice, grossAmount: grandTotal }),
+  );
   if (!entry) return;
   await sendAffiliateAccountNotification({
     affiliateId: entry.snapshot.affiliateId,
     eventKey: `commission:recorded:${entry.conversion.pidConversion}`,
-    eventType: 'COMMISSION_RECORDED', subject: 'A shipping commission was recorded', title: 'Ship with Us commission recorded',
-    message: 'A shipping request you own has been fully paid. Your unit-based commission is now pending review.',
-    facts: [{ label: 'Invoice', value: invoiceNumber }, { label: 'Quantity', value: `${Number(entry.snapshot.eligibleQuantity)} ${entry.snapshot.billingUnit}` }, { label: 'Commission', value: `${entry.snapshot.commissionCurrency} ${Number(entry.snapshot.commissionAmount).toLocaleString()}` }],
-    actionLabel: 'View commission ledger', actionPath: '/dashboard/earnings',
+    eventType: "COMMISSION_RECORDED",
+    subject: "A shipping commission was recorded",
+    title: "Ship with Us commission recorded",
+    message:
+      "A shipping request you own has been fully paid. Your unit-based commission is now pending review.",
+    facts: [
+      { label: "Invoice", value: invoiceNumber },
+      {
+        label: "Quantity",
+        value: `${Number(entry.snapshot.eligibleQuantity)} ${entry.snapshot.billingUnit}`,
+      },
+      {
+        label: "Commission",
+        value: `${entry.snapshot.commissionCurrency} ${Number(entry.snapshot.commissionAmount).toLocaleString()}`,
+      },
+    ],
+    actionLabel: "View commission ledger",
+    actionPath: "/dashboard/earnings",
   });
 }
 
 function canEditInvoiceFinancials(status: string) {
-  return ['DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'OVERDUE'].includes(
-    String(status || '').toUpperCase(),
+  return ["DRAFT", "ISSUED", "PARTIALLY_PAID", "OVERDUE"].includes(
+    String(status || "").toUpperCase(),
   );
 }
 
-function deriveEditedInvoiceStatus(existingStatus: string, amountPaid: number, grandTotal: number) {
-  if (String(existingStatus || '').toUpperCase() === 'DRAFT') return 'DRAFT';
+function deriveEditedInvoiceStatus(
+  existingStatus: string,
+  amountPaid: number,
+  grandTotal: number,
+) {
+  if (String(existingStatus || "").toUpperCase() === "DRAFT") return "DRAFT";
   const paymentStatus = derivePaymentStatus(amountPaid, grandTotal);
-  if (paymentStatus === 'ISSUED' && String(existingStatus || '').toUpperCase() === 'OVERDUE') {
-    return 'OVERDUE';
+  if (
+    paymentStatus === "ISSUED" &&
+    String(existingStatus || "").toUpperCase() === "OVERDUE"
+  ) {
+    return "OVERDUE";
   }
   return paymentStatus;
 }
@@ -63,11 +97,11 @@ export async function GET(
       include: {
         items: true,
         payments: {
-          orderBy: { paidAt: 'desc' },
+          orderBy: { paidAt: "desc" },
         },
         paymentClaims: {
-          where: { status: 'PENDING_CONFIRMATION' },
-          orderBy: { claimedAt: 'asc' },
+          where: { status: "PENDING_CONFIRMATION" },
+          orderBy: { claimedAt: "asc" },
           select: {
             pidClaim: true,
             claimedAmount: true,
@@ -79,10 +113,10 @@ export async function GET(
           },
         },
         receipts: {
-          orderBy: { issuedAt: 'desc' },
+          orderBy: { issuedAt: "desc" },
         },
         auditLogs: {
-          orderBy: { createdAt: 'desc' },
+          orderBy: { createdAt: "desc" },
           take: 50,
         },
         user: {
@@ -116,15 +150,23 @@ export async function GET(
     });
 
     if (!invoice) {
-      return NextResponse.json({ statusx: 'ERROR', message: 'Invoice not found' }, { status: 404 });
+      return NextResponse.json(
+        { statusx: "ERROR", message: "Invoice not found" },
+        { status: 404 },
+      );
     }
-    if (!(await canAdminAccessInvoiceCreatedBy(admin, invoice.createdByPidUser))) {
-      return NextResponse.json({ statusx: 'ERROR', message: 'Forbidden' }, { status: 403 });
+    if (
+      !(await canAdminAccessInvoiceCreatedBy(admin, invoice.createdByPidUser))
+    ) {
+      return NextResponse.json(
+        { statusx: "ERROR", message: "Forbidden" },
+        { status: 403 },
+      );
     }
 
     let enrichedInvoice: any = invoice;
     const link = parseInvoiceLinkedRequestId(invoice.linkedRequestId);
-    if (link.type === 'corporate-gift') {
+    if (link.type === "corporate-gift") {
       const gift = await prisma.corporate_gift_request.findUnique({
         where: { pidRequest: link.id },
         select: {
@@ -137,41 +179,60 @@ export async function GET(
       if (gift) {
         enrichedInvoice = {
           ...invoice,
-          customerName: invoice.customerName || gift.businessName || gift.contactPersonFullName,
-          customerBusinessName: invoice.customerBusinessName || gift.businessName || null,
-          customerContactName: invoice.customerContactName || gift.contactPersonFullName || null,
+          customerName:
+            invoice.customerName ||
+            gift.businessName ||
+            gift.contactPersonFullName,
+          customerBusinessName:
+            invoice.customerBusinessName || gift.businessName || null,
+          customerContactName:
+            invoice.customerContactName || gift.contactPersonFullName || null,
           customerEmail: invoice.customerEmail || gift.contactEmail || null,
         };
       }
     }
 
     const userBusinessName = await getUserBusinessName(invoice.pidUser);
-    const identity = resolveInvoiceCustomerIdentity(enrichedInvoice, userBusinessName);
+    const identity = resolveInvoiceCustomerIdentity(
+      enrichedInvoice,
+      userBusinessName,
+    );
     const profileAddress = [
       invoice.user.address || invoice.user.userShippingAddress,
       invoice.user.userShippingAddress2,
       invoice.user.userState,
       invoice.user.userCountry || invoice.user.country,
-    ].filter(Boolean).join(', ');
+    ]
+      .filter(Boolean)
+      .join(", ");
     enrichedInvoice = {
       ...enrichedInvoice,
       customerName: identity.billedToName,
       customerBusinessName: identity.businessName,
       customerContactName: identity.contactName,
-      customerPhone: enrichedInvoice.customerPhone || invoice.user.userPhone || invoice.user.phone || null,
-      customerAddress: enrichedInvoice.customerAddress || profileAddress || null,
+      customerPhone:
+        enrichedInvoice.customerPhone ||
+        invoice.user.userPhone ||
+        invoice.user.phone ||
+        null,
+      customerAddress:
+        enrichedInvoice.customerAddress || profileAddress || null,
     };
 
-    return NextResponse.json({ statusx: 'SUCCESS', data: enrichedInvoice });
+    return NextResponse.json({ statusx: "SUCCESS", data: enrichedInvoice });
   } catch (error: any) {
     return NextResponse.json(
-      { statusx: 'ERROR', message: 'Failed to fetch invoice', error: error.message },
+      {
+        statusx: "ERROR",
+        message: "Failed to fetch invoice",
+        error: error.message,
+      },
       { status: 500 },
     );
   }
 }
 
- async function activityPATCH(
+async function activityPATCH(
   request: NextRequest,
   { params }: { params: Promise<{ pidInvoice: string }> },
 ) {
@@ -182,97 +243,180 @@ export async function GET(
     const { pidInvoice } = await params;
     const body = await request.json();
 
-    const existing = await prisma.invoices.findUnique({ where: { pidInvoice }, include: { items: true } });
-    if (existing?.linkedRequestId?.startsWith('vehicle:')) return NextResponse.json({ message: 'Vehicle quotations are fixed order snapshots. Manage this order in the Vehicles workspace.' }, { status: 409 });
-    if (existing?.linkedRequestId?.startsWith('wholesale-carton:')) return NextResponse.json({ message: 'This invoice is fixed to the customer-approved wholesale quote. Create a new quote if pricing changes.' }, { status: 409 });
+    const existing = await prisma.invoices.findUnique({
+      where: { pidInvoice },
+      include: { items: true },
+    });
+    if (existing?.linkedRequestId?.startsWith("vehicle:"))
+      return NextResponse.json(
+        {
+          message:
+            "Vehicle quotations are fixed order snapshots. Manage this order in the Vehicles workspace.",
+        },
+        { status: 409 },
+      );
+    if (existing?.linkedRequestId?.startsWith("wholesale-carton:"))
+      return NextResponse.json(
+        {
+          message:
+            "This invoice is fixed to the customer-approved wholesale quote. Create a new quote if pricing changes.",
+        },
+        { status: 409 },
+      );
     if (!existing) {
-      return NextResponse.json({ statusx: 'ERROR', message: 'Invoice not found' }, { status: 404 });
+      return NextResponse.json(
+        { statusx: "ERROR", message: "Invoice not found" },
+        { status: 404 },
+      );
     }
-    if (!(await canAdminAccessInvoiceCreatedBy(admin, existing.createdByPidUser))) {
-      return NextResponse.json({ statusx: 'ERROR', message: 'Forbidden' }, { status: 403 });
+    if (
+      !(await canAdminAccessInvoiceCreatedBy(admin, existing.createdByPidUser))
+    ) {
+      return NextResponse.json(
+        { statusx: "ERROR", message: "Forbidden" },
+        { status: 403 },
+      );
     }
 
+    const containsShopProducts =
+      hasShopLines(existing.items) ||
+      (Array.isArray(body.items) && hasShopLines(body.items));
+    if (containsShopProducts) {
+      const access = await requireAdminServiceAccess("invoicing", "edit");
+      if (!access.ok) return access.response;
+      if (body.status === "PAID" || body.status === "PARTIALLY_PAID")
+        throw new InvoiceShopError(
+          "Record or confirm a payment to update this shop invoice.",
+        );
+      if (Array.isArray(body.items) && Number(existing.amountPaid) > 0)
+        throw new InvoiceShopError(
+          "Shop invoice items are fixed after the first payment. Contact the team to reconcile changes.",
+          409,
+        );
+    }
     const data: any = {
       updatedByPidUser: admin.pidUser,
     };
 
-    if (body.headerSnapshot !== undefined) data.headerSnapshot = body.headerSnapshot || null;
-    if (body.footerSnapshot !== undefined) data.footerSnapshot = body.footerSnapshot || null;
-    if (body.customerBusinessName !== undefined) data.customerBusinessName = body.customerBusinessName || null;
-    if (body.customerContactName !== undefined) data.customerContactName = body.customerContactName || null;
-    if (body.customerEmail !== undefined) data.customerEmail = body.customerEmail || null;
-    if (body.customerPhone !== undefined) data.customerPhone = body.customerPhone || null;
-    if (body.customerAddress !== undefined) data.customerAddress = body.customerAddress || null;
-    if (body.customerNotes !== undefined) data.customerNotes = body.customerNotes || null;
+    if (body.headerSnapshot !== undefined)
+      data.headerSnapshot = body.headerSnapshot || null;
+    if (body.footerSnapshot !== undefined)
+      data.footerSnapshot = body.footerSnapshot || null;
+    if (body.customerBusinessName !== undefined)
+      data.customerBusinessName = body.customerBusinessName || null;
+    if (body.customerContactName !== undefined)
+      data.customerContactName = body.customerContactName || null;
+    if (body.customerEmail !== undefined)
+      data.customerEmail = body.customerEmail || null;
+    if (body.customerPhone !== undefined)
+      data.customerPhone = body.customerPhone || null;
+    if (body.customerAddress !== undefined)
+      data.customerAddress = body.customerAddress || null;
+    if (body.customerNotes !== undefined)
+      data.customerNotes = body.customerNotes || null;
     if (body.notes !== undefined) data.notes = body.notes || null;
     if (body.pidQuotation !== undefined) {
-      const nextPidQuotation = String(body.pidQuotation || '').trim() || null;
+      const nextPidQuotation = String(body.pidQuotation || "").trim() || null;
       if (nextPidQuotation) {
         const quotation = await prisma.quotation_builder_documents.findUnique({
           where: { pidQuotation: nextPidQuotation },
           select: { pidUser: true },
         });
         if (!quotation) {
-          return NextResponse.json({ statusx: 'ERROR', message: 'Selected quotation was not found.' }, { status: 400 });
+          return NextResponse.json(
+            { statusx: "ERROR", message: "Selected quotation was not found." },
+            { status: 400 },
+          );
         }
         if (quotation.pidUser && quotation.pidUser !== existing.pidUser) {
-          return NextResponse.json({ statusx: 'ERROR', message: 'The selected quotation belongs to a different customer account.' }, { status: 400 });
+          return NextResponse.json(
+            {
+              statusx: "ERROR",
+              message:
+                "The selected quotation belongs to a different customer account.",
+            },
+            { status: 400 },
+          );
         }
       }
       data.pidQuotation = nextPidQuotation;
     }
-    if (body.customerBusinessName !== undefined || body.customerContactName !== undefined) {
-      data.customerName = String(body.customerBusinessName || body.customerContactName || existing.customerName || '').trim() || null;
+    if (
+      body.customerBusinessName !== undefined ||
+      body.customerContactName !== undefined
+    ) {
+      data.customerName =
+        String(
+          body.customerBusinessName ||
+            body.customerContactName ||
+            existing.customerName ||
+            "",
+        ).trim() || null;
     }
-    if (body.dueAt !== undefined) data.dueAt = body.dueAt ? new Date(body.dueAt) : null;
+    if (body.dueAt !== undefined)
+      data.dueAt = body.dueAt ? new Date(body.dueAt) : null;
 
     if (body.status !== undefined) {
       if (!canTransitionStatus(existing.status, body.status)) {
         return NextResponse.json(
-          { statusx: 'ERROR', message: `Invalid status transition from ${existing.status} to ${body.status}` },
+          {
+            statusx: "ERROR",
+            message: `Invalid status transition from ${existing.status} to ${body.status}`,
+          },
           { status: 400 },
         );
       }
       data.status = body.status;
-      if (body.status === 'PAID') data.paidAt = new Date();
+      if (body.status === "PAID") data.paidAt = new Date();
     }
 
     if (Array.isArray(body.items)) {
       if (!canEditInvoiceFinancials(existing.status)) {
         return NextResponse.json(
-          { statusx: 'ERROR', message: `Line items cannot be edited while invoice is ${existing.status}` },
+          {
+            statusx: "ERROR",
+            message: `Line items cannot be edited while invoice is ${existing.status}`,
+          },
           { status: 400 },
         );
       }
 
       if (body.items.length === 0) {
-        return NextResponse.json({ statusx: 'ERROR', message: 'At least one line item is required' }, { status: 400 });
+        return NextResponse.json(
+          { statusx: "ERROR", message: "At least one line item is required" },
+          { status: 400 },
+        );
       }
 
-      let subtotalNum = 0;
-      const newItems = body.items.map((item: any, index: number) => {
-        const quantity = Number(item.quantity);
-        const unitPrice = Number(item.unitPrice);
-        if (!item.description || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(unitPrice) || unitPrice < 0) {
-          throw new Error(`Invalid item at row ${index + 1}`);
-        }
-        const lineTotal = quantity * unitPrice;
-        subtotalNum += lineTotal;
-        return {
-          pidInvoiceItem: `IVI-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
-          lineNo: index + 1,
-          description: String(item.description),
-          quantity: quantity.toFixed(2),
-          unitPrice: unitPrice.toFixed(2),
-          lineTotal: lineTotal.toFixed(2),
-        };
-      });
+      const newItems = await prepareInvoiceItems(
+        prisma,
+        body.items,
+        existing.currency,
+        Boolean(
+          existing.linkedRequestId ||
+          body.pidQuotation ||
+          existing.pidQuotation,
+        ),
+        existing.items,
+      );
+      const subtotalNum = newItems.reduce(
+        (sum, item) => sum + Number(item.lineTotal),
+        0,
+      );
 
-      const discount = Number(body.discountTotal ?? existing.discountTotal ?? 0) || 0;
+      const discount =
+        Number(body.discountTotal ?? existing.discountTotal ?? 0) || 0;
       const tax = Number(body.taxTotal ?? existing.taxTotal ?? 0) || 0;
       const grandTotalNum = subtotalNum - discount + tax;
+      if (hasShopLines(body.items) && grandTotalNum <= 0)
+        throw new InvoiceShopError(
+          "A shop invoice must have a positive balance.",
+        );
       if (grandTotalNum < 0) {
-        return NextResponse.json({ statusx: 'ERROR', message: 'Grand total cannot be negative' }, { status: 400 });
+        return NextResponse.json(
+          { statusx: "ERROR", message: "Grand total cannot be negative" },
+          { status: 400 },
+        );
       }
 
       data.subtotal = toMoneyInput(subtotalNum);
@@ -281,27 +425,41 @@ export async function GET(
       data.grandTotal = toMoneyInput(grandTotalNum);
 
       const currentAmountPaid = Number(existing.amountPaid || 0);
-      data.balanceDue = toMoneyInput(Math.max(grandTotalNum - currentAmountPaid, 0));
+      data.balanceDue = toMoneyInput(
+        Math.max(grandTotalNum - currentAmountPaid, 0),
+      );
       data.status = deriveEditedInvoiceStatus(
         existing.status,
         currentAmountPaid,
         grandTotalNum,
       );
-      data.paidAt = data.status === 'PAID' ? existing.paidAt || new Date() : null;
+      data.paidAt =
+        data.status === "PAID" ? existing.paidAt || new Date() : null;
 
-      await prisma.$transaction([
-        prisma.invoice_items.deleteMany({ where: { pidInvoice } }),
-        prisma.invoices.update({ where: { pidInvoice }, data }),
-        prisma.invoice_items.createMany({ data: newItems.map((item: any) => ({ ...item, pidInvoice })) }),
-      ]);
+      await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM invoices WHERE pidInvoice=${pidInvoice} FOR UPDATE`;
+        const fresh = await tx.invoices.findUniqueOrThrow({
+          where: { pidInvoice },
+        });
+        if (fresh.updatedAt.getTime() !== existing.updatedAt.getTime())
+          throw new InvoiceShopError(
+            "The invoice changed while saving. Refresh before retrying.",
+            409,
+          );
+        await tx.invoice_items.deleteMany({ where: { pidInvoice } });
+        await tx.invoices.update({ where: { pidInvoice }, data });
+        await tx.invoice_items.createMany({
+          data: newItems.map((item) => ({ ...item, pidInvoice })),
+        });
+      });
 
       await writeAuditLog({
         pidInvoice,
         pidUser: admin.pidUser,
         action:
-          existing.status === 'DRAFT'
-            ? 'INVOICE_UPDATED_ITEMS'
-            : 'ISSUED_INVOICE_UPDATED_ITEMS',
+          existing.status === "DRAFT"
+            ? "INVOICE_UPDATED_ITEMS"
+            : "ISSUED_INVOICE_UPDATED_ITEMS",
         oldStatus: existing.status,
         newStatus: data.status,
         metadata: JSON.stringify({
@@ -313,39 +471,70 @@ export async function GET(
         }),
       });
 
-      const updated = await prisma.invoices.findUnique({ where: { pidInvoice }, include: { items: true } });
-      if (updated?.status === 'PAID' && existing.status !== 'PAID') await recordCommissionForPaidInvoice(pidInvoice, existing.invoiceNumber, updated.grandTotal);
-      return NextResponse.json({ statusx: 'SUCCESS', data: updated });
+      const updated = await prisma.invoices.findUnique({
+        where: { pidInvoice },
+        include: { items: true },
+      });
+      if (updated?.status === "PAID" && existing.status !== "PAID")
+        await recordCommissionForPaidInvoice(
+          pidInvoice,
+          existing.invoiceNumber,
+          updated.grandTotal,
+        );
+      return NextResponse.json({ statusx: "SUCCESS", data: updated });
     }
 
-    const updated = await prisma.invoices.update({ where: { pidInvoice }, data });
+    const updated = await prisma.invoices.update({
+      where: { pidInvoice },
+      data,
+    });
 
-    if (body.status === 'CANCELLED') {
-      await prisma.invoice_affiliate_commission_snapshots.updateMany({ where: { pidInvoice }, data: { status: 'VOIDED' } });
+    if (body.status === "CANCELLED") {
+      await prisma.invoice_affiliate_commission_snapshots.updateMany({
+        where: { pidInvoice },
+        data: { status: "VOIDED" },
+      });
       await reverseAffiliateConversions({
         externalOrderReference: `shipping-invoice:${pidInvoice}`,
         reason: `Invoice ${existing.invoiceNumber} was cancelled.`,
         reversalReference: `invoice-cancelled:${pidInvoice}`,
       });
     }
-    if (updated.status === 'PAID' && existing.status !== 'PAID') await recordCommissionForPaidInvoice(pidInvoice, existing.invoiceNumber, updated.grandTotal);
+    if (updated.status === "PAID" && existing.status !== "PAID")
+      await recordCommissionForPaidInvoice(
+        pidInvoice,
+        existing.invoiceNumber,
+        updated.grandTotal,
+      );
 
     await writeAuditLog({
       pidInvoice,
       pidUser: admin.pidUser,
-      action: 'INVOICE_UPDATED',
+      action: "INVOICE_UPDATED",
       oldStatus: existing.status,
       newStatus: updated.status,
       metadata: JSON.stringify({ changedFields: Object.keys(data) }),
     });
 
-    return NextResponse.json({ statusx: 'SUCCESS', data: updated });
+    return NextResponse.json({ statusx: "SUCCESS", data: updated });
   } catch (error: any) {
+    if (error instanceof InvoiceShopError)
+      return NextResponse.json(
+        { statusx: "ERROR", message: error.message },
+        { status: error.status },
+      );
     return NextResponse.json(
-      { statusx: 'ERROR', message: 'Failed to update invoice', error: error.message },
+      {
+        statusx: "ERROR",
+        message: "Failed to update invoice",
+        error: error.message,
+      },
       { status: 500 },
     );
   }
 }
 
-export const PATCH = withAdminActivity('/api/invoicing/invoices/[pidInvoice]', activityPATCH);
+export const PATCH = withAdminActivity(
+  "/api/invoicing/invoices/[pidInvoice]",
+  activityPATCH,
+);
