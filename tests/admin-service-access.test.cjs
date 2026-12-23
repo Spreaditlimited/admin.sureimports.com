@@ -86,6 +86,7 @@ test("server service guards cannot introduce unregistered literal service keys",
   }
 });
 function dependencies(allowed, db = {}, store = {}) {
+  db = {$queryRaw:async()=>[],...db};db.$transaction ??= async fn=>fn(db);
   return {
     "@/lib/prisma": { prisma: db },
     "@/app/api/_lib/adminAccess": {
@@ -115,6 +116,7 @@ function dependencies(allowed, db = {}, store = {}) {
     "@/lib/fez/shop-store": { shopDeliveryStore: () => store },
     "@/lib/fez/shop-policy": { ShopDeliveryError: class extends Error {} },
     "@/lib/fez/http": { kickFezJob: () => {} },
+    "@/lib/fez/quote-guard": {lockDeliveryAdmin:async()=>{}},
     "next/server": { after: () => {} },
     "node:crypto": require("node:crypto"),
     "@prisma/client": {
@@ -213,7 +215,7 @@ test("linked order picker needs both Deliveries and source permissions", async (
     200,
   );
 });
-test("general delivery reads respect source permissions and preserve independent financial approval", async () => {
+test("general delivery reads respect source permissions and delegated charge approval", async () => {
   const allowed = new Set(["deliveries:view", "deliveries:edit"]);
   const route = load(
     "app/api/deliveries/request/route.ts",
@@ -229,7 +231,7 @@ test("general delivery reads respect source permissions and preserve independent
   assert.equal(r.status, 200);
   const data = await r.json();
   assert.equal(data.canEdit, true);
-  assert.equal(data.canBook, false);
+  assert.equal(data.canBook, true);
   const linked = load(
     "app/api/deliveries/request/route.ts",
     dependencies(allowed, {
@@ -260,4 +262,22 @@ test("read-only and revoked Deliveries access cannot change delivery details", a
     );
     assert.equal(r.status, 403);
   }
+});
+
+test('Partner Platform is assignable, independent and revoked with its own permission',()=>{
+ assert.equal(access.getRequiredServiceForPath('/dashboard/partners'),'partner_platform');
+ assert.equal(access.isSuperAdminOnlyPath('/dashboard/partners'),false);
+ assert.equal(access.getFirstAllowedDashboardRoute('L2',['partner_platform']),'/dashboard/partners');
+ assert.equal(access.hasServiceAccess('partner_platform','L2',[]),false);
+ assert.equal(access.hasServiceAccess('partner_platform','L2',['customer_accounts']),false);
+});
+test('Partner API configuration denies missing grants and preserves read-only access',async()=>{
+ let calls=[];const perms=new Set();const modules={...dependencies(perms),'zod':require('zod'),'@/lib/partner-core/client':{partnerCore:async(op,actor,input)=>{calls.push({op,actor,input});return op==='accounts'||op==='plans'?[]:{id:'plan',revision:1}}}};
+ const route=load('app/api/partner-core/route.ts',modules);
+ assert.equal((await route.GET()).status,403);
+ perms.add('partner_platform:view');assert.equal((await route.GET()).status,200);assert.equal(calls.length,2);
+ const request=(operation)=>new Request('https://admin.sureimports.com/api/partner-core',{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://admin.sureimports.com',Host:'admin.sureimports.com'},body:JSON.stringify({operation,input:{}})});
+ assert.equal((await route.POST(request('publish-plan'))).status,403);
+ perms.add('partner_platform:edit');assert.equal((await route.POST(request('publish-plan'))).status,200);
+ assert.equal(calls.at(-1).actor,'QA_ADMIN');perms.delete('partner_platform:edit');assert.equal((await route.POST(request('update-account'))).status,403);
 });

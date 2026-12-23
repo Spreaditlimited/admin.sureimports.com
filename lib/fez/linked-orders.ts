@@ -24,13 +24,14 @@ export async function linkedDeliveryOrder(
   const rows =
     type === "SHIPPING_ONLY"
       ? await db.$queryRaw<any[]>(
-          Prisma.sql`SELECT s.pidShippingOnly id,s.pidUser,s.shippingName label,s.status,s.shippingTo destination,s.updatedAt,s.description,u.userFirstname,u.userLastname,u.userEmail,u.userPhone,u.userShippingAddress,u.userShippingAddress2,s.whatsappNumber,NULL shippingAddress,NULL partnerId,NULL paymentStatus,1 partnerClear FROM shipping_only s LEFT JOIN users u ON u.pidUser=s.pidUser WHERE s.pidShippingOnly=${id} ${lock ? Prisma.sql`FOR UPDATE` : Prisma.empty}`,
+          Prisma.sql`SELECT s.pidShippingOnly id,s.pidUser,s.shippingName label,s.status,s.shippingTo destination,s.updatedAt,s.description,u.userFirstname,u.userLastname,u.userEmail,u.userPhone,u.userShippingAddress,u.userShippingAddress2,s.whatsappNumber,NULL shippingAddress,NULL partnerId,NULL paymentStatus,1 partnerClear,j.payload partnerPayload FROM shipping_only s LEFT JOIN users u ON u.pidUser=s.pidUser LEFT JOIN partner_service_jobs j ON j.orderReference=s.pidShippingOnly AND j.pidUser=s.pidUser WHERE s.pidShippingOnly=${id} ${lock ? Prisma.sql`FOR UPDATE` : Prisma.empty}`,
         )
       : await db.$queryRaw<any[]>(
-          Prisma.sql`SELECT o.pidOrder id,o.pidUser,o.orderName label,o.status,o.destinationCountry destination,o.updatedAt,NULL description,u.userFirstname,u.userLastname,u.userEmail,u.userPhone,u.userShippingAddress,u.userShippingAddress2,NULL whatsappNumber,o.shippingAddress,p.id partnerId,p.paymentStatus,(NOT EXISTS(SELECT 1 FROM partner_order_adjustments a WHERE a.orderId=p.id AND a.status NOT IN ('SETTLED','REJECTED')) AND EXISTS(SELECT 1 FROM partner_order_payment_fees f WHERE f.orderId=p.id AND f.paymentReference=p.checkoutReference)) partnerClear FROM orders o LEFT JOIN users u ON u.pidUser=o.pidUser LEFT JOIN procurement_partner_customer_orders p ON p.releasedOrderId=o.pidOrder WHERE o.pidOrder=${id} AND o.mergedIntoOrderId IS NULL ${lock ? Prisma.sql`FOR UPDATE` : Prisma.empty}`,
+          Prisma.sql`SELECT o.pidOrder id,o.pidUser,o.orderName label,o.status,o.destinationCountry destination,o.updatedAt,NULL description,u.userFirstname,u.userLastname,u.userEmail,u.userPhone,u.userShippingAddress,u.userShippingAddress2,NULL whatsappNumber,o.shippingAddress,CASE WHEN o.orderType='PARTNER_PROCUREMENT' THEN o.pidOrder ELSE NULL END partnerId,NULL paymentStatus,0 partnerClear,j.payload partnerPayload FROM orders o LEFT JOIN users u ON u.pidUser=o.pidUser LEFT JOIN partner_service_jobs j ON j.orderReference=o.pidOrder AND j.pidUser=o.pidUser WHERE o.pidOrder=${id} AND o.mergedIntoOrderId IS NULL ${lock ? Prisma.sql`FOR UPDATE` : Prisma.empty}`,
         );
   const row = rows[0];
   if (!row) throw new ShopDeliveryError("The linked order was not found.", 404);
+  if(row.partnerPayload){const payload=typeof row.partnerPayload==='string'?JSON.parse(row.partnerPayload):row.partnerPayload;const contact=payload.businessContact,address=payload.receivingAddress;if(!contact||!address)throw new ShopDeliveryError('Review the partner business receiving details before booking.');row.userFirstname=contact.name;row.userLastname='';row.userEmail=contact.email;row.whatsappNumber=contact.phone;row.shippingAddress=[address.line1,address.line2].filter(Boolean).join(', ');row.businessCity=address.city;row.businessRegion=address.region;}
   const [country] = await db.$queryRaw<
     Array<{ countryName: string }>
   >`SELECT countryName FROM country WHERE pidCountry=${row.destination || ""} OR countrySlug=${row.destination || ""} OR countryName=${row.destination || ""} LIMIT 1`;
@@ -81,8 +82,8 @@ export async function linkedDeliveryOrder(
         row.userShippingAddress2 ||
         row.userShippingAddress ||
         "",
-      city: "",
-      state: "",
+      city: row.businessCity || "",
+      state: row.businessRegion || "",
     },
     hash: createHash("sha256")
       .update(

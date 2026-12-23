@@ -1,3 +1,4 @@
+import { validatePartnerShippingInvoice, savePartnerShippingQuantity } from '@/lib/partner-core/shipping-invoice';
 import {
   assertShopInvoiceAmounts,
   prepareInvoiceItems,
@@ -426,7 +427,7 @@ async function activityPOST(request: NextRequest) {
         where: { pidShippingOnly: String(linkedShippingOnlyId) },
         select: {
           pidUser: true,
-          affiliateAttribution: { select: { id: true } },
+          ext2: true,
         },
       });
       if (!linkedShippingRequest || linkedShippingRequest.pidUser !== pidUser) {
@@ -440,7 +441,8 @@ async function activityPOST(request: NextRequest) {
       }
       const commissionQuantity = Number(shippingCommissionQuantity);
       if (
-        linkedShippingRequest.affiliateAttribution &&
+        linkedShippingRequest.ext2 !== 'PARTNER_API' &&
+        (await prisma.shipping_request_attributions.findUnique({where:{pidShippingOnly:String(linkedShippingOnlyId)},select:{id:true}})) &&
         (!Number.isFinite(commissionQuantity) || commissionQuantity <= 0)
       ) {
         return NextResponse.json(
@@ -454,6 +456,7 @@ async function activityPOST(request: NextRequest) {
       }
     }
 
+    const partnerShipping = linkedShippingOnlyId ? await validatePartnerShippingInvoice(prisma,{id:String(linkedShippingOnlyId),pidUser,currency:invoiceCurrency,items:normalizedItems,quantity:body.partnerShippingQuantity}) : null;
     const created = await prisma.$transaction(async (tx) => {
       const invoice = await tx.invoices.create({
         data: {
@@ -491,7 +494,8 @@ async function activityPOST(request: NextRequest) {
           items: true,
         },
       });
-      if (linkedShippingOnlyId) {
+      if(partnerShipping)await savePartnerShippingQuantity(tx,String(linkedShippingOnlyId),pidUser,pidInvoice,partnerShipping.quantity);
+      if (linkedShippingOnlyId && !partnerShipping) {
         await createShippingCommissionSnapshot(tx, {
           pidInvoice: invoice.pidInvoice,
           pidShippingOnly: String(linkedShippingOnlyId),

@@ -18,7 +18,7 @@ export async function shippingCommissionQuote(tx: Prisma.TransactionClient, inpu
     include: { affiliateAttribution: true },
   });
   if (!request) throw new Error('The linked shipping request was not found.');
-  if (!request.affiliateAttribution) return null;
+  if (request.ext2 === 'PARTNER_API' || !request.affiliateAttribution) return null;
 
   const service = await tx.affiliate_program_services.findFirst({
     where: { serviceKey: SHIP_WITH_US_SERVICE_KEY, active: true },

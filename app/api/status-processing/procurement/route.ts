@@ -3,8 +3,6 @@ import { dispatchProcurementReviewEmails } from '@/lib/procurement/reviewEmail';
 import { getProcurementOrderLifecycle } from '@/lib/procurement/orderLifecycle';
 import { POST_APPROVED_STAGES } from '@/lib/procurement/cancellation-policy';
 import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
-import { partnerOperationalTransition } from '@/lib/partners/operational-transition';
-import { AdjustmentError } from '@/lib/partners/adjustments';
 // app/api/upload/route.ts
 import { prisma } from '@/lib/prisma';
 import { random } from 'lodash';
@@ -27,7 +25,6 @@ import { reconcileManualProcurementBankPayment } from '@/lib/procurement/manualB
   //GET FORM DATA
   const formData = await request.formData();
   if (formData.get('newStatus') === 'cancelled') return NextResponse.json({ statusx: 'ACTION_FAILED', message: 'Use Review cancellation and refund to confirm the fee and refund credit.' }, { status: 409 });
-  try { const result = await partnerOperationalTransition(formData,access.admin.pidUser); if(result) return NextResponse.json(result); } catch(error) { return NextResponse.json({statusx:'ACTION_FAILED',message:error instanceof AdjustmentError?error.message:'Unable to update this order. Refresh before trying again.'},{status:error instanceof AdjustmentError?error.status:503}); }
   const pidUser = formData.get('pidUser') as string;
   const pidOrder = formData.get('pidOrder') as string;
   const currentStatus = formData.get('currentStatus') as string;

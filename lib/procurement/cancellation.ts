@@ -21,9 +21,10 @@ export async function cancellationQuote(
       pidUser: string;
       status: string;
       cancellationLockedAt: Date | null;
+      orderType: string | null;
       exchangeRate1: string | null;
     }>
-  >`SELECT pidUser,status,cancellationLockedAt,exchangeRate1 FROM orders WHERE pidOrder=${pidOrder} FOR UPDATE`;
+  >`SELECT pidUser,status,cancellationLockedAt,exchangeRate1,orderType FROM orders WHERE pidOrder=${pidOrder} FOR UPDATE`;
   if (!order || (actor.kind === "customer" && order.pidUser !== actor.pidUser))
     throw new CancellationError("Order not found.");
   if (
@@ -36,10 +37,7 @@ export async function cancellationQuote(
     throw new CancellationError(
       "This order is no longer eligible for cancellation.",
     );
-  const partners = await tx.$queryRaw<
-    Array<{ id: string }>
-  >`SELECT id FROM procurement_partner_customer_orders WHERE releasedOrderId=${pidOrder}`;
-  if (partners.length)
+  if (order.orderType === 'PARTNER_PROCUREMENT')
     throw new CancellationError(
       "Use the partner Order adjustments workflow for this order.",
     );

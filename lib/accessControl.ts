@@ -1,5 +1,6 @@
 // Register each assignable service here. Manage Admin, API validation and landing routes share this definition.
 export const ADMIN_SERVICES = [
+  { key: "partner_platform", label: "Partner Platform & Net Pricing", defaultRoute: "/dashboard/partners" },
   {
     key: "dashboard",
     label: "Dashboard & Payments",
@@ -159,6 +160,7 @@ export const DASHBOARD_ROUTE_SERVICE_MAP: Array<{
     serviceKey: "body_camera_solutions",
   },
   { prefix: "/dashboard/social-studio", serviceKey: "social_studio" },
+  { prefix: "/dashboard/partners", serviceKey: "partner_platform" },
   { prefix: "/dashboard/procurement", serviceKey: "procurement" },
   { prefix: "/dashboard/corporate-sourcing", serviceKey: "corporate_gifts" },
   { prefix: "/dashboard/corporate-gifts", serviceKey: "corporate_gifts" },
@@ -193,7 +195,6 @@ export function isSuperAdminStatus(status?: string | null) {
 
 export const SUPER_ADMIN_ONLY_ROUTE_PREFIXES = [
   "/dashboard/marketing",
-  "/dashboard/partners",
 ] as const;
 
 export function isSuperAdminOnlyPath(pathname: string) {

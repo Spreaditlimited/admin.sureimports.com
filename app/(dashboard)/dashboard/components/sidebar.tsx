@@ -182,12 +182,8 @@ const customerAccounts: MenuItem[] = [
 
 const customerPayouts: MenuItem[] = [
   {
-    title: "Partner Wallets",
-    icon: Wallet,
-    path: "/dashboard/partners/wallet",
-  },
-  {
-    title: "Partner Applications",
+    title: "Partner Platform",
+    serviceKey: "partner_platform",
     icon: HandCoins,
     path: "/dashboard/partners",
   },
@@ -319,9 +315,7 @@ export function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
     canAccess(item.serviceKey),
   );
   const visibleCustomerPayouts = customerPayouts.filter((item) =>
-    item.path.startsWith("/dashboard/partners")
-      ? isSuperAdmin
-      : canAccess(item.serviceKey),
+    canAccess(item.serviceKey),
   );
   const visibleFinancials = financials.filter((item) =>
     canAccess(item.serviceKey),

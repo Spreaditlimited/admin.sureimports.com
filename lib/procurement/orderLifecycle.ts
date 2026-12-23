@@ -63,8 +63,9 @@ export async function getProcurementOrderLifecycle(pidOrder: string) {
   ]);
   if (!financial) throw new Error('Financial configuration was not found.');
 
+  if(order.orderType==='PARTNER_API'&&country?.countryName?.toLowerCase()==='nigeria'&&products.some(product=>(product.productCategory==='PHONE'&&order.devicePhoneRateNgn==null)||(product.productCategory==='LAPTOP'&&order.deviceLaptopRateNgn==null)))throw new Error('This partner order needs an approved device shipping rate before these products can be paid for.');
   const usesMeasurementPricing = order.shippingPricingVersion === 2;
-  const useLatestEstimate = EDITABLE_ESTIMATE_STATUSES.has(order.status || '');
+  const useLatestEstimate = EDITABLE_ESTIMATE_STATUSES.has(order.status || '') && order.orderType !== 'PARTNER_API';
   const ngnPerUsd = useLatestEstimate
     ? finite(financial.exNairaToDollar)
     : finite(order.exchangeRate1, finite(financial.exNairaToDollar));
@@ -84,7 +85,7 @@ export async function getProcurementOrderLifecycle(pidOrder: string) {
   const productPricingVersion = useLatestEstimate ? 2 : order.productPricingVersion ?? 1;
   const productValue = procurementProductValue(productsTotalRaw, order.currencyType || 'USD', country?.countryName || '', { ngnPerUsd, cnyPerUsd, ngnPerCny }, productPricingVersion);
   const productsTotalUsd = productValue.usd;
-  const deviceRates = order.status === 'saved' && country?.countryName?.trim().toLowerCase() === 'nigeria' ? await getDeviceShippingSettings() : orderDeviceRates(order, country?.countryName || '');
+  const deviceRates = order.status === 'saved' && order.orderType !== 'PARTNER_API' && country?.countryName?.trim().toLowerCase() === 'nigeria' ? await getDeviceShippingSettings() : orderDeviceRates(order, country?.countryName || '');
   const deviceShipping = deviceShippingBreakdown(products, deviceRates, order.shippingPricingVersion);
   const totalMeasurement = deviceShipping.measurement;
 

@@ -1,3 +1,4 @@
+import { partnerShippingBasis } from '@/lib/partner-core/shipping-invoice';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { shippingBillingUnit } from '@/lib/shipping/measurement';
@@ -12,14 +13,11 @@ export async function GET(
     if (!admin) return unauthorized();
 
     const { pidShippingOnly } = await params;
-    const requestRecord = await prisma.shipping_only.findUnique({
-      where: { pidShippingOnly },
-      include: {
-        affiliateAttribution: {
-          include: { affiliate: { select: { referralCode: true } } },
-        },
-      },
-    });
+    const baseRecord = await prisma.shipping_only.findUnique({ where: { pidShippingOnly } });
+    const attribution = baseRecord && baseRecord.ext2 !== 'PARTNER_API'
+      ? await prisma.shipping_request_attributions.findUnique({ where: { pidShippingOnly }, include: { affiliate: { select: { referralCode: true } } } })
+      : null;
+    const requestRecord = baseRecord ? { ...baseRecord, affiliateAttribution: attribution } : null;
 
     if (!requestRecord) {
       return NextResponse.json(
@@ -53,6 +51,7 @@ export async function GET(
       data: {
         request: requestRecord,
         matchedUsers,
+        partnerShipping: requestRecord.pidUser ? await partnerShippingBasis(prisma,pidShippingOnly,requestRecord.pidUser) : null,
         commission: requestRecord.affiliateAttribution ? {
           ownerReferralCode: requestRecord.affiliateAttribution.affiliate.referralCode,
           sourceType: requestRecord.affiliateAttribution.sourceType,

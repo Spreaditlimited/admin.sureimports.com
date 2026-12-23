@@ -13,7 +13,7 @@ export async function recordProcurementAffiliateConversion(
   },
 ) {
   // Partner procurement has its own product-cost share; never stack affiliate earnings.
-  const [partnerOrder] = await tx.$queryRaw<Array<{ pidOrder: string }>>`SELECT pidOrder FROM procurement_partner_orders WHERE pidOrder = ${input.pidOrder} LIMIT 1`;
+  const [partnerOrder] = await tx.$queryRaw<Array<{ pidOrder: string }>>`SELECT pidOrder FROM orders WHERE pidOrder = ${input.pidOrder} AND orderType IN ('PARTNER_PROCUREMENT','PARTNER_API') LIMIT 1`;
   if (partnerOrder) return;
   const currency = input.paymentCurrency.trim().toUpperCase();
   if (!['NGN', 'USD'].includes(currency) || input.eligibleAmount <= 0) return;

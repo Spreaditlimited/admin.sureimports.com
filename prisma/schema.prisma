@@ -413,6 +413,7 @@ model social_connection {
 }
 
 model users {
+  partnerServiceJobs partner_service_jobs[]
   id                   Int                      @id @default(autoincrement())
   pidUser              String                   @unique()
   userFirstname        String?
@@ -2580,32 +2581,6 @@ model intelligence_report_request_votes {
   @@index([email])
 }
 
-model partner_country_policies {
-  code       String   @id @db.Char(2)
-  policyJson String   @db.Text
-  revision   Int
-  updatedBy  String?  @db.VarChar(191)
-  updatedAt  DateTime @default(now()) @db.DateTime(3)
-}
-
-model partner_country_policy_history {
-  code       String   @db.Char(2)
-  revision   Int
-  policyJson String   @db.Text
-  actorPid   String   @db.VarChar(191)
-  createdAt  DateTime @default(now()) @db.DateTime(3)
-
-  @@id([code, revision])
-}
-
-model partner_application_country_policy {
-  partnerId   String   @id @db.VarChar(191)
-  countryCode String   @db.Char(2)
-  revision    Int
-  policyJson  String   @db.Text
-  createdAt   DateTime @default(now()) @db.DateTime(3)
-}
-
 model refund_notifications {
   refundId      String    @db.VarChar(191)
   eventType     String    @db.VarChar(24)
@@ -2647,111 +2622,6 @@ model affiliate_refund_adjustments {
 }
 
 // Existing shared partner orders, mapped for adjustment and fee relations.
-model procurement_partner_customer_orders {
-  adjustments              partner_order_adjustments[]
-  paymentFees              partner_order_payment_fees[]
-  id                       String                       @id @db.VarChar(80)
-  partnerId                String                       @db.VarChar(191)
-  customerPidUser          String                       @db.VarChar(191)
-  idempotencyKey           String                       @db.VarChar(100)
-  payloadHash              String                       @db.Char(64)
-  detailsCiphertext        String                       @db.LongText
-  status                   String                       @default("saved") @db.VarChar(32)
-  revision                 Int                          @default(1)
-  paymentStatus            String                       @default("UNPAID") @db.VarChar(24)
-  verifiedPaymentReference String?                      @unique(map: "partner_customer_payment_key") @db.VarChar(191)
-  paidRevision             Int?
-  partnerReview            String                       @default("NOT_READY") @db.VarChar(24)
-  approvedAt               DateTime?
-  releasedOrderId          String?                      @unique(map: "partner_customer_release_key") @db.VarChar(191)
-  checkoutReference        String?                      @unique(map: "partner_customer_checkout_key") @db.VarChar(100)
-  checkoutCiphertext       String?                      @db.LongText
-  createdAt                DateTime                     @default(now())
-  updatedAt                DateTime                     @updatedAt
-
-  @@unique([partnerId, customerPidUser, idempotencyKey], map: "partner_customer_retry_key")
-  @@index([partnerId, customerPidUser, createdAt], map: "partner_customer_order_owner_idx")
-  @@index([partnerId, paymentStatus, partnerReview], map: "partner_customer_review_idx")
-}
-
-model partner_order_adjustments {
-  id         String                              @id @db.VarChar(80)
-  orderId    String                              @db.VarChar(80)
-  revision   Int
-  status     String                              @default("AWAITING_PARTNER") @db.VarChar(32)
-  currency   String                              @db.Char(3)
-  beforeJson String                              @db.LongText
-  afterJson  String                              @db.LongText
-  deltaMinor BigInt
-  reason     String                              @db.VarChar(2000)
-  proposedBy String                              @db.VarChar(191)
-  reviewedBy String?                             @db.VarChar(191)
-  reviewNote String?                             @db.VarChar(2000)
-  reviewedAt DateTime?
-  settledAt  DateTime?
-  createdAt  DateTime                            @default(now())
-  updatedAt  DateTime                            @default(now())
-  order      procurement_partner_customer_orders @relation(fields: [orderId], references: [id], onDelete: Restrict, map: "partner_adjustment_order")
-  payment    partner_adjustment_payments?
-  refunds    partner_adjustment_refunds[]
-
-  @@unique([orderId, revision], map: "partner_adjustment_revision")
-  @@index([status, updatedAt], map: "partner_adjustment_status")
-}
-
-model partner_adjustment_payments {
-  id                    String                    @id @db.VarChar(80)
-  adjustmentId          String                    @unique(map: "partner_adjustment_checkout") @db.VarChar(80)
-  provider              String                    @db.VarChar(16)
-  currency              String                    @db.Char(3)
-  amountMinor           BigInt
-  settlementAmountMinor BigInt
-  status                String                    @default("CREATED") @db.VarChar(32)
-  providerReference     String?                   @db.VarChar(191)
-  captureReference      String?                   @db.VarChar(191)
-  checkoutUrl           String?                   @db.Text
-  attemptedAt           DateTime?
-  feeMinor              BigInt?
-  createdAt             DateTime                  @default(now())
-  updatedAt             DateTime                  @default(now())
-  adjustment            partner_order_adjustments @relation(fields: [adjustmentId], references: [id], onDelete: Restrict, map: "partner_adjustment_payment_parent")
-
-  @@unique([provider, captureReference], map: "partner_adjustment_provider_capture")
-}
-
-model partner_order_payment_fees {
-  paymentReference String                              @id @db.VarChar(191)
-  orderId          String                              @db.VarChar(80)
-  currency         String                              @db.Char(3)
-  feeMinor         BigInt
-  customerFeeMinor BigInt                              @default(0)
-  createdAt        DateTime                            @default(now())
-  order            procurement_partner_customer_orders @relation(fields: [orderId], references: [id], onDelete: Restrict, map: "partner_fee_order")
-
-  @@index([orderId], map: "partner_order_fee_lookup")
-}
-
-model partner_adjustment_refunds {
-  id                    String                    @id @db.VarChar(80)
-  adjustmentId          String                    @db.VarChar(80)
-  paymentId             String                    @db.VarChar(191)
-  provider              String                    @db.VarChar(16)
-  captureReference      String                    @db.VarChar(191)
-  currency              String                    @db.Char(3)
-  amountMinor           BigInt
-  settlementAmountMinor BigInt
-  status                String                    @default("REQUESTED") @db.VarChar(32)
-  providerReference     String?                   @db.VarChar(191)
-  attemptedAt           DateTime?
-  checkedAt             DateTime?
-  createdAt             DateTime                  @default(now())
-  adjustment            partner_order_adjustments @relation(fields: [adjustmentId], references: [id], onDelete: Restrict, map: "partner_adjustment_refund_parent_fk")
-
-  @@unique([provider, providerReference], map: "partner_adjustment_refund_provider")
-  @@index([adjustmentId, status], map: "partner_adjustment_refund_parent")
-  @@index([provider, captureReference], map: "partner_adjustment_refund_capture")
-}
-
 model whatsapp_clicks {
   id          String          @id @db.VarChar(36)
   site        String          @db.VarChar(30)
@@ -3390,4 +3260,26 @@ model invoice_shop_orders {
  trackingCompany String? @db.VarChar(191)
  createdAt DateTime @default(now()) @db.DateTime(3)
  @@index([pidUser],map:"invoice_shop_orders_user_idx")
+}
+
+// Operational ownership link only; partner accounts and plans live in the separate partner database.
+model partner_service_jobs {
+ requestReference String @id @db.VarChar(80)
+ accountId String @db.VarChar(80)
+ pidUser String @db.VarChar(191)
+ service String @db.VarChar(40)
+ requestHash String @db.Char(64)
+ quoteId String @unique @db.VarChar(80)
+ payload Json
+ quote Json
+ status String @default("QUOTED") @db.VarChar(40)
+ orderReference String? @unique @db.VarChar(191)
+ paymentReference String? @db.VarChar(191)
+ paymentStartedAt DateTime? @db.DateTime(3)
+ authorizationUrl String? @db.Text
+ createdAt DateTime @default(now()) @db.DateTime(3)
+ updatedAt DateTime @default(now()) @updatedAt @db.DateTime(3)
+ user users @relation(fields:[pidUser],references:[pidUser],onDelete:Restrict,onUpdate:Cascade,map:"partner_service_customer_fk")
+ @@index([pidUser,createdAt],map:"partner_service_customer")
+ @@index([accountId,createdAt],map:"partner_service_account")
 }

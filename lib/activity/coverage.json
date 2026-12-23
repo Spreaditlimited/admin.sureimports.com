@@ -411,7 +411,7 @@
     "route": "/api/invoicing/invoices/[pidInvoice]/payments",
     "file": "app/api/invoicing/invoices/[pidInvoice]/payments/route.ts",
     "method": "POST",
-    "originalBodyHash": "d0499faa41e02c3e9d855d9e0ce6765a3d196e982301161aeb88ab3e7def6903"
+    "originalBodyHash": "07b390f0e52c6dde0ddfb8f6acc1f1f1fee7aec94e9f55c72518cb45807596f9"
   },
   {
     "route": "/api/invoicing/invoices/[pidInvoice]/pdf",
@@ -423,7 +423,7 @@
     "route": "/api/invoicing/invoices/[pidInvoice]",
     "file": "app/api/invoicing/invoices/[pidInvoice]/route.ts",
     "method": "PATCH",
-    "originalBodyHash": "163aa127064b0782f4647955c5c5ef56886bd4ce09557d80bae0915c612ccf73"
+    "originalBodyHash": "943a39f2eace9e34dfd3f615a0097e37c8a6a6365500815e14bc8388596d2460"
   },
   {
     "route": "/api/invoicing/invoices/[pidInvoice]/send",
@@ -435,13 +435,13 @@
     "route": "/api/invoicing/invoices",
     "file": "app/api/invoicing/invoices/route.ts",
     "method": "POST",
-    "originalBodyHash": "62cd5ac5f597bfa248e4a80c3763f26d857c1c1b3253f072191eb13fe899d247"
+    "originalBodyHash": "9672a76877ce467dd29aed4d4d3970201a8cd244dc9782c49ea1eda7a4d9eb46"
   },
   {
     "route": "/api/invoicing/payment-claims/[pidClaim]/approve",
     "file": "app/api/invoicing/payment-claims/[pidClaim]/approve/route.ts",
     "method": "POST",
-    "originalBodyHash": "163e10a1ff72e66ae8f1b84dc89b3411eaee9e0aef995d976e1b5e4f17f1898b"
+    "originalBodyHash": "d37cf34b0399ecc0e7a67cc07bd3879aa358632eed2cf8ab45071df23bf42e56"
   },
   {
     "route": "/api/invoicing/payment-claims/[pidClaim]/reject",
@@ -562,54 +562,6 @@
     "file": "app/api/marketing/whatsapp/route.ts",
     "method": "POST",
     "originalBodyHash": "6047e4055baf165d3196af5dd3301613f84bb4267eff2043552c5e5b28a7e3fe"
-  },
-  {
-    "route": "/api/partners/countries",
-    "file": "app/api/partners/countries/route.ts",
-    "method": "POST",
-    "originalBodyHash": "0ce11aee4a95874ae2583aa18e475bf990358d3d2955d79525bdac5ca04b6af2"
-  },
-  {
-    "route": "/api/partners/domains/[id]",
-    "file": "app/api/partners/domains/[id]/route.ts",
-    "method": "POST",
-    "originalBodyHash": "dc7f2913921aa5a1e6f6d6d8a3aea6e80089eccc025c15a2b6c92661ee2f7bf3"
-  },
-  {
-    "route": "/api/partners/review/[id]/activate",
-    "file": "app/api/partners/review/[id]/activate/route.ts",
-    "method": "POST",
-    "originalBodyHash": "bec157dcd1357462ab1a873e982ac652a070cb15a5c924ca1b7a57b6e8da9e23"
-  },
-  {
-    "route": "/api/partners/review/[id]/business-fit/assessment",
-    "file": "app/api/partners/review/[id]/business-fit/assessment/route.ts",
-    "method": "POST",
-    "originalBodyHash": "37e8a6c1109e5ab510889f42a9d6e5abba5314b6d8b80a0640593957a24239fe"
-  },
-  {
-    "route": "/api/partners/review/[id]/business-fit",
-    "file": "app/api/partners/review/[id]/business-fit/route.ts",
-    "method": "POST",
-    "originalBodyHash": "f39b67944eaf8d27fab5bed33cf9fe43132e67ebd9c6d4ef5cab86692ebc4b98"
-  },
-  {
-    "route": "/api/partners/review/[id]/commercial-terms",
-    "file": "app/api/partners/review/[id]/commercial-terms/route.ts",
-    "method": "POST",
-    "originalBodyHash": "133b07973e0191ffb1825a719012a860a24247aa127c403ec2c05e8e17c51d79"
-  },
-  {
-    "route": "/api/partners/review/[id]",
-    "file": "app/api/partners/review/[id]/route.ts",
-    "method": "POST",
-    "originalBodyHash": "83b5189d19c03e4eb651743e9a798f9557fa56e6cc828fee511d49afdf378bd1"
-  },
-  {
-    "route": "/api/partners/wallet",
-    "file": "app/api/partners/wallet/route.ts",
-    "method": "POST",
-    "originalBodyHash": "9fb9f423b01ca19d90cfb06a5a3f0a2ab2764e941975a4aa4d70c6f44dc65e94"
   },
   {
     "route": "/api/payout-requests/approve-bulk",
@@ -940,5 +892,11 @@
     "file": "app/api/wholesale-phones/pricing/route.ts",
     "method": "POST",
     "originalBodyHash": "f3782b4313e84fc638f4542b1653561c41e6d5f286a09a68d812356e36011e83"
+  },
+  {
+    "route": "/api/partner-core",
+    "file": "app/api/partner-core/route.ts",
+    "method": "POST",
+    "originalBodyHash": "93be3ed2b4caba2d3aca4ab5b8e46f63b5e878e0f1bb9070477def536c0c6445"
   }
 ]

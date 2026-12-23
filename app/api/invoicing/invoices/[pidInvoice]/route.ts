@@ -1,3 +1,4 @@
+import { partnerShippingBasis, validatePartnerShippingInvoice, savePartnerShippingQuantity } from '@/lib/partner-core/shipping-invoice';
 import {
   assertShopInvoiceAmounts,
   prepareInvoiceItems,
@@ -219,6 +220,8 @@ export async function GET(
         enrichedInvoice.customerAddress || profileAddress || null,
     };
 
+    const partnerLink = parseInvoiceLinkedRequestId(invoice.linkedRequestId);
+    if(partnerLink.type==='shipping-only')enrichedInvoice={...enrichedInvoice,partnerShipping:await partnerShippingBasis(prisma,partnerLink.id,invoice.pidUser,pidInvoice)};
     return NextResponse.json({ statusx: "SUCCESS", data: enrichedInvoice });
   } catch (error: any) {
     return NextResponse.json(
@@ -399,6 +402,9 @@ async function activityPATCH(
         ),
         existing.items,
       );
+      const partnerLink = parseInvoiceLinkedRequestId(existing.linkedRequestId);
+      const partnerShipping = partnerLink.type==='shipping-only' ? await validatePartnerShippingInvoice(prisma,{id:partnerLink.id,pidUser:existing.pidUser,pidInvoice,currency:existing.currency,items:newItems,quantity:body.partnerShippingQuantity}) : null;
+      if(partnerShipping&&Number(existing.amountPaid)>0)throw new InvoiceShopError('Partner shipping quantities are fixed after a payment. Reconcile the payment before changing them.',409);
       const subtotalNum = newItems.reduce(
         (sum, item) => sum + Number(item.lineTotal),
         0,
@@ -446,6 +452,7 @@ async function activityPATCH(
             "The invoice changed while saving. Refresh before retrying.",
             409,
           );
+        if(partnerShipping&&partnerLink.type==='shipping-only')await savePartnerShippingQuantity(tx,partnerLink.id,existing.pidUser,pidInvoice,partnerShipping.quantity);
         await tx.invoice_items.deleteMany({ where: { pidInvoice } });
         await tx.invoices.update({ where: { pidInvoice }, data });
         await tx.invoice_items.createMany({

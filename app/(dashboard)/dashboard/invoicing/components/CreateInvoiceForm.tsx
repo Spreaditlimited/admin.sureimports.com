@@ -1,4 +1,5 @@
 "use client";
+import {shippingLine,type PartnerShippingBasis} from "@/lib/partner-core/shipping-invoice-policy";
 import InvoiceProductPicker, {
   type InvoiceShopProduct,
 } from "./InvoiceProductPicker";
@@ -65,6 +66,7 @@ interface CreateInvoiceFormProps {
 }
 
 interface InvoiceEditPayload {
+  partnerShipping?: PartnerShippingBasis | null;
   amountPaid?: string | number;
   linkedRequestId?: string | null;
   status?: string | null;
@@ -138,6 +140,8 @@ export default function CreateInvoiceForm({
   const [discountTotal, setDiscountTotal] = useState(0);
   const [taxTotal, setTaxTotal] = useState(0);
   const [currency, setCurrency] = useState("NGN");
+  const [partnerShipping,setPartnerShipping]=useState<PartnerShippingBasis|null>(null);
+  const [partnerShippingQuantity,setPartnerShippingQuantity]=useState('');
   const [shippingCommissionQuantity, setShippingCommissionQuantity] =
     useState("");
   const [shippingCommissionInfo, setShippingCommissionInfo] = useState<{
@@ -256,12 +260,13 @@ export default function CreateInvoiceForm({
       setCustomerAddress(invoice.customerAddress || "");
       setCustomerNotes(invoice.customerNotes || "");
       setNotes(invoice.notes || "");
+      setPartnerShipping(invoice.partnerShipping||null);setPartnerShippingQuantity(invoice.partnerShipping?.quantity||'');
       setInvoiceStatus(invoice.status || "");
       setInvoiceLink(invoice.linkedRequestId || "");
       setInvoiceAmountPaid(Number(invoice.amountPaid || 0));
       setFinancialLocked(
         Number(invoice.amountPaid || 0) > 0 &&
-          Boolean(invoice.items?.some((item) => item.shopProductId)),
+          Boolean(invoice.partnerShipping || invoice.items?.some((item) => item.shopProductId)),
       );
       setPidQuotation(invoice.pidQuotation || "");
       setDueAt(
@@ -366,7 +371,7 @@ export default function CreateInvoiceForm({
       setCustomerSearch(gift.contactEmail || gift.businessName || "");
       setNotes((prev) => {
         const prefix = `Corporate Sourcing Request: ${gift.pidRequest}\nBusiness: ${gift.businessName}\nContact: ${gift.contactPersonFullName}\nDelivery Location: ${gift.finalDeliveryLocationNigeria}`;
-        return prev ? `${prefix}\n\n${prev}` : prefix;
+        return prev.startsWith(prefix) ? prev : prev ? `${prefix}\n\n${prev}` : prefix;
       });
       setItems([
         {
@@ -391,6 +396,8 @@ export default function CreateInvoiceForm({
 
       const shippingOnly = data.data.request;
       const commission = data.data.commission;
+      const partnerBasis=data.data.partnerShipping as PartnerShippingBasis|null;
+      if(partnerBasis){setPartnerShipping(partnerBasis);setPartnerShippingQuantity(partnerBasis.quantity);setCurrency(partnerBasis.currency);}
       const matched = (data.data.matchedUsers || []) as Customer[];
       if (matched.length > 0) {
         const customer = matched[0];
@@ -409,12 +416,14 @@ export default function CreateInvoiceForm({
         );
       }
 
+      if(partnerBasis?.businessContact){setCustomerContactName(partnerBasis.businessContact.name);setCustomerEmail(partnerBasis.businessContact.email);setCustomerPhone(partnerBasis.businessContact.phone);}
+      if(partnerBasis?.receivingAddress){const address=partnerBasis.receivingAddress;setCustomerAddress([address.line1,address.line2,address.city,address.region,address.postalCode,address.country].filter(Boolean).join(', '));}
       setCustomerSearch(
         shippingOnly.shippingName || shippingOnly.pidShippingOnly || "",
       );
       setNotes((prev) => {
         const prefix = `Shipping Only Request: ${shippingOnly.pidShippingOnly}\nShipping Name: ${shippingOnly.shippingName || "N/A"}\nDestination: ${shippingOnly.shippingTo || "N/A"}\nWeight: ${shippingOnly.grossWeight || "N/A"}`;
-        return prev ? `${prefix}\n\n${prev}` : prefix;
+        return prev.startsWith(prefix) ? prev : prev ? `${prefix}\n\n${prev}` : prefix;
       });
       if (commission) {
         setShippingCommissionInfo(commission);
@@ -428,7 +437,7 @@ export default function CreateInvoiceForm({
             : "USD",
         );
       }
-      setItems([
+      setItems(partnerBasis?[shippingLine(partnerBasis,partnerBasis.quantity)]:[
         {
           description: `Shipping Service (${shippingOnly.shippingName || shippingOnly.pidShippingOnly})`,
           quantity: commission?.estimatedQuantity || 1,
@@ -547,6 +556,7 @@ export default function CreateInvoiceForm({
             customerPhone,
             customerAddress,
             customerNotes,
+            partnerShippingQuantity:partnerShipping?partnerShippingQuantity:undefined,
             notes,
             pidQuotation: pidQuotation || null,
             ...(financialLocked ? {} : { discountTotal, taxTotal, items }),
@@ -563,6 +573,7 @@ export default function CreateInvoiceForm({
             customerPhone,
             customerAddress,
             customerNotes,
+            partnerShippingQuantity:partnerShipping?partnerShippingQuantity:undefined,
             notes,
             linkedRequestId: linkedRequestId || null,
             linkedShippingOnlyId: linkedShippingOnlyId || null,
@@ -912,7 +923,7 @@ export default function CreateInvoiceForm({
                     <button
                       type="button"
                       className={adminButtons.icon}
-                      disabled={items.length === 1}
+                      disabled={items.length === 1 || (Boolean(partnerShipping)&&i===0)}
                       onClick={() =>
                         setItems((previous) =>
                           previous.filter((_, index) => index !== i),
@@ -952,6 +963,7 @@ export default function CreateInvoiceForm({
                         max={row.shopProductId ? 999 : undefined}
                         step={row.shopProductId ? 1 : 0.01}
                         value={row.quantity}
+                        disabled={Boolean(partnerShipping)&&i===0}
                         onChange={(e) => setRow(i, "quantity", e.target.value)}
                         className="h-[46px] w-full rounded-lg border border-input bg-background px-3 text-base tabular-nums"
                       />
@@ -964,6 +976,7 @@ export default function CreateInvoiceForm({
                         min="0"
                         step="0.01"
                         value={row.unitPrice}
+                        disabled={Boolean(partnerShipping)&&i===0}
                         onChange={(e) => setRow(i, "unitPrice", e.target.value)}
                         className="h-[46px] w-full rounded-lg border border-input bg-background px-3 text-base tabular-nums"
                       />
@@ -1086,13 +1099,14 @@ export default function CreateInvoiceForm({
               aria-label="Invoice currency"
               value={currency}
               onChange={(e) => setCurrency(e.target.value)}
-              disabled={isEditMode || hasShopProducts}
+              disabled={isEditMode || hasShopProducts || Boolean(partnerShipping)}
               className="w-full min-h-[46px] px-3 py-2 text-base border border-input rounded-lg bg-background text-foreground"
             >
               <option value="NGN">NGN — Nigerian Naira</option>
               <option value="USD">USD — US Dollar</option>
             </select>
           </div>
+          {partnerShipping ? <div className="rounded-lg bg-muted/40 p-4 space-y-3"><p className="text-sm font-semibold">Agreed partner shipping rate</p><p className="text-sm text-muted-foreground">{partnerShipping.currency} {(partnerShipping.rateMinor/100).toLocaleString('en-GB',{minimumFractionDigits:2})} per {partnerShipping.unit}. The original quoted rate stays fixed.</p><label className="grid gap-1.5 text-sm">Final billable quantity ({partnerShipping.unit})<input type="number" min="0.0001" step="0.0001" value={partnerShippingQuantity} disabled={financialLocked} onChange={e=>{const quantity=e.target.value;setPartnerShippingQuantity(quantity);try{const line=shippingLine(partnerShipping,quantity);setItems(rows=>[{...rows[0],...line},...rows.slice(1)]);}catch{}}} required className="w-full min-h-[46px] px-3 py-2 text-base border border-input rounded-lg bg-background text-foreground"/></label><p className="text-xs text-muted-foreground">Confirm the warehouse measurement. The first invoice line recalculates automatically, including CBM measurements with four decimal places.</p></div>:null}
           {shippingCommissionInfo ? (
             <div className="rounded-lg border border-indigo-500/25 bg-indigo-500/5 p-4 space-y-3">
               <div>

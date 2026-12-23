@@ -4,7 +4,8 @@ export type DeviceType = (typeof deviceTypes)[number];
 export const validDeviceType = (value: unknown): value is DeviceType => deviceTypes.includes(value as DeviceType);
 export type DeviceRates = { phoneNgn: number; laptopNgn: number };
 export const defaultDeviceRates: DeviceRates = { phoneNgn: 25000, laptopNgn: 50000 };
-export function orderDeviceRates(order: { devicePhoneRateNgn?: number | null; deviceLaptopRateNgn?: number | null }, country: string): DeviceRates | null {
+export function orderDeviceRates(order: { orderType?: string | null; devicePhoneRateNgn?: number | null; deviceLaptopRateNgn?: number | null }, country: string): DeviceRates | null {
+  if(order.orderType==='PARTNER_API'&&country.trim().toLowerCase()==='nigeria')return {phoneNgn:order.devicePhoneRateNgn??0,laptopNgn:order.deviceLaptopRateNgn??0};
   if (country.trim().toLowerCase() !== 'nigeria' || order.devicePhoneRateNgn == null || order.deviceLaptopRateNgn == null) return null;
   return { phoneNgn: order.devicePhoneRateNgn, laptopNgn: order.deviceLaptopRateNgn };
 }

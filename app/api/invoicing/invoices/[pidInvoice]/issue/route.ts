@@ -1,3 +1,5 @@
+import { validatePartnerShippingInvoice } from '@/lib/partner-core/shipping-invoice';
+import { InvoiceShopError } from '@/lib/invoicing/shop-products';
 import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -40,6 +42,7 @@ import { loadInvoiceDocument } from '@/lib/invoicing/loadInvoiceDocument';
     }
 
     const linkedService = parseInvoiceLinkedRequestId(existing.linkedRequestId);
+    if(linkedService.type==='shipping-only')await validatePartnerShippingInvoice(prisma,{id:linkedService.id,pidUser:existing.pidUser,pidInvoice,currency:existing.currency,items:existing.items});
     if (linkedService.type === 'wholesale-carton') {
       const requests = await prisma.$queryRaw<Array<{pidUser:string;status:string;invoiceId:string|null;acceptedQuoteVersion:number|null}>>`
         SELECT pidUser,status,invoiceId,acceptedQuoteVersion FROM wholesale_carton_requests WHERE id=${linkedService.id}`;
@@ -152,6 +155,7 @@ import { loadInvoiceDocument } from '@/lib/invoicing/loadInvoiceDocument';
 
     return NextResponse.json({ statusx: 'SUCCESS', data: updated });
   } catch (error: any) {
+    if(error instanceof InvoiceShopError)return NextResponse.json({statusx:'ERROR',message:error.message},{status:error.status});
     return NextResponse.json(
       { statusx: 'ERROR', message: 'Failed to issue invoice', error: error.message },
       { status: 500 },

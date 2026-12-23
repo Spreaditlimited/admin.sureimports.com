@@ -113,7 +113,7 @@ async function notifyOrderAutoDeletion(input: {
         await tx.$queryRaw`SELECT pidOrder FROM orders WHERE pidOrder=${order.pidOrder} FOR UPDATE`;
         const payments = await tx.payments.count({ where: { serviceID: order.pidOrder } });
         const checkouts = await tx.$queryRaw<{reference:string}[]>`SELECT reference FROM procurement_paystack_checkouts WHERE pidOrder=${order.pidOrder} AND status IN ('PENDING','PAID','REVIEW') LIMIT 1`;
-        const partnerOrders = await tx.$queryRaw<{pidOrder:string}[]>`SELECT pidOrder FROM procurement_partner_orders WHERE pidOrder=${order.pidOrder} LIMIT 1`;
+        const partnerOrders = await tx.$queryRaw<{pidOrder:string}[]>`SELECT pidOrder FROM orders WHERE pidOrder=${order.pidOrder} AND orderType IN ('PARTNER_PROCUREMENT','PARTNER_API') LIMIT 1`;
         if (payments || checkouts.length || partnerOrders.length) return false;
         const result = await tx.orders.updateMany({ where: { pidOrder: order.pidOrder, status: 'saved', createdAt: { lte: cutoff }, updatedAt: order.updatedAt }, data: { status: 'expired-saved', updatedAt: new Date() } });
         return result.count === 1;
