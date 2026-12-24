@@ -1,0 +1,24 @@
+services:
+  brevo-relay:
+    build:
+      context: "https://github.com/Spreaditlimited/admin.sureimports.com.git#${BREVO_RELAY_COMMIT:?Set the approved full Git commit}:ops/brevo-relay"
+    image: "sureimports-brevo-relay:${BREVO_RELAY_COMMIT}"
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8081:8080"
+    environment:
+      BREVO_API_KEY: ${BREVO_API_KEY:?Set privately in Hostinger}
+      BREVO_RELAY_TOKEN: ${BREVO_RELAY_TOKEN:?Set privately in Hostinger}
+      BREVO_RELAY_COMMIT: ${BREVO_RELAY_COMMIT}
+      BREVO_ALLOWED_SENDER: insights@sureimports.com
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 128m
+    cpus: 0.25
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "2"

@@ -1,0 +1,21 @@
+# Add as a separate site after DNS and certificate provisioning.
+server {
+    listen 443 ssl;
+    server_name brevo-relay.sureimports.com;
+    ssl_certificate /etc/letsencrypt/live/brevo-relay.sureimports.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/brevo-relay.sureimports.com/privkey.pem;
+    client_max_body_size 2m;
+    location = /v1/brevo {
+        limit_except POST { deny all; }
+        proxy_pass http://127.0.0.1:8081;
+        proxy_set_header Host $host;
+        proxy_set_header Authorization $http_authorization;
+        proxy_read_timeout 15s;
+        proxy_next_upstream off;
+        access_log off;
+    }
+    location = /health {
+        proxy_pass http://127.0.0.1:8081;
+    }
+    location / { return 404; }
+}
