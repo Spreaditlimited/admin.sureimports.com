@@ -1,7 +1,7 @@
 services:
   brevo-relay:
     build:
-      context: "https://github.com/Spreaditlimited/admin.sureimports.com.git#${BREVO_RELAY_COMMIT:?Set the approved full Git commit}:ops/brevo-relay"
+      context: .
     image: "sureimports-brevo-relay:${BREVO_RELAY_COMMIT}"
     restart: unless-stopped
     ports:

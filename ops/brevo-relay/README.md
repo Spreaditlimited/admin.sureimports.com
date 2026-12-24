@@ -1,6 +1,6 @@
 # Sure Imports Brevo relay
 
-Prepared locally, not deployed. No credentials belong in this directory or Git.
+Deployment source is committed. Runtime cutover must be verified separately. No credentials belong in this directory or Git.
 
 ## Verified VPS facts (24 December 2026)
 
@@ -12,12 +12,23 @@ Prepared locally, not deployed. No credentials belong in this directory or Git.
 
 ## Deployment design
 
-Use Hostinger Docker Manager's **Compose from URL / Git integration**, with the
-Compose URL pinned to the owner's approved full Git commit. `compose.yaml` builds
-the relay from that same Git commit, not an uploaded working tree. A private
-repository requires Hostinger's authorized repository connection; never place a
-GitHub token in the Compose URL. If that connection is unavailable, stop and
-resolve it rather than uploading source manually.
+Hostinger's API returned `[VPS:2044]` for the current server: its installed OS
+does not support Docker Manager. Do not reinstall the OS or disturb existing
+services. The owner approved a **relay-only exception on 24 December 2026**:
+GitHub Actions may deploy committed Git source over restricted SSH to this VPS.
+Main/admin application releases continue to use Vercel's Git integration.
+
+`.github/workflows/brevo-relay.yml` runs only when explicitly dispatched on main.
+It tests the relay, then sends the exact workflow Git SHA to the forced SSH
+command. The root-owned release helper accepts only `deploy <40-character SHA>`,
+checks that commit belongs to main, checks it out, and builds the isolated relay.
+The SSH key cannot open a shell, forward ports or read runtime secrets. A one-time
+`configure` command accepts private settings over SSH and refuses overwrites.
+GitHub stores only the dedicated deployment key and verified SSH host key.
+
+Bootstrap only from the approved committed source using `bootstrap.sh` and the
+public deployment key. Verify the host key directly in the existing VPS console
+before adding it to GitHub. Do not run bootstrap again over an existing account.
 
 The new container binds only `127.0.0.1:8081`. It uses a non-root container user,
 read-only filesystem and bounded resources. The existing port 8080 proxy, n8n,
@@ -30,9 +41,9 @@ n8n site. The application endpoint is `/v1/brevo`; `/health` reports the revisio
 
 ## Private environment settings
 
-Hostinger project settings:
+VPS private runtime settings (root-only `/etc/sureimports-brevo-relay/runtime.env`):
 
-- `BREVO_RELAY_COMMIT`: exact approved 40-character Git SHA.
+- `BREVO_RELAY_COMMIT`: supplied by the release helper as the exact Git SHA.
 - `BREVO_API_KEY`: the existing Sure Imports Brevo key, stored privately.
 - `BREVO_RELAY_TOKEN`: independently generated random secret, at least 32 characters.
 
@@ -61,7 +72,7 @@ in the admin.
 
 1. Obtain owner approval for this specific relay/admin release before pushing.
 2. Reconcile live commits, commit intended source, push Git and deploy the relay
-   through Hostinger's Git integration at the approved SHA.
+   through the owner-approved GitHub Actions exception at the approved SHA.
 3. Configure HTTPS and the private relay settings. Confirm public port 8081 is
    closed and `/health` returns the approved revision.
 4. Authorize only the verified VPS IPv4 in Brevo, keeping unknown-IP blocking on.

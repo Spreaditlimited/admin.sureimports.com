@@ -1,0 +1,32 @@
+name: Deploy Brevo relay
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sureimports-brevo-relay-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the exact release commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Test relay without live provider requests
+        run: node --test ops/brevo-relay/server.test.mjs
+      - name: Deploy committed source over restricted SSH
+        env:
+          RELAY_SSH_KEY: ${{ secrets.BREVO_RELAY_SSH_PRIVATE_KEY }}
+          RELAY_KNOWN_HOSTS: ${{ secrets.BREVO_RELAY_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -d -m 0700 "$HOME/.ssh"
+          trap 'rm -f "$HOME/.ssh/relay_key" "$HOME/.ssh/relay_known_hosts"' EXIT
+          printf '%s\n' "$RELAY_SSH_KEY" > "$HOME/.ssh/relay_key"
+          printf '%s\n' "$RELAY_KNOWN_HOSTS" > "$HOME/.ssh/relay_known_hosts"
+          chmod 0600 "$HOME/.ssh/relay_key" "$HOME/.ssh/relay_known_hosts"
+          ssh -i "$HOME/.ssh/relay_key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/relay_known_hosts" sureimports-brevo-deploy@195.35.29.41 "deploy $GITHUB_SHA"
