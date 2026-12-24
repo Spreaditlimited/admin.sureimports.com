@@ -91,3 +91,17 @@ not disable Brevo IP protection as an automatic fallback.
 
 Run `node --test ops/brevo-relay/server.test.mjs` locally. Tests use a fake upstream
 and fake credentials; no Brevo API or email-send request is made.
+
+## Relay deployment record — 24 December 2026
+
+- GitHub Actions run `51563655973` succeeded at commit
+  `fc7c1af01dab9620b43c83656e53454e4d89c96d`.
+- HTTPS health returns that exact revision. The container is healthy and binds
+  only localhost; public port 8081 is inaccessible.
+- A dedicated Nginx site and Let's Encrypt certificate are installed, with
+  scheduled certificate renewal and an Nginx renewal reload hook.
+- The owner authorized only `195.35.29.41` in Brevo. API unknown-IP blocking
+  remains activated. An authenticated read-only account request returned 200;
+  an unauthenticated relay request returned 401. No test email was sent.
+- Existing n8n and ResellerClub proxy services remained running.
+- Admin cutover uses the two production relay variables and the next Git release.
