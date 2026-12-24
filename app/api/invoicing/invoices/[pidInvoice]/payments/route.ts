@@ -318,6 +318,11 @@ async function activityPOST(
         approvedPaymentClaimPid,
         affiliateCommission,
       };
+    }, {
+      // Payment, linked shop orders, receipt and audit must commit together.
+      // Remote database round trips can exceed Prisma's five-second default.
+      maxWait: 10000,
+      timeout: 30000,
     });
 
     if (result.affiliateCommission) {
