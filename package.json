@@ -17,7 +17,9 @@
     "backfill:media": "DRY_RUN=false node backfill-r2-to-cloudinary.js",
     "postinstall": "prisma generate",
     "test:vehicle-notifications": "node --test tests/vehicle-notifications.test.mjs",
-    "design:check": "node scripts/design-system/check.mjs"
+    "design:check": "node scripts/design-system/check.mjs",
+    "prebuild": "node --test tests/brevo-egress-guard.test.mjs",
+    "test:brevo": "node --test tests/brevo-transport.test.mjs tests/brevo-egress-guard.test.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-sesv2": "^3.1110.0",

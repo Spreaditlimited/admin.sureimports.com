@@ -17,7 +17,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Test relay without live provider requests
-        run: node --test ops/brevo-relay/server.test.mjs
+        run: node --test ops/brevo-relay/*.test.mjs
       - name: Deploy committed source over restricted SSH
         env:
           RELAY_SSH_KEY: ${{ secrets.BREVO_RELAY_SSH_PRIVATE_KEY }}

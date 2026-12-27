@@ -11,6 +11,9 @@ services:
       BREVO_RELAY_TOKEN: ${BREVO_RELAY_TOKEN:?Set privately in Hostinger}
       BREVO_RELAY_COMMIT: ${BREVO_RELAY_COMMIT}
       BREVO_ALLOWED_SENDER: insights@sureimports.com
+      BREVO_RELAY_CLIENTS_FILE: /run/brevo-clients/clients.json
+    volumes:
+      - /etc/sureimports-brevo-relay/clients:/run/brevo-clients:ro
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

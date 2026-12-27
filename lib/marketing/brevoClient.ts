@@ -1,15 +1,4 @@
-function relayConfig() {
-  const endpoint = process.env.BREVO_RELAY_URL?.trim();
-  const token = process.env.BREVO_RELAY_TOKEN?.trim();
-  if (!endpoint && !token) return null;
-  if (!endpoint || !token || token.length < 32) throw new Error('Both Brevo relay settings must be configured; the token must contain at least 32 characters.');
-  let url: URL;
-  try { url = new URL(endpoint); } catch { throw new Error('Brevo relay URL is invalid.'); }
-  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || url.pathname !== '/v1/brevo') {
-    throw new Error('Brevo relay must use HTTPS and the /v1/brevo endpoint without URL credentials or query parameters.');
-  }
-  return { url: url.toString(), token };
-}
+import { brevoFetch, assertBrevoRelayConfig } from '../brevo-transport.mjs';
 
 export class BrevoError extends Error {
   constructor(public status: number, public code: string) {
@@ -18,13 +7,13 @@ export class BrevoError extends Error {
 }
 
 export function getBrevoConfig() {
-  const apiKey = process.env.BREVO_API_KEY?.trim();
+  assertBrevoRelayConfig();
   const listId = Number(process.env.BREVO_MARKETING_LIST_ID);
-  if ((!relayConfig() && !apiKey) || !Number.isSafeInteger(listId) || listId <= 0) {
-    throw new Error('Brevo marketing API key and list ID must be configured.');
+  if (!Number.isSafeInteger(listId) || listId <= 0) {
+    throw new Error('Brevo marketing list ID must be configured.');
   }
   return {
-    apiKey, listId,
+    listId,
     email: process.env.BREVO_MARKETING_FROM_EMAIL?.trim() || 'insights@sureimports.com',
     name: process.env.MARKETING_FROM_NAME?.trim() || 'Sure Imports Insights',
     replyTo: process.env.MARKETING_REPLY_TO?.trim() || 'insights@sureimports.com',
@@ -32,17 +21,11 @@ export function getBrevoConfig() {
 }
 
 export async function brevoRequest<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-  const { apiKey } = getBrevoConfig();
-  const relay = relayConfig();
-  // A configured relay is authoritative: never retry through dynamic Vercel IPs.
-  const response = await fetch(relay?.url || `https://api.brevo.com/v3${path}`, {
-    method: relay ? 'POST' : method,
-    headers: relay
-      ? { authorization: `Bearer ${relay.token}`, 'content-type': 'application/json', accept: 'application/json' }
-      : { 'api-key': apiKey!, 'content-type': 'application/json', accept: 'application/json' },
-    ...(relay ? { body: JSON.stringify({ path, method, ...(body === undefined ? {} : { body }) }) } : body === undefined ? {} : { body: JSON.stringify(body) }),
-    cache: 'no-store',
-    signal: AbortSignal.timeout(12_000),
+  getBrevoConfig();
+  const response = await brevoFetch(path, {
+    method,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    cache: 'no-store', signal: AbortSignal.timeout(12_000),
   });
   const result = await response.json().catch(() => null);
   if (!response.ok) throw new BrevoError(response.status, String(result?.code || 'unknown'));

@@ -52,9 +52,8 @@ Admin Vercel production settings, only after the relay passes readiness checks:
 - `BREVO_RELAY_URL=https://brevo-relay.sureimports.com/v1/brevo`
 - `BREVO_RELAY_TOKEN`: the same private relay secret.
 
-The admin remains on its existing transport until both relay settings are
-configured. Once configured, it fails closed on a relay error; it does not fall
-back to dynamic Vercel egress. A missing or invalid half-configuration is rejected.
+The admin requires both relay settings. It fails closed on a relay error; it
+does not fall back to dynamic Vercel egress. A missing or invalid half-configuration is rejected.
 The Brevo key can be removed from the admin after successful cutover verification.
 
 ## Scope and safety
@@ -105,3 +104,42 @@ and fake credentials; no Brevo API or email-send request is made.
   an unauthenticated relay request returned 401. No test email was sent.
 - Existing n8n and ResellerClub proxy services remained running.
 - Admin cutover uses the two production relay variables and the next Git release.
+
+## Scoped application rollout — prepared 27 December 2026
+
+The existing relay is healthy. Recurring alerts were traced to other applications
+still making direct provider requests. New application code requires the relay;
+the private provider key remains in runtime.env on this VPS only.
+
+`client-policy.mjs` validates unique application tokens and limits writes by
+capability, sender, list/folder ownership, campaign prefix, template IDs and exact
+webhook callback. Contact writes cannot clear shared suppression flags. The old
+Sure Imports token retains its original narrow policy during rollout/rollback.
+Metadata logs contain only time, request ID, client ID, operation category,
+status and duration. They contain no contact addresses, payloads or credentials.
+
+Private application policy is a JSON array at
+`/etc/sureimports-brevo-relay/clients/clients.json`. The root-private parent
+prevents host users reading it; the read-only mounted directory allows the
+non-root container to read the policy and observe atomic replacements. Policies
+refresh within one second. Missing files allow only the old credential; invalid
+files return 503 for application credentials while preserving the old service.
+
+After the approved Git relay release, run the **committed**
+`configure-clients.py` through the established root administration channel,
+providing private JSON on stdin:
+`{"expectedVersion":null,"clients":[...]}` for the first install. Subsequent
+updates must supply the current SHA-256 version returned by the installer.
+It rejects concurrent changes, validates tokens/scopes, backs up the previous
+private file and atomically replaces the policy. Never put this input in Git,
+terminal history, workflow logs or a public report. Do not change the forced
+SSH deployment command, existing provider key, firewall or other services.
+
+Deploy the relay before changing application credentials. Run an authenticated
+read-only account/list check per credential, then configure/release applications.
+Leave Sure Imports main-site audience sync disabled. Do not enable campaigns,
+change schedules or replay uncertain sends during transport cutover. Rollback
+uses a new Git commit restoring the earlier approved code and a version-checked
+private policy restore; do not silently resume direct Vercel egress.
+
+All relay checks: `node --test ops/brevo-relay/*.test.mjs`.

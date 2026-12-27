@@ -1,3 +1,4 @@
+import { brevoFetch, assertBrevoRelayConfig } from '../lib/brevo-transport.mjs';
 // Run with the existing Brevo credential supplied privately via --env-file.
 // This prepares account assets; it does not send emails or subscribe contacts.
 import { writeFileSync } from 'node:fs';
@@ -6,11 +7,10 @@ const require = createRequire(import.meta.url);
 const { renderMarketingEmail } = require('../lib/marketing/content.ts');
 const sequence = require('../lib/marketing/data/import-email-sequence-52-weeks.json');
 
-const key = process.env.BREVO_API_KEY;
-if (!key) throw new Error('BREVO_API_KEY is required.');
+assertBrevoRelayConfig();
 async function api(path: string, method = 'GET', body?: unknown) {
-  const response = await fetch(`https://api.brevo.com/v3${path}`, {
-    method, headers: { 'api-key': key!, 'content-type': 'application/json' },
+  const response = await brevoFetch(`https://api.brevo.com/v3${path}`, {
+    method, headers: { 'content-type': 'application/json' },
     ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(15_000),
   });
   const result = await response.json().catch(() => null);
