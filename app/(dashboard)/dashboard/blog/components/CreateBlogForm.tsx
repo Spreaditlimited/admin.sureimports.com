@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import ImageBox from "@/componentsx/ImageBox";
 import dynamic from "next/dynamic";
+import BlogTagsField, { parseArticleTags } from "./BlogTagsField";
 
 const BlogEditor = dynamic(
   () => import("@/components/blog-editor/BlogEditor"),
@@ -158,6 +159,7 @@ const CreateBlogForm = () => {
     noFollow: false,
   });
   const [keywordInput, setKeywordInput] = useState("");
+  const [articleTagsText, setArticleTagsText] = useState("");
 
   const handleImageChange = (file: File) => setFile(file);
   const handleEditorChange = useCallback(
@@ -277,6 +279,11 @@ const CreateBlogForm = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const articleTags = parseArticleTags(articleTagsText);
+    if (articleTags.length > 10 || articleTags.some((tag) => tag.length > 80)) {
+      toast.error("Use up to 10 tags, with no more than 80 characters per tag.");
+      return;
+    }
     setIsLoading(true);
     if (!blogTitle.trim() || !blogContent.trim()) {
       toast.error("Identity and manuscript content are required.");
@@ -285,6 +292,7 @@ const CreateBlogForm = () => {
     }
     const seoJsonData = JSON.stringify({
       ...seoData,
+      tags: articleTags,
       metaTitle: seoData.metaTitle || blogTitle.trim(),
       ogTitle: seoData.ogTitle || blogTitle.trim(),
       twitterTitle: seoData.twitterTitle || blogTitle.trim(),
@@ -474,7 +482,7 @@ const CreateBlogForm = () => {
           <div className="bg-card border border-border rounded-xl shadow-soft p-6 space-y-6">
             <div className="space-y-4">
               <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-                <FolderOpen className="w-3.5 h-3.5" /> Taxonomy Classification
+                <FolderOpen className="w-3.5 h-3.5" /> Category
               </label>
               <select
                 value={selectedCategory}
@@ -489,6 +497,8 @@ const CreateBlogForm = () => {
                 ))}
               </select>
             </div>
+
+            <BlogTagsField value={articleTagsText} onChange={setArticleTagsText} />
 
             <div className="space-y-4">
               <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">

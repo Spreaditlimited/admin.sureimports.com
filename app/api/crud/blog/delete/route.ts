@@ -1,11 +1,10 @@
 import { withAdminActivity } from '@/lib/activity/route';
 import { requireAdminServiceAccess } from "@/app/api/_lib/adminAccess";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { destroyCloudinaryAsset } from "@/lib/cloudinary/destroy";
 import { normalizeBlogImagePublicId } from "@/lib/blogImage";
 
-const prisma = new PrismaClient();
 
  async function activityDELETE(request: Request) {
   try {

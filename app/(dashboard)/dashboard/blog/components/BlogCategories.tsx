@@ -84,8 +84,8 @@ const BlogCategories = () => {
       setLoading(true);
       const res = await fetch('/api/crud/blog-category/fetch');
       const data = await res.json();
-      if (data.success) setCategories(data.data);
-      else toast.error('Taxonomy sync failed');
+      if (res.ok && data.success) setCategories(data.data);
+      else toast.error(data.message || 'Could not load blog categories. Please retry.');
     } catch (error) {
       toast.error('Network error during sync');
     } finally {
@@ -137,7 +137,11 @@ const BlogCategories = () => {
         toast.success(data.responsex.message);
         setIsModalOpen(false);
         fetchCategories();
+      } else {
+        toast.error(data.responsex?.message || 'Could not save this category.');
       }
+    } catch {
+      toast.error('Could not save this category. Please retry.');
     } finally {
       setSubmitting(false);
     }
@@ -148,12 +152,14 @@ const BlogCategories = () => {
       const res = await fetch(`/api/crud/blog-category/delete?pidCategory=${pidCategory}`, { method: 'DELETE' });
       const data = await res.json();
       if (data.successx) {
-        toast.success('Classification removed');
+        toast.success('Category deleted');
         setDeleteConfirm(null);
         fetchCategories();
+      } else {
+        toast.error(data.responsex?.message || 'Could not delete this category.');
       }
     } catch (error) {
-      toast.error('Revocation failed');
+      toast.error('Could not delete this category.');
     }
   };
 
@@ -162,27 +168,31 @@ const BlogCategories = () => {
 
       {/* 1. Control Bar & Actions */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
+        <div className="flex w-full min-w-0 flex-1 items-center gap-4">
           <Link
             href="/dashboard/blog/view"
+            aria-label="Back to blog posts"
             className="p-2.5 rounded-lg border border-border bg-card hover:bg-muted text-muted-foreground transition-all"
           >
             <ArrowLeft className="w-4 h-4" />
           </Link>
-          <div className="relative w-full max-w-xs">
+          <div className="relative w-full min-w-0 max-w-md">
 
             <AdminSearchInput
-              type="text"
-              placeholder="Search Taxonomy..."
+              type="search"
+              aria-label="Search blog categories"
+              showAction={false}
+              placeholder="Search categories..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <button
             onClick={fetchCategories}
+            aria-label="Refresh categories"
             className="p-2.5 rounded-lg border border-border bg-card hover:bg-muted text-muted-foreground transition-all"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -200,8 +210,8 @@ const BlogCategories = () => {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[
           { label: 'Total Categories', val: categories.length, icon: Layers, color: 'text-primary' },
-          { label: 'Manuscript Volume', val: categories.reduce((acc, cat) => acc + cat._count.blogs, 0), icon: FileText, color: 'text-blue-500' },
-          { label: 'Active Clusters', val: categories.filter(c => c.status === 'active').length, icon: Activity, color: 'text-emerald-500' }
+          { label: 'Blog posts', val: categories.reduce((acc, cat) => acc + cat._count.blogs, 0), icon: FileText, color: 'text-blue-500' },
+          { label: 'Active categories', val: categories.filter(c => c.status === 'active').length, icon: Activity, color: 'text-emerald-500' }
         ].map((stat, i) => (
           <div key={i} className="bg-card border border-border rounded-xl p-5 shadow-soft">
             <div className="flex items-center justify-between">
@@ -222,7 +232,7 @@ const BlogCategories = () => {
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center text-muted-foreground gap-4">
             <RefreshCw className="w-8 h-8 animate-spin opacity-20" />
-            <p className="text-xs font-bold uppercase tracking-widest">Synchronizing Archive...</p>
+            <p className="text-xs font-bold uppercase tracking-widest">Loading categories...</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-0 divide-x divide-y divide-border border-l border-t border-border">
@@ -244,18 +254,15 @@ const BlogCategories = () => {
                         <h3 className="text-sm font-bold text-foreground group-hover:text-primary transition-colors">
                           {category.categoryName}
                         </h3>
-                        <p className="text-[10px] font-mono text-muted-foreground uppercase tracking-tighter">
-                          UID: {category.pidCategory}
-                        </p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <button onClick={() => openEditModal(category)} className="p-2 hover:bg-primary/10 text-primary rounded-md transition-colors"><Edit3 className="w-3.5 h-3.5" /></button>
-                      <button onClick={() => setDeleteConfirm(category.pidCategory)} className="p-2 hover:bg-destructive/10 text-destructive rounded-md transition-colors"><Trash2 className="w-3.5 h-3.5" /></button>
+                    <div className="flex shrink-0 items-center gap-1 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                      <button aria-label={`Edit ${category.categoryName}`} onClick={() => openEditModal(category)} className="p-2 hover:bg-primary/10 text-primary rounded-md transition-colors"><Edit3 className="w-3.5 h-3.5" /></button>
+                      <button aria-label={`Delete ${category.categoryName}`} onClick={() => setDeleteConfirm(category.pidCategory)} className="p-2 hover:bg-destructive/10 text-destructive rounded-md transition-colors"><Trash2 className="w-3.5 h-3.5" /></button>
                     </div>
                   </div>
                   <p className="text-[11px] text-muted-foreground leading-relaxed line-clamp-2">
-                    {category.categoryDescription || 'No classification briefing provided.'}
+                    {category.categoryDescription || 'No description added.'}
                   </p>
                 </div>
 
@@ -282,31 +289,31 @@ const BlogCategories = () => {
             <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between">
               <h2 className="text-xs font-bold text-foreground uppercase tracking-widest flex items-center gap-2">
                 <Settings2 className="w-4 h-4 text-primary" />
-                {isEditing ? 'Modify Classification' : 'Provision Taxonomy'}
+                {isEditing ? 'Edit category' : 'Create category'}
               </h2>
               <button onClick={() => setIsModalOpen(false)} className="p-1 hover:bg-muted rounded text-muted-foreground"><X className="w-4 h-4" /></button>
             </div>
 
             <form onSubmit={handleSubmit} className="p-6 space-y-6">
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Category Identity *</label>
+                <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Category name *</label>
                 <input
                   type="text"
                   value={formData.categoryName}
                   onChange={(e) => setFormData({ ...formData, categoryName: e.target.value })}
                   className="w-full px-4 py-2.5 bg-background border border-border rounded-lg text-sm text-foreground focus:ring-2 focus:ring-primary/20 transition-all font-medium"
-                  placeholder="e.g. Strategic Logistics"
+                  placeholder="e.g. Shipping & Logistics"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Functional Description</label>
+                <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Description</label>
                 <textarea
                   value={formData.categoryDescription}
                   onChange={(e) => setFormData({ ...formData, categoryDescription: e.target.value })}
                   rows={3}
                   className="w-full px-4 py-2.5 bg-background border border-border rounded-lg text-sm text-foreground focus:ring-2 focus:ring-primary/20 transition-all resize-none"
-                  placeholder="Classification briefing..."
+                  placeholder="What articles belong in this category?"
                 />
               </div>
 
@@ -328,7 +335,7 @@ const BlogCategories = () => {
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"><Hash className="w-3 h-3" /> Display Weight</label>
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"><Hash className="w-3 h-3" /> Display order</label>
                   <input
                     type="number"
                     value={formData.categoryOrder}
@@ -345,7 +352,7 @@ const BlogCategories = () => {
                   disabled={submitting}
                   className="flex-1 px-4 py-2.5 bg-primary text-primary-foreground font-bold rounded-lg text-xs uppercase tracking-widest hover:bg-primary/90 shadow-sm transition-all disabled:opacity-50"
                 >
-                  {submitting ? <RefreshCw className="w-4 h-4 animate-spin mx-auto" /> : isEditing ? 'Sync Changes' : 'Provision Category'}
+                  {submitting ? <RefreshCw className="w-4 h-4 animate-spin mx-auto" /> : isEditing ? 'Save changes' : 'Create category'}
                 </button>
               </div>
             </form>
@@ -361,9 +368,9 @@ const BlogCategories = () => {
               <Trash2 className="w-8 h-8 text-destructive" />
             </div>
             <div className="space-y-2">
-              <h3 className="text-sm font-bold text-foreground uppercase tracking-widest">Revoke Classification</h3>
+              <h3 className="text-sm font-bold text-foreground uppercase tracking-widest">Delete category</h3>
               <p className="text-[11px] text-muted-foreground leading-relaxed px-4">
-                This action is destructive. Associated content will remain, but the taxonomic link will be severed.
+                Categories with assigned posts cannot be deleted. Reassign their posts first.
               </p>
             </div>
             <div className="flex gap-3">

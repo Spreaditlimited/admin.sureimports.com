@@ -1,8 +1,7 @@
 import { withAdminActivity } from '@/lib/activity/route';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
 import { NextResponse } from 'next/server';
 
-const prisma = new PrismaClient();
 
 function generateSlug(text: string): string {
   return text

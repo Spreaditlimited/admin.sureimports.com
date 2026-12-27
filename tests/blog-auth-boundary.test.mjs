@@ -18,6 +18,9 @@ for (const [file, verb] of [
       const exports = {};
       vm.runInNewContext(code, { exports, console, require(name) {
         if (name === '@prisma/client') return { PrismaClient: class {} };
+        // Exercise the handler's service guard; the activity wrapper has its own tests.
+        if (name === '@/lib/activity/route') return { withAdminActivity: (_route, handler) => handler };
+        if (name === '@/lib/prisma') return { prisma: new Proxy({}, { get() { throw Error('Unauthorised database access'); } }) };
         if (name === '@/app/api/_lib/adminAccess') return { requireAdminServiceAccess: async (...args) => { calls.push(args); return { ok: false, response: result }; } };
         return {};
       } });

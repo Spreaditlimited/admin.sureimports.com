@@ -1,6 +1,6 @@
 import { withAdminActivity } from '@/lib/activity/route';
 import { requireAdminServiceAccess } from "@/app/api/_lib/adminAccess";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import getFileExt from "@/app/utils/fileExt";
 import fileFilter from "@/app/utils/fileFilter";
 import randomGenerator from "@/lib/helpers/randomGenerator";
@@ -13,7 +13,6 @@ import {
   verifyBlogFeatureImage,
 } from "@/lib/blogPublicationValidation";
 
-const prisma = new PrismaClient();
 
  async function activityPOST(request: Request) {
   try {

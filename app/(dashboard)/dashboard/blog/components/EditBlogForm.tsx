@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import ImageBox from "@/componentsx/ImageBox";
 import dynamic from "next/dynamic";
+import BlogTagsField, { parseArticleTags } from "./BlogTagsField";
 import { getBlogImageUrl } from "@/lib/blogImage";
 import BlogLeadMagnetPanel from "./lead-magnets/BlogLeadMagnetPanel";
 
@@ -159,6 +160,7 @@ const EditBlogForm = () => {
 
   const [seoData, setSeoData] = useState<SeoData>(defaultSeoData);
   const [keywordInput, setKeywordInput] = useState("");
+  const [articleTagsText, setArticleTagsText] = useState("");
   const [selectedImagePreview, setSelectedImagePreview] = useState("");
 
   useEffect(() => {
@@ -211,6 +213,11 @@ const EditBlogForm = () => {
         if (blog.blogExt2) {
           try {
             const parsedSeo = JSON.parse(blog.blogExt2);
+            setArticleTagsText(
+              Array.isArray(parsedSeo.tags)
+                ? parsedSeo.tags.filter((tag: unknown) => typeof tag === "string").join(", ")
+                : "",
+            );
             setSeoData({
               ...defaultSeoData,
               ...parsedSeo,
@@ -328,9 +335,15 @@ const EditBlogForm = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const articleTags = parseArticleTags(articleTagsText);
+    if (articleTags.length > 10 || articleTags.some((tag) => tag.length > 80)) {
+      toast.error("Use up to 10 tags, with no more than 80 characters per tag.");
+      return;
+    }
     setIsLoading(true);
     const seoJsonData = JSON.stringify({
       ...seoData,
+      tags: articleTags,
       metaTitle: seoData.metaTitle || blogTitle.trim(),
     });
     const formData = new FormData();
@@ -583,7 +596,7 @@ const EditBlogForm = () => {
 
             <div className="space-y-4 pt-2">
               <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-                <FolderOpen className="w-3.5 h-3.5" /> Taxonomy
+                <FolderOpen className="w-3.5 h-3.5" /> Category
               </label>
               <select
                 value={selectedCategory}
@@ -598,6 +611,8 @@ const EditBlogForm = () => {
                 ))}
               </select>
             </div>
+
+            <BlogTagsField value={articleTagsText} onChange={setArticleTagsText} />
 
             <div className="space-y-4">
               <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">

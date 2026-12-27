@@ -1,9 +1,8 @@
 import { withAdminActivity } from '@/lib/activity/route';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
 import { NextResponse } from 'next/server';
 import { destroyCloudinaryAsset } from '@/lib/cloudinary/destroy';
 
-const prisma = new PrismaClient();
 
  async function activityDELETE(request: Request) {
   try {

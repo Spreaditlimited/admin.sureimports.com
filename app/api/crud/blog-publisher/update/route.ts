@@ -1,5 +1,5 @@
 import { withAdminActivity } from '@/lib/activity/route';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
 import getFileExt from '@/app/utils/fileExt';
 import fileFilter from '@/app/utils/fileFilter';
 import randomGenerator from '@/lib/helpers/randomGenerator';
@@ -7,7 +7,6 @@ import { NextResponse } from 'next/server';
 import { destroyCloudinaryAsset } from '@/lib/cloudinary/destroy';
 import { uploadBufferToCloudinary } from '@/lib/cloudinary/upload';
 
-const prisma = new PrismaClient();
 
 function generateSlug(name: string): string {
   return name

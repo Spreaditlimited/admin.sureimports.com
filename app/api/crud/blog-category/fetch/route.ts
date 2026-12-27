@@ -1,7 +1,5 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
 import { NextResponse } from 'next/server';
-
-const prisma = new PrismaClient();
 
 export async function GET() {
   try {
@@ -23,14 +21,13 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       data: categories,
-    });
+    }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error: any) {
     console.error('Error fetching categories:', error);
     return NextResponse.json(
       {
         success: false,
         message: 'Failed to fetch categories',
-        error: error.message,
       },
       { status: 500 }
     );
