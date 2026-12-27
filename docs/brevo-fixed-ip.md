@@ -24,3 +24,5 @@ node --test tests/brevo-transport.test.mjs tests/brevo-egress-guard.test.mjs
 ```
 
 The `prebuild` script runs the source guard before normal builds; existing prebuild commands remain in sequence. Run `npm run test:brevo` for the common transport suite. Provider-specific regression commands are recorded in the release report.
+
+Production cutover approved on 27 December 2026. The scoped relay policies passed authenticated read-only account/list checks before application credentials were configured. This Git release picks up the application-specific production token; no messages were replayed during cutover.
