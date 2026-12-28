@@ -23,6 +23,8 @@ import {
   type VehicleSpec,
   type Rates,
   priceVehicle,
+  requestedVehicleOptionals,
+  vehicleOptionalPrice,
   referenceVehiclePrice,
   STAGE_LABELS,
   VEHICLE_STAGES,
@@ -41,6 +43,7 @@ type Order = {
   phone: string;
   destination: string;
   notes: string | null;
+  selectedOptions?: { id: string; name: string }[] | null;
   status: string;
   eta: string | null;
   createdAt: string;
@@ -322,9 +325,7 @@ export default function VehicleAdminWorkspace() {
             <strong>
               ₦{rates.ngnPerRmb}/RMB · ₦{rates.ngnPerUsd || 0}/USD
             </strong>
-            <Link href="/dashboard/exchange-rates">
-              Manage central rates ↗
-            </Link>
+            <Link href="/dashboard/exchange-rates">Manage central rates ↗</Link>
           </div>
         </div>
       )}
@@ -731,7 +732,7 @@ export default function VehicleAdminWorkspace() {
                       Product videos ({edit.youtubeUrls.length})
                     </summary>
                     <label>
-                      YouTube demo links · one per line
+                      YouTube or Cloudinary MP4 links · one per line
                       <textarea
                         value={edit.youtubeUrls.join("\n")}
                         onChange={(e) =>
@@ -950,6 +951,224 @@ export default function VehicleAdminWorkspace() {
                             />
                           </label>
                         </div>
+                        <details className="rounded-lg border border-border p-4">
+                          <summary className="cursor-pointer font-semibold">
+                            Configuration pricing
+                          </summary>
+                          <p className="text-sm text-muted-foreground">
+                            Use the shared vehicle rates, or set the agreed
+                            rates for this configuration. Existing order
+                            quotations keep their saved prices.
+                          </p>
+                          <label className="va-check">
+                            <input
+                              type="checkbox"
+                              checked={!!v.pricingRates}
+                              disabled={!canEditPricing}
+                              onChange={(e) =>
+                                updateVariant(i, {
+                                  pricingRates: e.target.checked
+                                    ? {
+                                        markupPercent:
+                                          rates.markupPercent ?? 20,
+                                        ngnPerRmb: rates.ngnPerRmb,
+                                        ngnPerCbm: rates.ngnPerCbm,
+                                        ...(rates.ngnPerUsd
+                                          ? { ngnPerUsd: rates.ngnPerUsd }
+                                          : {}),
+                                      }
+                                    : undefined,
+                                })
+                              }
+                            />
+                            Use rates specific to this configuration
+                          </label>
+                          {v.pricingRates && (
+                            <div className="va-fields">
+                              {(
+                                [
+                                  ["markupPercent", "Vehicle markup (%)"],
+                                  ["ngnPerRmb", "Naira per RMB"],
+                                  [
+                                    "ngnPerCbm",
+                                    "Shipping and clearing per CBM (₦)",
+                                  ],
+                                  ...(v.priceCurrency === "USD"
+                                    ? [["ngnPerUsd", "Naira per USD"]]
+                                    : []),
+                                ] as [keyof Rates, string][]
+                              ).map(([key, label]) => (
+                                <label key={key}>
+                                  {label}
+                                  <input
+                                    type="number"
+                                    min={key === "markupPercent" ? 0 : 0.01}
+                                    step="0.01"
+                                    disabled={!canEditPricing}
+                                    value={v.pricingRates?.[key] ?? ""}
+                                    onChange={(e) =>
+                                      updateVariant(i, {
+                                        pricingRates: {
+                                          ...v.pricingRates!,
+                                          [key]:
+                                            e.target.value === ""
+                                              ? 0
+                                              : Number(e.target.value),
+                                        },
+                                      })
+                                    }
+                                  />
+                                </label>
+                              ))}
+                            </div>
+                          )}
+                        </details>
+                        <details className="rounded-lg border border-border p-4">
+                          <summary className="cursor-pointer font-semibold">
+                            Optional extras ({v.optionals?.length || 0})
+                          </summary>
+                          <p className="text-sm text-muted-foreground">
+                            Add extras available for this configuration.
+                            Customers choose them individually; nothing is
+                            included by default. Prices use this configuration’s
+                            markup and exchange rate, per vehicle.
+                          </p>
+                          {(v.optionals || []).map((o, oi) => {
+                            const change = (patch: Partial<typeof o>) =>
+                              updateVariant(i, {
+                                optionals: v.optionals!.map((item, j) =>
+                                  j === oi ? { ...item, ...patch } : item,
+                                ),
+                              });
+                            const extraPrice = vehicleOptionalPrice(
+                              o,
+                              v,
+                              rates,
+                            );
+                            return (
+                              <fieldset
+                                key={o.id}
+                                className="mt-4 rounded-lg border border-border p-4"
+                                disabled={!canEditPricing}
+                              >
+                                <legend className="px-2 font-semibold">
+                                  {o.name || "New optional extra"}
+                                </legend>
+                                <div className="va-fields">
+                                  <label>
+                                    Extra name
+                                    <input
+                                      maxLength={160}
+                                      value={o.name}
+                                      onChange={(e) =>
+                                        change({ name: e.target.value })
+                                      }
+                                    />
+                                  </label>
+                                  <label>
+                                    Supplier currency
+                                    <select
+                                      value={o.currency}
+                                      onChange={(e) =>
+                                        change({
+                                          currency: e.target.value as
+                                            "RMB" | "USD",
+                                        })
+                                      }
+                                    >
+                                      <option value="RMB">RMB</option>
+                                      <option value="USD">USD</option>
+                                    </select>
+                                  </label>
+                                  <label>
+                                    Supplier price per vehicle
+                                    <input
+                                      type="number"
+                                      min="0.01"
+                                      step="0.01"
+                                      value={o.supplierPrice ?? ""}
+                                      onChange={(e) =>
+                                        change({
+                                          supplierPrice: e.target.value
+                                            ? Number(e.target.value)
+                                            : null,
+                                          priceConfirmed: e.target.value
+                                            ? o.priceConfirmed
+                                            : false,
+                                        })
+                                      }
+                                    />
+                                  </label>
+                                  <label>
+                                    Customer description
+                                    <textarea
+                                      maxLength={500}
+                                      value={o.description || ""}
+                                      onChange={(e) =>
+                                        change({ description: e.target.value })
+                                      }
+                                    />
+                                  </label>
+                                </div>
+                                <label className="va-check">
+                                  <input
+                                    type="checkbox"
+                                    checked={o.priceConfirmed}
+                                    onChange={(e) =>
+                                      change({
+                                        priceConfirmed: e.target.checked,
+                                      })
+                                    }
+                                  />
+                                  Price confirmed and available to select
+                                </label>
+                                <p className="va-price-preview">
+                                  {extraPrice === null
+                                    ? "Price on request · customers cannot select this extra yet"
+                                    : `Customer price: + ${naira(extraPrice)} per vehicle`}
+                                </p>
+                                <button
+                                  type="button"
+                                  className="va-secondary"
+                                  onClick={() =>
+                                    updateVariant(i, {
+                                      optionals: v.optionals!.filter(
+                                        (_, j) => j !== oi,
+                                      ),
+                                    })
+                                  }
+                                >
+                                  Remove extra
+                                </button>
+                              </fieldset>
+                            );
+                          })}
+                          <button
+                            type="button"
+                            className="va-secondary mt-4"
+                            disabled={
+                              !canEditPricing ||
+                              (v.optionals?.length || 0) >= 30
+                            }
+                            onClick={() =>
+                              updateVariant(i, {
+                                optionals: [
+                                  ...(v.optionals || []),
+                                  {
+                                    id: "extra-" + crypto.randomUUID(),
+                                    name: "",
+                                    description: "",
+                                    supplierPrice: null,
+                                    currency: "RMB",
+                                    priceConfirmed: false,
+                                  },
+                                ],
+                              })
+                            }
+                          >
+                            Add optional extra
+                          </button>
+                        </details>
                         <label className="va-check">
                           <input
                             type="checkbox"
@@ -1128,6 +1347,21 @@ export default function VehicleAdminWorkspace() {
                   </p>
                   <p>{order.quantity} vehicle(s) · Arrival: Lagos</p>
                   {order.notes && <p>Customer note: {order.notes}</p>}
+                  {requestedVehicleOptionals(order.selectedOptions).length >
+                    0 && (
+                    <div className="va-notice">
+                      <strong>Requested optional extras</strong>
+                      <ul>
+                        {requestedVehicleOptionals(order.selectedOptions).map(
+                          (o) => (
+                            <li key={o.id}>
+                              {o.name} · {order.quantity} vehicle(s)
+                            </li>
+                          ),
+                        )}
+                      </ul>
+                    </div>
+                  )}
                   {order.status === "ENQUIRY" && (
                     <form
                       onSubmit={(e) => {

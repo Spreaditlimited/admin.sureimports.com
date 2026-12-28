@@ -6,6 +6,7 @@ import {
   canQuote,
   referenceVehiclePrice,
   priceVehicle,
+  vehicleOptionalPrice,
   type Rates,
   type VehicleModel,
 } from "./policy";
@@ -62,12 +63,20 @@ export function publicVehicle(model: VehicleModel, rates: Rates) {
         manufacturerUsdMax: _usdMax,
         priceCurrency: _currency,
         source: _source,
+        pricingRates: _pricingRates,
+        optionals: _optionals,
         priceConfirmed: _price,
         specificationsConfirmed: _specs,
         ...spec
       } = v;
       return {
         ...spec,
+        optionals: (v.optionals || []).map((o) => ({
+          id: o.id,
+          name: o.name,
+          description: o.description,
+          unitNgn: vehicleOptionalPrice(o, v, rates),
+        })),
         indicativePrice: referenceVehiclePrice(v, rates),
         price: canQuote(v, rates) ? priceVehicle(v, rates) : null,
       };

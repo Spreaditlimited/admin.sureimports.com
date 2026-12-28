@@ -1,4 +1,4 @@
-import { withAdminActivity } from '@/lib/activity/route';
+import { withAdminActivity } from "@/lib/activity/route";
 import { getVehiclePlan, getPlanSettings } from "@/lib/vehicles/plans";
 import {
   planTerms,
@@ -13,13 +13,15 @@ import { sameOrigin, inputText } from "@/lib/vehicles/http";
 import {
   canQuote,
   canAdvance,
-  priceVehicle,
+  priceVehicleWithOptionals,
+  requestedVehicleOptionals,
+  vehiclePricingRates,
   STAGE_LABELS,
   type VehicleSpec,
 } from "@/lib/vehicles/policy";
 import { randomBytes } from "node:crypto";
 
- async function activityPOST(
+async function activityPOST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -62,7 +64,16 @@ import { randomBytes } from "node:crypto";
           throw new Error(
             "Confirm this configuration’s manufacturer price and specifications in the catalogue first.",
           );
-        const price = priceVehicle(variant, rates, order.quantity)!;
+        const effectiveRates = vehiclePricingRates(variant, rates)!;
+        const selectedOptions = requestedVehicleOptionals(
+          order.selectedOptions,
+        );
+        const price = priceVehicleWithOptionals(
+          variant,
+          effectiveRates,
+          order.quantity,
+          selectedOptions.map((o) => o.id),
+        )!;
         if (plan && plan.status !== "REQUESTED")
           throw new Error("This payment plan cannot be quoted.");
         const settings = plan ? await getPlanSettings(tx) : null;
@@ -113,7 +124,7 @@ import { randomBytes } from "node:crypto";
                   ? [
                       {
                         pidInvoiceItem: vehicleId("II"),
-                        lineNo: 3,
+                        lineNo: 3 + price.options.length,
                         description: `Pay Small Small fee (${terms.feePercent}% of landed cost)`,
                         quantity: 1,
                         unitPrice: Number(moneyDecimal(terms.feeMinor)),
@@ -121,6 +132,14 @@ import { randomBytes } from "node:crypto";
                       },
                     ]
                   : []),
+                ...price.options.map((o, index) => ({
+                  pidInvoiceItem: vehicleId("II"),
+                  lineNo: 3 + index,
+                  description: `${o.name} — optional extra`,
+                  quantity: order.quantity,
+                  unitPrice: o.unitNgn,
+                  lineTotal: o.totalNgn,
+                })),
                 {
                   pidInvoiceItem: vehicleId("II"),
                   lineNo: 1,
@@ -161,8 +180,8 @@ import { randomBytes } from "node:crypto";
             eta,
             priceSnapshot: {
               ...price,
-              rates,
-              markup: 1 + (rates.markupPercent ?? 20) / 100,
+              rates: effectiveRates,
+              markup: 1 + (effectiveRates.markupPercent ?? 20) / 100,
               variant,
               notes: quoteNotes,
             },
@@ -320,4 +339,7 @@ import { randomBytes } from "node:crypto";
   }
 }
 
-export const POST = withAdminActivity('/api/vehicles/orders/[id]', activityPOST);
+export const POST = withAdminActivity(
+  "/api/vehicles/orders/[id]",
+  activityPOST,
+);

@@ -20,7 +20,7 @@ function route(file, mocks) {
     {
       module,
       exports: module.exports,
-      require: (id) => mocks[id] || require(id),
+      require: (id) => id === "@/lib/activity/route" ? { withAdminActivity: (_path, handler) => handler } : mocks[id] || require(id),
       Date,
       Response,
     },

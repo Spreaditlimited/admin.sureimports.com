@@ -2701,6 +2701,7 @@ model vehicle_orders {
   notes           String?                  @db.Text
   status          String                   @default("ENQUIRY") @db.VarChar(40)
   priceSnapshot   Json?
+  selectedOptions Json?
   pidInvoice      String?                  @unique @db.VarChar(191)
   quoteExpiresAt  DateTime?
   eta             String?                  @db.VarChar(160)

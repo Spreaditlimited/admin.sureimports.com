@@ -20,8 +20,8 @@ export const VEHICLE_STAGES = [
   "DELIVERED",
 ] as const;
 export const STAGE_LABELS: Record<string, string> = {
-  PLAN_PAYMENT_REVIEW: 'Bank payment under review',
-  PLAN_PAYMENT_REVERSED: 'Bank payment reversed',
+  PLAN_PAYMENT_REVIEW: "Bank payment under review",
+  PLAN_PAYMENT_REVERSED: "Bank payment reversed",
   PLAN_ACCEPTED: "Payment plan accepted",
   PLAN_ACTIVATED: "Payment plan activated",
   PLAN_COMPLETED: "Payment plan fully paid",
@@ -47,6 +47,15 @@ export const STAGE_LABELS: Record<string, string> = {
   CANCELLED: "Cancelled",
   UPDATE: "Order update",
 };
+export type VehicleOptional = {
+  id: string;
+  name: string;
+  description?: string;
+  supplierPrice: number | null;
+  currency: "RMB" | "USD";
+  priceConfirmed: boolean;
+};
+export type SelectedVehicleOptional = { id: string; name: string };
 export type VehicleSpec = {
   id: string;
   name: string;
@@ -55,6 +64,8 @@ export type VehicleSpec = {
   manufacturerUsd?: number | null;
   manufacturerUsdMax?: number | null;
   referenceOnly?: boolean;
+  pricingRates?: Rates;
+  optionals?: VehicleOptional[];
   dimensionsSource?: string;
   dimensionsNote?: string;
   lengthMm: number | null;
@@ -86,6 +97,33 @@ export type Rates = {
   ngnPerCbm: number;
   markupPercent?: number;
 };
+/** Complete per-configuration rates; invalid overrides must never fall back silently. */
+export function validVehiclePricingRates(value: unknown): value is Rates {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const r = value as Rates;
+  return (
+    validVehicleMarkup(r.markupPercent) &&
+    [r.ngnPerRmb, r.ngnPerCbm].every(
+      (n) =>
+        typeof n === "number" && Number.isFinite(n) && n > 0 && n <= 100000000,
+    ) &&
+    (r.ngnPerUsd === undefined ||
+      (typeof r.ngnPerUsd === "number" &&
+        Number.isFinite(r.ngnPerUsd) &&
+        r.ngnPerUsd > 0 &&
+        r.ngnPerUsd <= 100000000))
+  );
+}
+export function vehiclePricingRates(
+  v: VehicleSpec,
+  defaults: Rates,
+): Rates | null {
+  return v.pricingRates === undefined
+    ? defaults
+    : validVehiclePricingRates(v.pricingRates)
+      ? v.pricingRates
+      : null;
+}
 export function cbm(v: Pick<VehicleSpec, "lengthMm" | "widthMm" | "heightMm">) {
   const dimensions = [v.lengthMm, v.widthMm, v.heightMm];
   if (dimensions.some((n) => n === null || !Number.isFinite(n) || n <= 0))
@@ -95,6 +133,9 @@ export function cbm(v: Pick<VehicleSpec, "lengthMm" | "widthMm" | "heightMm">) {
 export function priceVehicle(v: VehicleSpec, rates: Rates, quantity = 1) {
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100)
     throw new Error("Choose between 1 and 100 vehicles.");
+  const selectedRates = vehiclePricingRates(v, rates);
+  if (!selectedRates) return null;
+  rates = selectedRates;
   const markupPercent = rates.markupPercent ?? DEFAULT_VEHICLE_MARKUP_PERCENT;
   if (!validVehicleMarkup(markupPercent)) return null;
   const volume = cbm(v);
@@ -130,6 +171,9 @@ export function priceVehicle(v: VehicleSpec, rates: Rates, quantity = 1) {
 // Model-level supplier ranges are budget estimates, never invoiceable trim prices.
 export function referenceVehiclePrice(v: VehicleSpec, rates: Rates) {
   if (!v.referenceOnly || v.priceCurrency !== "USD") return null;
+  const selectedRates = vehiclePricingRates(v, rates);
+  if (!selectedRates) return null;
+  rates = selectedRates;
   const min = v.manufacturerUsd;
   const max = v.manufacturerUsdMax;
   const rate = rates.ngnPerUsd;
@@ -200,3 +244,150 @@ export const naira = (value: number) =>
     currency: "NGN",
     maximumFractionDigits: 0,
   }).format(value);
+
+/** Legacy youtubeUrls storage also accepts explicitly trusted Cloudinary MP4 assets. */
+export function cloudinaryVehicleVideo(value: string): string | null {
+  try {
+    const u = new URL(value);
+    return u.protocol === "https:" &&
+      u.hostname === "res.cloudinary.com" &&
+      !u.port &&
+      !u.username &&
+      !u.password &&
+      !u.search &&
+      !u.hash &&
+      /^\/[a-zA-Z0-9_-]+\/video\/upload\/(?:[a-zA-Z0-9_,.-]+\/)*[a-zA-Z0-9_.-]+\.mp4$/.test(
+        u.pathname,
+      )
+      ? u.href
+      : null;
+  } catch {
+    return null;
+  }
+}
+export function vehicleVideoUrl(value: string): boolean {
+  return !!(youtubeId(value) || cloudinaryVehicleVideo(value));
+}
+
+export function validVehicleOptional(value: unknown): value is VehicleOptional {
+  if (!value || typeof value !== "object") return false;
+  const o = value as VehicleOptional;
+  return (
+    typeof o.id === "string" &&
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(o.id) &&
+    o.id.length <= 80 &&
+    typeof o.name === "string" &&
+    !!o.name.trim() &&
+    o.name.length <= 160 &&
+    (o.description === undefined ||
+      (typeof o.description === "string" && o.description.length <= 500)) &&
+    ["RMB", "USD"].includes(o.currency) &&
+    typeof o.priceConfirmed === "boolean" &&
+    (o.supplierPrice === null
+      ? !o.priceConfirmed
+      : typeof o.supplierPrice === "number" &&
+        Number.isFinite(o.supplierPrice) &&
+        o.supplierPrice > 0 &&
+        o.supplierPrice <= 10000000)
+  );
+}
+export function vehicleOptionalPrice(
+  o: VehicleOptional,
+  v: VehicleSpec,
+  defaults: Rates,
+): number | null {
+  if (!validVehicleOptional(o) || !o.priceConfirmed || !o.supplierPrice)
+    return null;
+  const r = vehiclePricingRates(v, defaults);
+  if (
+    !r ||
+    !validVehicleMarkup(r.markupPercent ?? DEFAULT_VEHICLE_MARKUP_PERCENT)
+  )
+    return null;
+  const exchange = o.currency === "USD" ? r.ngnPerUsd : r.ngnPerRmb;
+  if (!exchange || !Number.isFinite(exchange) || exchange <= 0) return null;
+  const minor = Math.round(
+    o.supplierPrice *
+      (100 + (r.markupPercent ?? DEFAULT_VEHICLE_MARKUP_PERCENT)) *
+      exchange,
+  );
+  return Number.isSafeInteger(minor) ? minor / 100 : null;
+}
+export function vehicleOptionalIds(value: unknown): string[] {
+  if (value === undefined || value === null) return [];
+  if (
+    !Array.isArray(value) ||
+    value.length > 30 ||
+    value.some(
+      (id) =>
+        typeof id !== "string" ||
+        !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) ||
+        id.length > 80,
+    ) ||
+    new Set(value).size !== value.length
+  )
+    throw Error("Choose valid optional extras.");
+  return value as string[];
+}
+export function requestedVehicleOptionals(
+  value: unknown,
+): SelectedVehicleOptional[] {
+  if (value === undefined || value === null) return [];
+  if (
+    !Array.isArray(value) ||
+    value.some(
+      (o) =>
+        !o ||
+        typeof o !== "object" ||
+        typeof o.name !== "string" ||
+        !o.name.trim() ||
+        o.name.length > 160,
+    )
+  )
+    throw Error("The saved optional extras need review.");
+  vehicleOptionalIds(value.map((o) => o.id));
+  return value.map((o) => ({ id: o.id, name: o.name }));
+}
+export class VehicleOptionalSelectionError extends Error {}
+export function priceSelectedVehicleOptionals(
+  v: VehicleSpec,
+  rates: Rates,
+  ids: unknown,
+) {
+  return vehicleOptionalIds(ids).map((id) => {
+    const o = v.optionals?.find((o) => o.id === id);
+    const unitNgn = o ? vehicleOptionalPrice(o, v, rates) : null;
+    if (!o || unitNgn === null)
+      throw new VehicleOptionalSelectionError(
+        "A selected optional extra is unavailable or needs its price confirmed. Please review the configuration.",
+      );
+    return { id: o.id, name: o.name, unitNgn };
+  });
+}
+export function priceVehicleWithOptionals(
+  v: VehicleSpec,
+  rates: Rates,
+  quantity = 1,
+  ids: unknown = [],
+) {
+  const base = priceVehicle(v, rates, quantity);
+  if (!base) return null;
+  const options = priceSelectedVehicleOptionals(v, rates, ids).map((o) => ({
+    ...o,
+    quantity,
+    totalNgn: (Math.round(o.unitNgn * 100) * quantity) / 100,
+  }));
+  const optionalMinor = options.reduce(
+    (sum, o) => sum + Math.round(o.unitNgn * 100) * quantity,
+    0,
+  );
+  const totalMinor = Math.round(base.totalNgn * 100) + optionalMinor;
+  if (!Number.isSafeInteger(totalMinor))
+    throw Error("Price exceeds the supported amount.");
+  return {
+    ...base,
+    options,
+    optionalsNgn: optionalMinor / 100,
+    totalNgn: totalMinor / 100,
+  };
+}
