@@ -1,5 +1,6 @@
 // Register each assignable service here. Manage Admin, API validation and landing routes share this definition.
 export const ADMIN_SERVICES = [
+  { key: "training", label: "Training & Registrations", defaultRoute: "/dashboard/training" },
   { key: "partner_platform", label: "Partner Platform & Net Pricing", defaultRoute: "/dashboard/partners" },
   {
     key: "dashboard",
@@ -145,6 +146,7 @@ export const DASHBOARD_ROUTE_SERVICE_MAP: Array<{
   prefix: string;
   serviceKey: ServiceKey;
 }> = [
+  { prefix: "/dashboard/training", serviceKey: "training" },
   { prefix: "/dashboard/support", serviceKey: "customer_support" },
   { prefix: "/dashboard/whatsapp", serviceKey: "whatsapp_performance" },
   {

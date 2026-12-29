@@ -55,6 +55,7 @@ const dashboardItem: MenuItem = {
 };
 
 const features: MenuItem[] = [
+  { title: "Training", icon: CalendarClock, path: "/dashboard/training", serviceKey: "training" },
   {
     title: "Deliveries",
     icon: Truck,
