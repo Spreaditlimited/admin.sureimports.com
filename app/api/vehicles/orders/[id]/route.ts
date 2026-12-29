@@ -18,6 +18,7 @@ import {
   vehiclePricingRates,
   STAGE_LABELS,
   type VehicleSpec,
+  vehicleShippingVariant,
 } from "@/lib/vehicles/policy";
 import { randomBytes } from "node:crypto";
 
@@ -57,9 +58,12 @@ async function activityPOST(
           throw new Error(
             "This vehicle is missing from the saved catalogue. Import the supplied catalogue or restore this model before issuing a quotation.",
           );
-        const variant = (model.variants as unknown as VehicleSpec[]).find(
+        const storedVariant = (model.variants as unknown as VehicleSpec[]).find(
           (v) => v.id === order.variantId,
         );
+        const variant = storedVariant
+          ? vehicleShippingVariant(storedVariant, model.powertrain)
+          : undefined;
         if (!variant || !rates || !canQuote(variant, rates))
           throw new Error(
             "Confirm this configuration’s manufacturer price and specifications in the catalogue first.",
@@ -181,7 +185,7 @@ async function activityPOST(
             priceSnapshot: {
               ...price,
               rates: effectiveRates,
-              markup: 1 + (effectiveRates.markupPercent ?? 20) / 100,
+              markup: 1 + (effectiveRates.markupPercent ?? 10) / 100,
               variant,
               notes: quoteNotes,
             },

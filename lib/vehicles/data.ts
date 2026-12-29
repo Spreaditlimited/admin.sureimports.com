@@ -7,6 +7,7 @@ import {
   referenceVehiclePrice,
   priceVehicle,
   vehicleOptionalPrice,
+  vehicleShippingVariant,
   type Rates,
   type VehicleModel,
 } from "./policy";
@@ -19,7 +20,12 @@ export const vehicleCatalogue = cache(async function vehicleCatalogue() {
       orderBy: { createdAt: "asc" },
     });
     return rows.length
-      ? (rows as unknown as VehicleModel[])
+      ? (rows as unknown as VehicleModel[]).map((model) => ({
+          ...model,
+          variants: model.variants.map((v) =>
+            vehicleShippingVariant(v, model.powertrain),
+          ),
+        }))
       : (catalogue as VehicleModel[]);
   } catch (error) {
     // A pre-migration preview may show the supplied range, but cannot accept orders.
@@ -38,25 +44,39 @@ export async function vehicleRates(): Promise<Rates> {
       exNairaToDollar: true,
       quotationSeaRateNgnPerCbm: true,
       vehicleMarkupPercent: true,
+      vehicleElectricSeaRateNgnPerCbm: true,
+      vehicleConventionalSeaRateNgnPerCbm: true,
     },
   });
   return {
-    markupPercent: Number(row?.vehicleMarkupPercent ?? 20),
+    markupPercent: Number(row?.vehicleMarkupPercent ?? 10),
     ngnPerUsd: Number(row?.exNairaToDollar || 0),
     ngnPerRmb: Number(row?.exNairaToYuan || 0),
     ngnPerCbm: Number(row?.quotationSeaRateNgnPerCbm || 0),
+    electricNgnPerCbm: Number(
+      row?.vehicleElectricSeaRateNgnPerCbm ??
+        row?.quotationSeaRateNgnPerCbm ??
+        0,
+    ),
+    conventionalNgnPerCbm: Number(
+      row?.vehicleConventionalSeaRateNgnPerCbm ??
+        row?.quotationSeaRateNgnPerCbm ??
+        0,
+    ),
   };
 }
 export function publicVehicle(model: VehicleModel, rates: Rates) {
   return {
     slug: model.slug,
+    createdAt: model.createdAt ? new Date(model.createdAt).toISOString() : null,
     name: model.name,
     category: model.category,
     powertrain: model.powertrain,
     description: model.description,
     images: model.images,
     youtubeUrls: model.youtubeUrls,
-    variants: model.variants.map((v) => {
+    variants: model.variants.map((input) => {
+      const v = vehicleShippingVariant(input, model.powertrain);
       const {
         manufacturerRmb: _cost,
         manufacturerUsd: _usdCost,
@@ -64,6 +84,7 @@ export function publicVehicle(model: VehicleModel, rates: Rates) {
         priceCurrency: _currency,
         source: _source,
         pricingRates: _pricingRates,
+        shippingEstimateNgn: _shippingEstimateNgn,
         optionals: _optionals,
         priceConfirmed: _price,
         specificationsConfirmed: _specs,

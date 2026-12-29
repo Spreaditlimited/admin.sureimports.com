@@ -1,10 +1,13 @@
-import { withAdminActivity } from '@/lib/activity/route';
+import { withAdminActivity } from "@/lib/activity/route";
 import { prisma } from "@/lib/prisma";
 import { vehicleAdmin } from "@/lib/vehicles/access";
 import { sameOrigin } from "@/lib/vehicles/http";
-import { validVehicleMarkup } from "@/lib/vehicles/policy";
+import {
+  validVehicleMarkup,
+  validVehicleShippingRate,
+} from "@/lib/vehicles/policy";
 
- async function activityPOST(request: Request) {
+async function activityPOST(request: Request) {
   if (!(await vehicleAdmin(true, true)))
     return Response.json(
       { message: "Invoice editing permission is required." },
@@ -12,7 +15,19 @@ import { validVehicleMarkup } from "@/lib/vehicles/policy";
     );
   try {
     sameOrigin(request);
-    const { markupPercent } = await request.json();
+    const { markupPercent, electricNgnPerCbm, conventionalNgnPerCbm } =
+      await request.json();
+    if (
+      !validVehicleShippingRate(electricNgnPerCbm) ||
+      !validVehicleShippingRate(conventionalNgnPerCbm)
+    )
+      return Response.json(
+        {
+          message:
+            "Enter positive vehicle shipping rates with up to two decimal places.",
+        },
+        { status: 400 },
+      );
     if (!validVehicleMarkup(markupPercent))
       return Response.json(
         {
@@ -23,7 +38,11 @@ import { validVehicleMarkup } from "@/lib/vehicles/policy";
       );
     await prisma.exchange_rate.update({
       where: { id: 1 },
-      data: { vehicleMarkupPercent: markupPercent },
+      data: {
+        vehicleMarkupPercent: markupPercent,
+        vehicleElectricSeaRateNgnPerCbm: electricNgnPerCbm,
+        vehicleConventionalSeaRateNgnPerCbm: conventionalNgnPerCbm,
+      },
     });
     return Response.json({ ok: true });
   } catch (error) {
@@ -34,4 +53,4 @@ import { validVehicleMarkup } from "@/lib/vehicles/policy";
   }
 }
 
-export const POST = withAdminActivity('/api/vehicles/settings', activityPOST);
+export const POST = withAdminActivity("/api/vehicles/settings", activityPOST);

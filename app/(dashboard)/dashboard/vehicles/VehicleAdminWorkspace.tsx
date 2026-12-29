@@ -25,6 +25,8 @@ import {
   priceVehicle,
   requestedVehicleOptionals,
   vehicleOptionalPrice,
+  vehicleShippingVariant,
+  vehiclePricingRates,
   referenceVehiclePrice,
   STAGE_LABELS,
   VEHICLE_STAGES,
@@ -123,7 +125,9 @@ export default function VehicleAdminWorkspace() {
   const [planSettings, setPlanSettings] = useState<PlanSettings>(
     DEFAULT_PLAN_SETTINGS,
   );
-  const [markup, setMarkup] = useState("20");
+  const [markup, setMarkup] = useState("10");
+  const [electricShipping, setElectricShipping] = useState("");
+  const [conventionalShipping, setConventionalShipping] = useState("");
   const [canEditPricing, setCanEditPricing] = useState(false);
   const [edit, setEdit] = useState<VehicleModel | null>(null);
   const [vehicleSearch, setVehicleSearch] = useState("");
@@ -156,7 +160,13 @@ export default function VehicleAdminWorkspace() {
       setCanEditCatalogue(c.canEditCatalogue === true);
       setRates(c.rates);
       setPlanSettings(c.planSettings || DEFAULT_PLAN_SETTINGS);
-      setMarkup(String(c.rates.markupPercent ?? 20));
+      setMarkup(String(c.rates.markupPercent ?? 10));
+      setElectricShipping(
+        String(c.rates.electricNgnPerCbm ?? c.rates.ngnPerCbm),
+      );
+      setConventionalShipping(
+        String(c.rates.conventionalNgnPerCbm ?? c.rates.ngnPerCbm),
+      );
       setCanEditPricing(c.canEditPricing === true);
       setOrders(o.orders);
     } catch (e) {
@@ -321,11 +331,13 @@ export default function VehicleAdminWorkspace() {
             </strong>
           </div>
           <div>
-            <small>Supplier price + {rates.markupPercent ?? 20}% markup</small>
+            <small>Supplier price + {rates.markupPercent ?? 10}% markup</small>
             <strong>
               ₦{rates.ngnPerRmb}/RMB · ₦{rates.ngnPerUsd || 0}/USD
             </strong>
-            <Link href="/dashboard/exchange-rates">Manage central rates ↗</Link>
+            <Link href="/dashboard/exchange-rates">
+              Manage central rates ↗
+            </Link>
           </div>
         </div>
       )}
@@ -371,15 +383,18 @@ export default function VehicleAdminWorkspace() {
               event.preventDefault();
               void action("/api/vehicles/settings", {
                 markupPercent: Number(markup),
+                electricNgnPerCbm: Number(electricShipping),
+                conventionalNgnPerCbm: Number(conventionalShipping),
               });
             }}
           >
             <h2>Vehicle pricing</h2>
             <p>
               Apply this markup to the supplier’s RMB or USD price before
-              converting to Naira. Shipping is calculated separately. Changes
-              apply to catalogue estimates and new quotations; issued quotations
-              and invoices keep their agreed prices.
+              converting with the current system exchange rate. Shipping is
+              calculated separately. Changes apply to catalogue estimates and
+              new quotations; issued quotations and invoices keep their agreed
+              prices.
             </p>
             <label htmlFor="vehicle-markup">
               Price markup (%)
@@ -395,6 +410,45 @@ export default function VehicleAdminWorkspace() {
                 disabled={busy || loading || !canEditPricing}
               />
             </label>
+            <div className="va-fields">
+              <label htmlFor="electric-vehicle-shipping">
+                Electric vehicles — shipping and clearing (₦/CBM)
+                <input
+                  id="electric-vehicle-shipping"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  required
+                  value={electricShipping}
+                  onChange={(e) => setElectricShipping(e.target.value)}
+                  disabled={busy || loading || !canEditPricing}
+                />
+                <small>
+                  Battery-electric and range-extended electric vehicles.
+                </small>
+              </label>
+              <label htmlFor="conventional-vehicle-shipping">
+                Conventional cars — shipping and clearing (₦/CBM)
+                <input
+                  id="conventional-vehicle-shipping"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  required
+                  value={conventionalShipping}
+                  onChange={(e) => setConventionalShipping(e.target.value)}
+                  disabled={busy || loading || !canEditPricing}
+                />
+                <small>
+                  Petrol and diesel vehicles. Procurement shipping rates are
+                  separate.
+                </small>
+              </label>
+            </div>
+            <p>
+              Estimated shipping uses exterior length × width × height. Landed
+              totals are estimates, subject to confirmation when ordering.
+            </p>
             <button
               className="va-primary"
               type="submit"
@@ -403,10 +457,16 @@ export default function VehicleAdminWorkspace() {
                 loading ||
                 !canEditPricing ||
                 markup === "" ||
-                Number(markup) === (rates.markupPercent ?? 20)
+                electricShipping === "" ||
+                conventionalShipping === "" ||
+                (Number(markup) === (rates.markupPercent ?? 10) &&
+                  Number(electricShipping) ===
+                    (rates.electricNgnPerCbm ?? rates.ngnPerCbm) &&
+                  Number(conventionalShipping) ===
+                    (rates.conventionalNgnPerCbm ?? rates.ngnPerCbm))
               }
             >
-              Save markup
+              Save vehicle pricing
             </button>
           </form>
           <VehiclePlanSettings
@@ -774,7 +834,8 @@ export default function VehicleAdminWorkspace() {
                     {edit.variants.length})
                   </summary>
 
-                  {edit.variants.map((v, i) => {
+                  {edit.variants.map((input, i) => {
+                    const v = vehicleShippingVariant(input, edit.powertrain);
                     const reference = referenceVehiclePrice(v, rates);
                     let price = null;
                     try {
@@ -871,7 +932,7 @@ export default function VehicleAdminWorkspace() {
                         <div className="va-fields">
                           {(
                             [
-                              ["manufacturerRmb", "Manufacturer price (RMB)"],
+                              ["manufacturerRmb", "Supplier price (RMB)"],
                               ["lengthMm", "Exterior length (mm)"],
                               ["widthMm", "Exterior width (mm)"],
                               ["heightMm", "Exterior height (mm)"],
@@ -960,6 +1021,54 @@ export default function VehicleAdminWorkspace() {
                             rates for this configuration. Existing order
                             quotations keep their saved prices.
                           </p>
+                          <div className="va-fields">
+                            <label>
+                              Shipping category
+                              <select
+                                value={v.shippingClass}
+                                disabled={!canEditPricing}
+                                onChange={(e) =>
+                                  updateVariant(i, {
+                                    shippingClass: e.target.value as
+                                      | "electric"
+                                      | "conventional",
+                                  })
+                                }
+                              >
+                                <option value="electric">
+                                  Electric / range-extended electric
+                                </option>
+                                <option value="conventional">
+                                  Conventional petrol / diesel
+                                </option>
+                              </select>
+                            </label>
+                            <label>
+                              Agreed shipping and clearing estimate (₦ per
+                              vehicle)
+                              <input
+                                type="number"
+                                min="0.01"
+                                step="0.01"
+                                value={v.shippingEstimateNgn ?? ""}
+                                placeholder="Use exterior volume × category rate"
+                                disabled={!canEditPricing}
+                                onChange={(e) =>
+                                  updateVariant(i, {
+                                    shippingEstimateNgn:
+                                      e.target.value === ""
+                                        ? undefined
+                                        : Number(e.target.value),
+                                  })
+                                }
+                              />
+                              <small>
+                                Leave blank to use the shared category rate. An
+                                agreed amount replaces the CBM estimate; it is
+                                not added twice.
+                              </small>
+                            </label>
+                          </div>
                           <label className="va-check">
                             <input
                               type="checkbox"
@@ -970,9 +1079,10 @@ export default function VehicleAdminWorkspace() {
                                   pricingRates: e.target.checked
                                     ? {
                                         markupPercent:
-                                          rates.markupPercent ?? 20,
+                                          rates.markupPercent ?? 10,
                                         ngnPerRmb: rates.ngnPerRmb,
-                                        ngnPerCbm: rates.ngnPerCbm,
+                                        ngnPerCbm:
+                                          vehiclePricingRates(v, rates)?.ngnPerCbm ?? rates.ngnPerCbm,
                                         ...(rates.ngnPerUsd
                                           ? { ngnPerUsd: rates.ngnPerUsd }
                                           : {}),
@@ -1072,7 +1182,8 @@ export default function VehicleAdminWorkspace() {
                                       onChange={(e) =>
                                         change({
                                           currency: e.target.value as
-                                            "RMB" | "USD",
+                                            | "RMB"
+                                            | "USD",
                                         })
                                       }
                                     >

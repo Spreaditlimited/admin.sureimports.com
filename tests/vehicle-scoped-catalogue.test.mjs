@@ -235,3 +235,32 @@ test("pricing access is required to add extras and duplicate extras are rejected
   );
   assert.equal(d.writes.length, 0);
 });
+
+test("catalogue editors cannot change shipping category or agreed shipping after pricing revocation", async () => {
+  for (const patch of [
+    { shippingClass: "conventional" },
+    { shippingEstimateNgn: 9000000 },
+  ]) {
+    const h = harness({ pricing: false });
+    const r = await h.post({ variants: [{ ...variant, ...patch }] });
+    assert.equal(r.status, 400);
+    assert.match((await r.json()).message, /Pricing access/);
+    assert.equal(h.writes.length, 0);
+  }
+});
+test("pricing administrators can save category and agreed shipping without pinning FX", async () => {
+  const h = harness({ existingRates: null });
+  const r = await h.post({
+    variants: [
+      {
+        ...variant,
+        pricingRates: undefined,
+        shippingClass: "electric",
+        shippingEstimateNgn: 9000000,
+      },
+    ],
+  });
+  assert.equal(r.status, 200);
+  assert.equal(h.writes[0].variants[0].shippingEstimateNgn, 9000000);
+  assert.equal(h.writes[0].variants[0].pricingRates, undefined);
+});

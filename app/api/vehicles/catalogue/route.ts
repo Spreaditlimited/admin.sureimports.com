@@ -14,6 +14,8 @@ import {
   vehicleVideoUrl,
   validVehicleOptional,
   validVehiclePricingRates,
+  validVehicleShippingRate,
+  vehicleShippingVariant,
   type VehicleModel,
 } from "@/lib/vehicles/policy";
 import seeds from "@/lib/vehicles/catalogue.json";
@@ -80,6 +82,18 @@ async function activityPOST(request: Request) {
     if (new Set(m.variants.map((v) => v.id)).size !== m.variants.length)
       throw new Error("Configuration IDs must be unique.");
     const variants = m.variants.map((input) => {
+      if (
+        input.shippingClass !== undefined &&
+        !["electric", "conventional"].includes(input.shippingClass)
+      )
+        throw Error("Choose an electric or conventional shipping class.");
+      if (
+        input.shippingEstimateNgn !== undefined &&
+        !validVehicleShippingRate(input.shippingEstimateNgn)
+      )
+        throw Error(
+          "Enter a positive agreed shipping estimate with up to two decimal places.",
+        );
       const v = {
         ...input,
         manufacturerUsd: input.manufacturerUsd ?? null,
@@ -189,6 +203,10 @@ async function activityPOST(request: Request) {
               })),
             }
           : {}),
+        shippingClass: vehicleShippingVariant(v, m.powertrain).shippingClass,
+        ...(v.shippingEstimateNgn === undefined
+          ? {}
+          : { shippingEstimateNgn: v.shippingEstimateNgn }),
         id: v.id,
         name: v.name,
         manufacturerRmb: v.manufacturerRmb,
@@ -258,7 +276,12 @@ async function activityPOST(request: Request) {
     await prisma.$transaction(async (tx) => {
       const existing = await tx.vehicle_models.findUnique({
         where: { slug },
-        select: { slug: true, updatedAt: true, variants: true },
+        select: {
+          slug: true,
+          updatedAt: true,
+          variants: true,
+          powertrain: true,
+        },
       });
       if (!canEditPricing) {
         const prior = (existing?.variants ||
@@ -290,6 +313,16 @@ async function activityPOST(request: Request) {
           );
         for (const id of allIds) {
           if (
+            (prior.find((v) => v.id === id)?.shippingEstimateNgn ?? null) !==
+              (variants.find((v) => v.id === id)?.shippingEstimateNgn ??
+                null) ||
+            vehicleShippingVariant(
+              prior.find((v) => v.id === id) || ({} as any),
+              existing?.powertrain ?? m.powertrain,
+            ).shippingClass !==
+              (variants.find((v) => v.id === id)?.shippingClass ??
+                vehicleShippingVariant({} as any, m.powertrain)
+                  .shippingClass) ||
             normalized(prior.find((v) => v.id === id)?.pricingRates) !==
               normalized(variants.find((v) => v.id === id)?.pricingRates) ||
             normalizedExtras(prior.find((v) => v.id === id)?.optionals) !==

@@ -21,7 +21,7 @@ test("configurable markup supports zero, fractions and percentages over 100 with
     assert.equal(quote.shippingNgn, 20000000);
     assert.equal(quote.totalNgn, quote.vehicleNgn + quote.shippingNgn);
   }
-  assert.equal(priceVehicle(variant, rates).vehicleNgn, 26400000);
+  assert.equal(priceVehicle(variant, rates).vehicleNgn, 24200000);
 });
 test("rejects invalid markup instead of publishing incorrect prices", () => {
   for (const value of [-1, NaN, Infinity, 0.001, 1e9, null, "", "20"])

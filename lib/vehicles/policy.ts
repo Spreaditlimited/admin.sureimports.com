@@ -1,4 +1,4 @@
-export const DEFAULT_VEHICLE_MARKUP_PERCENT = 20;
+export const DEFAULT_VEHICLE_MARKUP_PERCENT = 10;
 export function validVehicleMarkup(value: unknown): value is number {
   return (
     typeof value === "number" &&
@@ -65,6 +65,8 @@ export type VehicleSpec = {
   manufacturerUsdMax?: number | null;
   referenceOnly?: boolean;
   pricingRates?: Rates;
+  shippingClass?: "electric" | "conventional";
+  shippingEstimateNgn?: number;
   optionals?: VehicleOptional[];
   dimensionsSource?: string;
   dimensionsNote?: string;
@@ -82,6 +84,7 @@ export type VehicleSpec = {
 };
 export type VehicleModel = {
   slug: string;
+  createdAt?: Date | string;
   name: string;
   category: string;
   powertrain: string;
@@ -95,8 +98,32 @@ export type Rates = {
   ngnPerRmb: number;
   ngnPerUsd?: number;
   ngnPerCbm: number;
+  electricNgnPerCbm?: number;
+  conventionalNgnPerCbm?: number;
   markupPercent?: number;
 };
+export function validVehicleShippingRate(value: unknown): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    value > 0 &&
+    value <= 100000000 &&
+    Math.abs(value * 100 - Math.round(value * 100)) < 0.000001
+  );
+}
+export function vehicleShippingVariant(
+  v: VehicleSpec,
+  powertrain: string,
+): VehicleSpec {
+  return {
+    ...v,
+    shippingClass:
+      v.shippingClass ??
+      (powertrain === "Electric" || powertrain === "Hybrid"
+        ? "electric"
+        : "conventional"),
+  };
+}
 /** Complete per-configuration rates; invalid overrides must never fall back silently. */
 export function validVehiclePricingRates(value: unknown): value is Rates {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
@@ -118,11 +145,22 @@ export function vehiclePricingRates(
   v: VehicleSpec,
   defaults: Rates,
 ): Rates | null {
-  return v.pricingRates === undefined
-    ? defaults
-    : validVehiclePricingRates(v.pricingRates)
-      ? v.pricingRates
-      : null;
+  if (
+    (v.shippingClass !== undefined &&
+      !["electric", "conventional"].includes(v.shippingClass)) ||
+    (v.shippingEstimateNgn !== undefined &&
+      !validVehicleShippingRate(v.shippingEstimateNgn))
+  )
+    return null;
+  if (v.pricingRates !== undefined)
+    return validVehiclePricingRates(v.pricingRates) ? v.pricingRates : null;
+  const ngnPerCbm =
+    v.shippingClass === "electric"
+      ? (defaults.electricNgnPerCbm ?? defaults.ngnPerCbm)
+      : v.shippingClass === "conventional"
+        ? (defaults.conventionalNgnPerCbm ?? defaults.ngnPerCbm)
+        : defaults.ngnPerCbm;
+  return { ...defaults, ngnPerCbm };
 }
 export function cbm(v: Pick<VehicleSpec, "lengthMm" | "widthMm" | "heightMm">) {
   const dimensions = [v.lengthMm, v.widthMm, v.heightMm];
@@ -157,7 +195,9 @@ export function priceVehicle(v: VehicleSpec, rates: Rates, quantity = 1) {
   )
     return null;
   const vehicleKobo = Math.round(amount * (100 + markupPercent) * exchange);
-  const shippingKobo = Math.round(volume * rates.ngnPerCbm * 100);
+  const shippingKobo = Math.round(
+    (v.shippingEstimateNgn ?? volume * rates.ngnPerCbm) * 100,
+  );
   if (!Number.isSafeInteger((vehicleKobo + shippingKobo) * quantity))
     throw new Error("Price exceeds the supported amount.");
   return {
@@ -197,7 +237,7 @@ export function referenceVehiclePrice(v: VehicleSpec, rates: Rates) {
   const volume = cbm(v);
   const shippingKobo =
     volume !== null && Number.isFinite(rates.ngnPerCbm) && rates.ngnPerCbm > 0
-      ? Math.round(volume * rates.ngnPerCbm * 100)
+      ? Math.round((v.shippingEstimateNgn ?? volume * rates.ngnPerCbm) * 100)
       : null;
   if (shippingKobo !== null && !Number.isSafeInteger(high + shippingKobo))
     return null;
