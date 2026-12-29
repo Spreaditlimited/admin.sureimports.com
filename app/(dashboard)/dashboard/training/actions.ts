@@ -59,6 +59,33 @@ export async function trainingAction(formData: FormData) {
                 "Set up and verify the Zoom room before opening registration.",
               );
             await tx.$executeRaw`UPDATE training_programmes SET enabled=${action === "open"},updatedAt=NOW(3) WHERE id=${programme}`;
+          } else if (action === "invites_open" || action === "invites_pause") {
+            await tx.$executeRaw`UPDATE training_invite_settings SET enabled=${action === "invites_open"},updatedAt=NOW(3) WHERE programmeId=${programme}`;
+          } else if (action === "invite_review") {
+            const decision = String(formData.get("decision") || "");
+            const reason = String(formData.get("reason") || "").trim();
+            if (
+              !["accept", "exclude"].includes(decision) ||
+              reason.length < 8 ||
+              reason.length > 200
+            )
+              throw Error(
+                "Choose a decision and explain it in 8–200 characters.",
+              );
+            const [row] = await tx.$queryRaw<
+              Array<{ confirmedAt: Date | null; status: string }>
+            >`SELECT r.confirmedAt,f.status FROM training_referrals f JOIN training_registrations r ON r.id=f.referredId WHERE f.referredId=${id}`;
+            if (!row || row.status !== "REVIEW")
+              throw Error("This invitation has already been reviewed.");
+            const status =
+              decision === "exclude"
+                ? "EXCLUDED"
+                : row.confirmedAt
+                  ? "CONFIRMED"
+                  : "PENDING";
+            await tx.$executeRaw`UPDATE training_referrals SET status=${status},reason=${reason},reviewedAt=NOW(3),confirmedAt=${status === "CONFIRMED" ? row.confirmedAt : null} WHERE referredId=${id}`;
+          } else if (action === "invite_hide" || action === "invite_show") {
+            await tx.$executeRaw`UPDATE training_invite_profiles SET hidden=${action === "invite_hide"} WHERE registrationId=${id}`;
           } else if (action === "cancel_session") {
             const startsAt = new Date(id);
             if (

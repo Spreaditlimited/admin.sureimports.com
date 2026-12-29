@@ -1,3 +1,4 @@
+import InvitationAdmin from "./InvitationAdmin";
 import { Prisma } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { CalendarClock, Users, Mail, Video } from "lucide-react";
@@ -215,6 +216,7 @@ export default async function TrainingPage({
               </details>
             )}
           </section>
+          <InvitationAdmin canEdit={canEdit} />
           <section className={panel}>
             <h2 className="text-lg font-semibold">Sessions</h2>
             <p className="mt-1 text-sm text-muted-foreground">
