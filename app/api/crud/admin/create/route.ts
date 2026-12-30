@@ -1,8 +1,9 @@
+import { normalizeAdminPhone } from '@/lib/admin-phone';
 import { withAdminActivity } from '@/lib/activity/route';
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
-import { ALL_SERVICE_KEYS } from '@/lib/accessControl';
+import { ALL_SERVICE_KEYS, isSuperAdminOnlyService } from '@/lib/accessControl';
 import { validProcurementServices } from '@/lib/procurement/buyer-policy';
 import { ADMIN_SERVICE_KEY, requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 
@@ -19,6 +20,9 @@ const SERVICE_KEYS = new Set<string>(ALL_SERVICE_KEYS);
   const lastName = formData.get('lastName') as string;
   const email = formData.get('email') as string;
   const phone = formData.get('phone') as string;
+  let normalizedPhone: string | null;
+  try { normalizedPhone = normalizeAdminPhone(phone); }
+  catch (error) { return NextResponse.json({ message: (error as Error).message }, { status: 400 }); }
   const password = formData.get('password') as string;
   const authorizationLevel = formData.get('authorizationLevel') as string;
   const serviceKeysRaw = formData.get('serviceKeys') as string | null;
@@ -37,6 +41,7 @@ const SERVICE_KEYS = new Set<string>(ALL_SERVICE_KEYS);
     }
   }
 
+  if (serviceKeys.some(isSuperAdminOnlyService)) return NextResponse.json({message:'Group Buy and Training are available to super admins only for now.'},{status:400});
   if (!validProcurementServices(serviceKeys)) return NextResponse.json({message:'Assign Buyer or Warehouse Manager on its own. Reviewer and other services include customer information.'},{status:400});
 
   const existingUser = await prisma.admin.findUnique({ where: { userEmail: email } });
@@ -58,7 +63,7 @@ const SERVICE_KEYS = new Set<string>(ALL_SERVICE_KEYS);
         userFirstname: firstName,
         userLastname: lastName,
         userEmail: email,
-        userPhone: Number.parseInt(phone, 10),
+        userPhone: normalizedPhone,
         userPassword: hashedPassword,
         userStatus: authorizationLevel,
         userExt1: accountName,

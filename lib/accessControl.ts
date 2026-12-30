@@ -1,5 +1,6 @@
 // Register each assignable service here. Manage Admin, API validation and landing routes share this definition.
 export const ADMIN_SERVICES = [
+  {key: "group_buy", label: "Group Buy", defaultRoute: "/dashboard/group-buy"},
   { key: "website_faqs", label: "Website FAQs", defaultRoute: "/dashboard/website-faqs" },
   { key: "training", label: "Training & Registrations", defaultRoute: "/dashboard/training" },
   { key: "partner_platform", label: "Partner Platform & Net Pricing", defaultRoute: "/dashboard/partners" },
@@ -141,15 +142,22 @@ export const ADMIN_SERVICES = [
 
 export type ServiceKey = (typeof ADMIN_SERVICES)[number]["key"];
 export const ALL_SERVICE_KEYS = ADMIN_SERVICES.map((service) => service.key);
+// Temporary owner restriction. Keep services registered for future delegation.
+export const SUPER_ADMIN_ONLY_SERVICES: readonly string[] = ["group_buy", "training"];
+export function isSuperAdminOnlyService(key: string) {
+  return SUPER_ADMIN_ONLY_SERVICES.includes(key);
+}
 export const ADMIN_SERVICE_OPTIONS = ADMIN_SERVICES.map(({ key, label }) => ({
   key,
   label,
+  superAdminOnly: isSuperAdminOnlyService(key),
 }));
 
 export const DASHBOARD_ROUTE_SERVICE_MAP: Array<{
   prefix: string;
   serviceKey: ServiceKey;
 }> = [
+  { prefix: "/dashboard/group-buy", serviceKey: "group_buy" },
   { prefix: "/dashboard/website-faqs", serviceKey: "website_faqs" },
   { prefix: "/dashboard/training", serviceKey: "training" },
   { prefix: "/dashboard/support", serviceKey: "customer_support" },
@@ -202,6 +210,8 @@ export function isSuperAdminStatus(status?: string | null) {
 
 export const SUPER_ADMIN_ONLY_ROUTE_PREFIXES = [
   "/dashboard/marketing",
+  "/dashboard/group-buy",
+  "/dashboard/training",
 ] as const;
 
 export function isSuperAdminOnlyPath(pathname: string) {
@@ -216,6 +226,7 @@ export function hasServiceAccess(
   serviceKeys: string[] = [],
 ) {
   if (isSuperAdminStatus(userStatus)) return true;
+  if (isSuperAdminOnlyService(serviceKey)) return false;
   if (serviceKeys.includes("procurement_buying")) return serviceKey === "procurement" || serviceKey === "procurement_buying";
   if (serviceKeys.includes("procurement_warehouse")) return serviceKey === "procurement" || serviceKey === "procurement_warehouse";
   if (serviceKey === "procurement" && serviceKeys.includes("procurement_funding")) return true;
@@ -250,7 +261,7 @@ export function getFirstAllowedDashboardRoute(
   if (serviceKeys.some(k=>["procurement_buying","procurement_warehouse","procurement_funding"].includes(k))) return "/dashboard/procurement";
 
   for (const serviceKey of ALL_SERVICE_KEYS) {
-    if (serviceKeys.includes(serviceKey)) {
+    if (hasServiceAccess(serviceKey, userStatus, serviceKeys)) {
       return SERVICE_DEFAULT_ROUTE_MAP[serviceKey];
     }
   }

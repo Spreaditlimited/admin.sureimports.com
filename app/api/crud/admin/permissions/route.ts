@@ -2,7 +2,7 @@ import { releaseBuyerAssignments } from '@/lib/procurement/revoke-buyer';
 import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { ALL_SERVICE_KEYS } from '@/lib/accessControl';
+import { ALL_SERVICE_KEYS, isSuperAdminOnlyService } from '@/lib/accessControl';
 import { validProcurementServices } from '@/lib/procurement/buyer-policy';
 import { ADMIN_SERVICE_KEY, requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 
@@ -85,6 +85,7 @@ export async function GET(request: NextRequest) {
       (key: unknown): key is string => typeof key === 'string' && SERVICE_KEYS.has(key)
     );
 
+  if (serviceKeys.some(isSuperAdminOnlyService)) return NextResponse.json({message:'Group Buy and Training are available to super admins only for now.'},{status:400});
   if (!validProcurementServices(serviceKeys)) return NextResponse.json({message:'Assign Buyer or Warehouse Manager on its own. Reviewer and other services include customer information.'},{status:400});
 
     const now = new Date();

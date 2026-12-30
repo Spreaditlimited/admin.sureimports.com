@@ -45,3 +45,6 @@ yarn-error.log*
 next-env.d.ts
 
 /.local-archive/
+
+# Isolated Group Buy preview output
+/.next-group-buy/

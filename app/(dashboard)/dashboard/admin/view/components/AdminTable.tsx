@@ -21,7 +21,7 @@ import {
   UserCog
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { ADMIN_SERVICE_OPTIONS } from '@/lib/accessControl';
+import { ADMIN_SERVICE_OPTIONS, isSuperAdminOnlyService } from '@/lib/accessControl';
 import { toggleProcurementService } from '@/lib/procurement/buyer-policy';
 import { useNavigationWithAlert } from '@/app/hooks/useNavigationWithAlert';
 
@@ -115,7 +115,7 @@ export default function AdminTable() {
         const keys = Array.isArray(data.permissions)
           ? data.permissions.filter((p: any) => p.canView).map((p: any) => p.serviceKey)
           : [];
-        setSelectedServices(keys);
+        setSelectedServices(keys.filter((key: string) => !isSuperAdminOnlyService(key)));
         setEditingPermissionsFor(pidUser);
       }
     } finally {
@@ -276,11 +276,12 @@ export default function AdminTable() {
                                   <label key={service.key} className="flex items-center gap-3 p-3 bg-card border border-border rounded-md hover:border-primary/40 transition-all cursor-pointer group">
                                     <input
                                       type="checkbox"
-                                      checked={selectedServices.includes(service.key)}
+                                      checked={!service.superAdminOnly && selectedServices.includes(service.key)}
+                                      disabled={service.superAdminOnly}
                                       onChange={() => toggleService(service.key)}
                                       className="w-4 h-4 rounded border-input text-primary focus:ring-ring"
                                     />
-                                    <span className="text-xs font-bold text-muted-foreground group-hover:text-foreground transition-colors">{service.label}</span>
+                                    <span className="text-xs font-bold text-muted-foreground group-hover:text-foreground transition-colors">{service.label}{service.superAdminOnly && <span className="block mt-1 text-[10px] font-normal">Super admin only for now</span>}</span>
                                   </label>
                                 ))}
                               </div>

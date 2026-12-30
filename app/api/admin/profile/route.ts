@@ -1,3 +1,4 @@
+import { normalizeAdminPhone } from '@/lib/admin-phone';
 import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -67,12 +68,9 @@ export async function GET() {
       updatedAt: new Date(),
     };
 
-    if (userPhoneRaw !== undefined && userPhoneRaw !== null && String(userPhoneRaw).trim() !== '') {
-      const parsed = Number(String(userPhoneRaw).replace(/[^0-9]/g, ''));
-      if (Number.isNaN(parsed)) {
-        return NextResponse.json({ statusx: 'ERROR', message: 'Invalid phone number' }, { status: 400 });
-      }
-      data.userPhone = parsed;
+    if (userPhoneRaw !== null) {
+      try { data.userPhone = normalizeAdminPhone(userPhoneRaw); }
+      catch (error) { return NextResponse.json({ statusx: 'ERROR', message: (error as Error).message }, { status: 400 }); }
     }
 
     let cloudinarySync: any = null;

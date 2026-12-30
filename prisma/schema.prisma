@@ -308,7 +308,7 @@ model admin {
   userEmail         String              @unique()
   userPassword      String?
   userSession       String?
-  userPhone         Int?
+  userPhone         String?             @db.VarChar(32)
   userCid           String?
   userStatus        String?
   userAffiliateCode String?

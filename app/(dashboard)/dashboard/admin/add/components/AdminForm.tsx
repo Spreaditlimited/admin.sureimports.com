@@ -214,7 +214,7 @@ const Page = () => {
                                     onChange={() => toggleService(service.key)}
                                     className="w-4 h-4 rounded border-input text-primary focus:ring-ring"
                                 />
-                                <span className="text-xs font-semibold text-foreground group-hover:text-primary transition-colors">{service.label}</span>
+                                <span className="text-xs font-semibold text-foreground group-hover:text-primary transition-colors">{service.label}{service.superAdminOnly && <span className="block mt-1 text-[10px] font-normal">Super admin only for now</span>}</span>
                             </label>
                         ))}
                     </div>

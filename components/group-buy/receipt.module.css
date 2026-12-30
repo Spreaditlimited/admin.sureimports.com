@@ -1,0 +1,24 @@
+@media print {
+  :global(body):has(.receipt) * {
+    visibility: hidden;
+  }
+  .receipt,
+  .receipt * {
+    visibility: visible !important;
+  }
+  .receipt {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 28px;
+    background: white;
+    color: black;
+    box-shadow: none;
+  }
+  .receipt button {
+    display: none;
+  }
+}

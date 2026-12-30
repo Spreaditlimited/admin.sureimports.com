@@ -16,6 +16,7 @@ export const ACTIVITY_MODULES = {
 } as const;
 export type ActivityModule = keyof typeof ACTIVITY_MODULES;
 export function activityModule(route: string): ActivityModule {
+  if (/group-buy/.test(route)) return "shop";
   if (/vehicle/.test(route)) return "vehicles";
   if (/store|commerce-content|wholesale|catalog/.test(route)) return "shop";
 

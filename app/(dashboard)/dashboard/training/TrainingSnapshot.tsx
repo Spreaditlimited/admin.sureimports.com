@@ -3,9 +3,11 @@ import { snapshot, type SourceGroup } from "@/lib/trainingMeasurement";
 export default function TrainingSnapshot({
   groups,
   available,
+  scope = "All time",
 }: {
   groups: SourceGroup[];
   available: boolean;
+  scope?: string;
 }) {
   const { sources, totals } = snapshot(groups);
   return (
@@ -21,8 +23,7 @@ export default function TrainingSnapshot({
               Where registrations come from
             </h2>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              All registrations · saved sources, not conversions credited by
-              Meta.
+              {scope} · saved sources, not conversions credited by Meta.
             </p>
           </div>
         </div>

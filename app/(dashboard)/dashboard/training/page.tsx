@@ -1,3 +1,9 @@
+import TrainingDateFilter from "./TrainingDateFilter";
+import {
+  trainingDateFilter,
+  type TrainingFilters,
+} from "@/lib/trainingDateFilter";
+import type { PaymentPeriod } from "@/lib/financials/payment-policy";
 import TrainingSnapshot from "./TrainingSnapshot";
 import TrainingRegistrations, {
   type TrainingRegistration,
@@ -35,13 +41,13 @@ type Settings = {
 export default async function TrainingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<TrainingFilters>;
 }) {
   if (!(await trainingAccess()).ok) redirect("/dashboard");
   const canEdit = (await trainingAccess(true)).ok;
-  const q = String((await searchParams).q || "")
-    .trim()
-    .slice(0, 80);
+  const params = await searchParams;
+  const filter = trainingDateFilter(params);
+  const { q } = filter;
   let settings: Settings | undefined,
     rows: TrainingRegistration[] = [],
     sessions: Array<{ startsAt: Date; status: string; total: bigint }> = [],
@@ -65,17 +71,17 @@ export default async function TrainingPage({
         Settings[]
       >`SELECT enabled,zoomMeetingId,zoomProvisionStatus,zoomVerifiedAt FROM training_programmes WHERE id='china-import-training'`,
       prisma.$queryRaw<TrainingRegistration[]>(
-        Prisma.sql`SELECT r.id,r.fullName,r.email,r.whatsapp,r.createdAt,r.startsAt,r.status,r.joinedAt,r.remindersStoppedAt,s.status AS sessionStatus,MAX(CASE WHEN n.kind='CONFIRMATION' THEN n.status END) AS confirmation,SUM(n.status='PENDING') AS pending,SUM(n.status IN ('FAILED','REVIEW')) AS problems FROM training_registrations r JOIN training_sessions s ON s.startsAt=r.startsAt LEFT JOIN training_outbox n ON n.registrationId=r.id WHERE r.programmeId='china-import-training' ${q ? Prisma.sql`AND (r.fullName LIKE ${"%" + q + "%"} OR r.email LIKE ${"%" + q + "%"})` : Prisma.empty} GROUP BY r.id,r.fullName,r.email,r.whatsapp,r.createdAt,r.startsAt,r.status,r.joinedAt,r.remindersStoppedAt,s.status ORDER BY r.createdAt DESC LIMIT 100`,
+        Prisma.sql`SELECT r.id,r.fullName,r.email,r.whatsapp,r.createdAt,r.startsAt,r.status,r.joinedAt,r.remindersStoppedAt,s.status AS sessionStatus,MAX(CASE WHEN n.kind='CONFIRMATION' THEN n.status END) AS confirmation,SUM(n.status='PENDING') AS pending,SUM(n.status IN ('FAILED','REVIEW')) AS problems FROM training_registrations r JOIN training_sessions s ON s.startsAt=r.startsAt LEFT JOIN training_outbox n ON n.registrationId=r.id WHERE ${filter.where} GROUP BY r.id,r.fullName,r.email,r.whatsapp,r.createdAt,r.startsAt,r.status,r.joinedAt,r.remindersStoppedAt,s.status ORDER BY r.createdAt DESC LIMIT 100`,
       ),
       prisma.$queryRaw<
         Array<{ startsAt: Date; status: string; total: bigint }>
       >`SELECT s.startsAt,s.status,COUNT(r.id) AS total FROM training_sessions s LEFT JOIN training_registrations r ON r.startsAt=s.startsAt WHERE s.startsAt>=DATE_SUB(NOW(3),INTERVAL 7 DAY) GROUP BY s.startsAt,s.status ORDER BY s.startsAt LIMIT 12`,
-      prisma.$queryRaw<
-        Array<{ status: string; total: bigint }>
-      >`SELECT status,COUNT(*) AS total FROM training_outbox GROUP BY status`,
-      prisma.$queryRaw<
-        Array<{ total: bigint }>
-      >`SELECT COUNT(*) AS total FROM training_registrations WHERE programmeId='china-import-training'`,
+      prisma.$queryRaw<Array<{ status: string; total: bigint }>>(
+        Prisma.sql`SELECT n.status,COUNT(*) AS total FROM training_outbox n JOIN training_registrations r ON r.id=n.registrationId WHERE ${filter.where} GROUP BY n.status`,
+      ),
+      prisma.$queryRaw<Array<{ total: bigint }>>(
+        Prisma.sql`SELECT COUNT(*) AS total FROM training_registrations r WHERE ${filter.where}`,
+      ),
     ]);
     settings = results[0][0];
     rows = results[1];
@@ -83,8 +89,9 @@ export default async function TrainingPage({
     counts = results[3];
     registrationCount = Number(results[4][0].total);
     available = Boolean(settings);
-    notices =
-      await prisma.$queryRaw`SELECT n.id,r.fullName,n.kind,n.status,n.attempts,n.lastError FROM training_outbox n JOIN training_registrations r ON r.id=n.registrationId WHERE n.status IN ('FAILED','REVIEW') ORDER BY n.updatedAt DESC LIMIT 50`;
+    notices = await prisma.$queryRaw(
+      Prisma.sql`SELECT n.id,r.fullName,n.kind,n.status,n.attempts,n.lastError FROM training_outbox n JOIN training_registrations r ON r.id=n.registrationId WHERE ${filter.where} AND n.status IN ('FAILED','REVIEW') ORDER BY n.updatedAt DESC LIMIT 50`,
+    );
   } catch {
     available = false;
   }
@@ -96,9 +103,9 @@ export default async function TrainingPage({
               Prisma.sql`SELECT * FROM training_measurement WHERE registrationId IN (${Prisma.join(rows.map((row) => row.id))})`,
             )
           : Promise.resolve([]),
-        prisma.$queryRaw<
-          SourceGroup[]
-        >`SELECT m.consent,JSON_UNQUOTE(JSON_EXTRACT(m.source,'$.utm_source')) AS sourceLabel,JSON_UNQUOTE(JSON_EXTRACT(m.source,'$.utm_medium')) AS mediumLabel,JSON_UNQUOTE(JSON_EXTRACT(m.source,'$.referrer')) AS referrerLabel,JSON_UNQUOTE(JSON_EXTRACT(m.source,'$.utm_campaign')) AS campaignLabel,COUNT(*) AS total,COALESCE(SUM(m.status='SENT'),0) AS received,COALESCE(SUM(m.status='FAILED'),0) AS failed,COALESCE(SUM(m.status IN ('PENDING','SENDING')),0) AS pending,COALESCE(SUM(m.status='SKIPPED'),0) AS skipped,SUM(m.registrationId IS NULL) AS unrecorded FROM training_registrations r LEFT JOIN training_measurement m ON m.registrationId=r.id WHERE r.programmeId='china-import-training' GROUP BY m.consent,sourceLabel,mediumLabel,referrerLabel,campaignLabel`,
+        prisma.$queryRaw<SourceGroup[]>(
+          Prisma.sql`SELECT m.consent,JSON_UNQUOTE(JSON_EXTRACT(m.source,'$.utm_source')) AS sourceLabel,JSON_UNQUOTE(JSON_EXTRACT(m.source,'$.utm_medium')) AS mediumLabel,JSON_UNQUOTE(JSON_EXTRACT(m.source,'$.referrer')) AS referrerLabel,JSON_UNQUOTE(JSON_EXTRACT(m.source,'$.utm_campaign')) AS campaignLabel,COUNT(*) AS total,COALESCE(SUM(m.status='SENT'),0) AS received,COALESCE(SUM(m.status='FAILED'),0) AS failed,COALESCE(SUM(m.status IN ('PENDING','SENDING')),0) AS pending,COALESCE(SUM(m.status='SKIPPED'),0) AS skipped,SUM(m.registrationId IS NULL) AS unrecorded FROM training_registrations r LEFT JOIN training_measurement m ON m.registrationId=r.id WHERE ${filter.where} GROUP BY m.consent,sourceLabel,mediumLabel,referrerLabel,campaignLabel`,
+        ),
       ]);
     } catch (error) {
       measurementsAvailable = false;
@@ -144,6 +151,14 @@ export default async function TrainingPage({
         </section>
       ) : (
         <>
+          <TrainingDateFilter
+            key={[filter.period, params.start, params.end, q].join(":")}
+            period={filter.period as PaymentPeriod}
+            start={params.start}
+            end={params.end}
+            q={q}
+            error={filter.error}
+          />
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[
               [Users, "Registrations", registrationCount],
@@ -175,11 +190,13 @@ export default async function TrainingPage({
             })}
           </div>
           <p className="px-1 text-xs text-muted-foreground">
-            All dates · email figures count messages, not individual
-            registrants.
+            {filter.label}
+            {q ? " · matching search" : ""} · email figures count messages for
+            these registrants, not individual people.
           </p>
           <TrainingSnapshot
             groups={sourceGroups}
+            scope={filter.label + (q ? " · matching search" : "")}
             available={measurementsAvailable}
           />
           <section id="registrations" className={panel}>
@@ -187,12 +204,19 @@ export default async function TrainingPage({
               <div>
                 <h2 className="text-lg font-semibold">Registrations</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Latest 100 registrations. Open a person’s record for source,
-                  consent, email and Meta delivery details. A Zoom click is not
-                  proof of attendance.
+                  Latest 100 matching registrations. Open a person’s record for
+                  source, consent, email and Meta delivery details. A Zoom click
+                  is not proof of attendance.
                 </p>
               </div>
               <form className="flex flex-wrap items-end gap-3">
+                <input type="hidden" name="period" value={filter.period} />
+                {params.start && (
+                  <input type="hidden" name="start" value={params.start} />
+                )}
+                {params.end && (
+                  <input type="hidden" name="end" value={params.end} />
+                )}
                 <AdminSearchInput
                   name="q"
                   defaultValue={q}

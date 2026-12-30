@@ -1,3 +1,4 @@
+import { isSuperAdminOnlyService } from '@/lib/accessControl';
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -54,6 +55,7 @@ async function hasServiceAccess(
   action: AccessAction
 ) {
   if (isSuperAdmin(admin.userStatus)) return true;
+  if (isSuperAdminOnlyService(serviceKey)) return false;
 
   try {
     const restricted = await prisma.admin_permissions.findFirst({where:{pidUser:admin.pidUser,serviceKey:{in:['procurement_buying','procurement_warehouse']},canView:true},select:{serviceKey:true}});

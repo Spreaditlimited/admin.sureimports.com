@@ -1,5 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+    distDir: process.env.NODE_ENV === 'development' && process.env.GROUP_BUY_LOCAL_PREVIEW === '1' ? '.next-group-buy' : '.next',
     // Keep the admin preview separate from the user app’s localhost cookies.
     allowedDevOrigins: ['127.0.0.1'],
     // PDFKit loads its built-in AFM font metrics from disk at runtime. Keeping

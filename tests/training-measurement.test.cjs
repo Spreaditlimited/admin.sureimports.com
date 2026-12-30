@@ -20,6 +20,9 @@ function load(file, modules = {}) {
   return m.exports;
 }
 const policy = load("lib/trainingMeasurement.ts");
+const datePolicy = load("lib/trainingDateFilter.ts", {
+  "@/lib/financials/payment-policy": load("lib/financials/payment-policy.ts"),
+});
 const record = (extra = {}) => ({
   registrationId: "fixture",
   consent: "ACCEPTED",
@@ -172,6 +175,8 @@ function page(access, queries, size = 1, unavailable = false) {
       Video: () => null,
       CalendarClock: () => null,
     },
+    "./TrainingDateFilter": () => null,
+    "@/lib/trainingDateFilter": datePolicy,
     "./TrainingSnapshot": () => null,
     "./TrainingRegistrations": () => null,
     "./InvitationAdmin": () => null,
@@ -217,7 +222,7 @@ test("measurement reads remain two batched queries for one or one hundred visibl
       1,
     );
     assert(
-      !queries
+      queries
         .find((q) =>
           q.includes("SELECT COUNT(*) AS total FROM training_registrations"),
         )
@@ -237,4 +242,76 @@ test("an unavailable measurement table does not take registration or email contr
   assert(queries.some((q) => q.includes("training_outbox")));
 });
 
-test('default-enabled measurement is labelled honestly and contributes its recorded campaign source',()=>{assert.equal(policy.consentLabel('DEFAULT'),'Enabled by default');assert.equal(policy.sourceSummary('DEFAULT',{utm_source:'fb',utm_medium:'paid_social'}).group,'Paid social');});
+test("default-enabled measurement is labelled honestly and contributes its recorded campaign source", () => {
+  assert.equal(policy.consentLabel("DEFAULT"), "Enabled by default");
+  assert.equal(
+    policy.sourceSummary("DEFAULT", {
+      utm_source: "fb",
+      utm_medium: "paid_social",
+    }).group,
+    "Paid social",
+  );
+});
+
+test("custom registration dates include the entire last WAT day and reject invalid ranges", () => {
+  const result = datePolicy.trainingDateFilter({
+    period: "custom",
+    start: "2026-12-29",
+    end: "2026-12-30",
+    q: "sample",
+  });
+  assert.equal(result.error, "");
+  assert.deepEqual(
+    result.where.values
+      .filter((v) => v instanceof Date)
+      .map((d) => d.toISOString()),
+    ["2026-12-28T23:00:00.000Z", "2026-12-30T23:00:00.000Z"],
+  );
+  assert(result.where.sql.includes("r.createdAt < ?"));
+  for (const dates of [
+    { start: "2026-12-30", end: "2026-12-29" },
+    { start: "2026-02-30", end: "2026-03-01" },
+    { start: "2026-12-30" },
+  ]) {
+    const invalid = datePolicy.trainingDateFilter({
+      period: "custom",
+      ...dates,
+    });
+    assert(invalid.error);
+    assert(invalid.where.sql.includes("AND 1=0"));
+  }
+});
+test("today uses WAT midnight and all time leaves dates unrestricted", () => {
+  const now = new Date("2026-12-30T23:30:00Z");
+  assert.deepEqual(
+    datePolicy
+      .trainingDateFilter({ period: "today" }, now)
+      .where.values.filter((v) => v instanceof Date)
+      .map((d) => d.toISOString()),
+    ["2026-12-30T23:00:00.000Z", now.toISOString()],
+  );
+  assert(!datePolicy.trainingDateFilter({}).where.sql.includes("createdAt"));
+});
+test("one date and search scope reaches registrations, totals, emails, sources and failures without extra queries", async () => {
+  const queries = [];
+  await page(
+    true,
+    queries,
+    100,
+  )({
+    searchParams: Promise.resolve({
+      period: "custom",
+      start: "2026-12-29",
+      end: "2026-12-30",
+      q: "fixture",
+    }),
+  });
+  const scoped = queries.filter((sql) => sql.includes("r.createdAt >="));
+  assert.equal(scoped.length, 5);
+  assert(
+    scoped.every(
+      (sql) => sql.includes("r.createdAt <") && sql.includes("LIKE"),
+    ),
+  );
+  assert.equal(queries.length, 8);
+});

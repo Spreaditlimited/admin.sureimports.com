@@ -34,6 +34,7 @@ const dashboardItem: MenuItem = {
 };
 
 const features: MenuItem[] = [
+  {title: "Group Buy", icon: ShoppingCart, path: "/dashboard/group-buy", serviceKey: "group_buy"},
   { title: "Training", icon: CalendarClock, path: "/dashboard/training", serviceKey: "training" },
   {
     title: "Deliveries",

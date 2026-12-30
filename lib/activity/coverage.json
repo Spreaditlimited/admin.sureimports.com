@@ -3,7 +3,7 @@
     "route": "/api/admin/profile",
     "file": "app/api/admin/profile/route.ts",
     "method": "PATCH",
-    "originalBodyHash": "b9918122841a23011270ce3b3d372ee736ced008c6c7b5288af791a22f59689f"
+    "originalBodyHash": "9ec6a60e86aae60d5c878cb55a9c1d2fd8147dc85601bda109982fd94d5a3b70"
   },
   {
     "route": "/api/admin/settings/password",
@@ -177,7 +177,7 @@
     "route": "/api/crud/admin/create",
     "file": "app/api/crud/admin/create/route.ts",
     "method": "POST",
-    "originalBodyHash": "ed8dbaf2f164cfcc096c24d0b5c7126dd761cd93c720cf83598858df4e29b725"
+    "originalBodyHash": "c00e3ff6ffeb1cc78552211c294dc73ee0caa8be4f7d129fe028348e1278de57"
   },
   {
     "route": "/api/crud/admin/delete",
@@ -189,7 +189,7 @@
     "route": "/api/crud/admin/permissions",
     "file": "app/api/crud/admin/permissions/route.ts",
     "method": "POST",
-    "originalBodyHash": "f22b96ca1d566c2f62149412397cfa8947d6ee8a281e7cabf38c873fa2a65547"
+    "originalBodyHash": "c22baa81ba381450def4f24d20a19d5ff98015984f8ca53741d8e143e3d7b488"
   },
   {
     "route": "/api/crud/blog/create",
