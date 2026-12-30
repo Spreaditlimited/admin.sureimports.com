@@ -37,7 +37,7 @@ export async function GET(_request: NextRequest, ctx: Context) {
         }>
       >`SELECT p.buyerId,p.state,p.orderNumber,p.claimedAt,o.status FROM procurement_purchasing p JOIN orders o ON o.pidOrder=p.pidOrder WHERE p.pidOrder=${pidOrder} FOR UPDATE`;
       if (
-        !p ||
+        !p || p.state === "LEGACY_REVIEW" ||
         (!access.actor.reviewer &&
           !access.actor.warehouse &&
           access.role !== "funding" &&

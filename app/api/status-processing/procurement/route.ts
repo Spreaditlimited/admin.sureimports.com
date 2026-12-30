@@ -1,6 +1,6 @@
 import {verifiedShippingActuals} from '@/lib/procurement/operations-store';
 import {OperationsError} from '@/lib/procurement/operations-policy';
-import { registerApprovedOrder,syncPurchasingStage } from '@/lib/procurement/purchasing-store';
+import { registerApprovedOrder,syncPurchasingStage,usesPurchasingWorkflow } from '@/lib/procurement/purchasing-store';
 import { after } from 'next/server';
 import { dispatchBuyerEmails } from '@/lib/procurement/buyer-email';
 import { withAdminActivity } from '@/lib/activity/route';
@@ -146,7 +146,7 @@ import { reconcileManualProcurementBankPayment } from '@/lib/procurement/manualB
   }
 
   if (recordStatus === 'approved' && newStatus === 'pay-for-shipping') {
-    try{const verified=await prisma.$transaction(tx=>verifiedShippingActuals(tx,pidOrder));actualWeight=verified.billable;actualDomesticShippingCost=verified.domesticRmb;}
+    try{const verified=await prisma.$transaction(async tx=>(await usesPurchasingWorkflow(tx,pidOrder))?verifiedShippingActuals(tx,pidOrder):null);if(verified){actualWeight=verified.billable;actualDomesticShippingCost=verified.domesticRmb;}}
     catch(e){return NextResponse.json({message:e instanceof OperationsError?e.message:'Unable to verify the warehouse records.'},{status:409});}
     const deviceLifecycle = await getProcurementOrderLifecycle(pidOrder);
     const deviceOnly = deviceLifecycle.deviceShipping.enabled && deviceLifecycle.deviceShipping.otherLines === 0;
@@ -283,7 +283,7 @@ import { reconcileManualProcurementBankPayment } from '@/lib/procurement/manualB
   const updatex = await prisma.$transaction(async (tx) => {
     const [locked] = await tx.$queryRaw<Array<{ status: string }>>`SELECT status FROM orders WHERE pidOrder=${pidOrder} FOR UPDATE`;
     if (!locked || locked.status !== recordStatus) throw new Error('Order changed. Refresh before trying again.');
-    if(recordStatus==='approved'&&newStatus==='pay-for-shipping'){const verified=await verifiedShippingActuals(tx,pidOrder);actualWeight=verified.billable;actualDomesticShippingCost=verified.domesticRmb;}
+    if(recordStatus==='approved'&&newStatus==='pay-for-shipping'&&await usesPurchasingWorkflow(tx,pidOrder)){const verified=await verifiedShippingActuals(tx,pidOrder);actualWeight=verified.billable;actualDomesticShippingCost=verified.domesticRmb;}
     if (POST_APPROVED_STAGES.includes(recordStatus) || POST_APPROVED_STAGES.includes(newStatus)) {
       await tx.$executeRaw`UPDATE orders SET cancellationLockedAt=COALESCE(cancellationLockedAt,NOW(3)) WHERE pidOrder=${pidOrder}`;
     }

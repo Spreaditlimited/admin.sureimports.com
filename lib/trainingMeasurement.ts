@@ -70,7 +70,7 @@ export function trainingSource(raw: unknown): TrainingSource {
 export function sourceSummary(consent: string | null, raw: unknown) {
   if (consent === null)
     return { label: "Source not recorded", group: "Source not recorded" };
-  if (consent !== "ACCEPTED")
+  if (consent !== "ACCEPTED" && consent !== "DEFAULT")
     return { label: "Optional tracking off", group: "Optional tracking off" };
   const s = trainingSource(raw),
     source = (s.utm_source || "").toLowerCase(),
@@ -192,6 +192,7 @@ export function skipReason(reason: string | null) {
   );
 }
 export function consentLabel(value?: string | null) {
+  if (value === "DEFAULT") return "Enabled by default";
   return value === "ACCEPTED"
     ? "Accepted"
     : value === "DECLINED"

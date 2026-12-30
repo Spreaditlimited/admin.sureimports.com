@@ -1,6 +1,4 @@
 'use client';
-
-import { DisclosureSummary } from '@/components/ui/disclosure';
 import { useEffect, useState } from 'react';
 import styles from './support.module.css';
 type Report = {
@@ -134,7 +132,7 @@ export default function SupportReports({ revision }: { revision: number }) {
             ))}
           </div>
           <details className={styles.reportDetails}>
-            <DisclosureSummary>Response times, daily volume and team workload</DisclosureSummary>
+            <summary>Response times, daily volume and team workload</summary>
             <div className={styles.reportMetrics}>
               <p>
                 Average first reply

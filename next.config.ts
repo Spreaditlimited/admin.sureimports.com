@@ -1,5 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+    // Keep the admin preview separate from the user app’s localhost cookies.
+    allowedDevOrigins: ['127.0.0.1'],
     // PDFKit loads its built-in AFM font metrics from disk at runtime. Keeping
     // it external prevents Next from relocating the package into vendor-chunks.
     serverExternalPackages: ['pdfkit'],

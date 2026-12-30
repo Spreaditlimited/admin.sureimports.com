@@ -1,9 +1,27 @@
 'use client';
 
-import { DisclosureIndicator } from '@/components/ui/disclosure';
 import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Bot, CalendarClock, CheckCircle2, ChevronDown, ExternalLink, ImageIcon, Loader2, RotateCcw, Search, Send, ShieldCheck, Square, Trash2, Upload, X, XCircle } from 'lucide-react';
+import {
+  AlertTriangle,
+  Bot,
+  CalendarClock,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  ExternalLink,
+  ImageIcon,
+  Loader2,
+  RotateCcw,
+  Search,
+  Send,
+  ShieldCheck,
+  Square,
+  Trash2,
+  Upload,
+  X,
+  XCircle,
+} from 'lucide-react';
 import { toast } from 'sonner';
 
 type SupplierDraft = {
@@ -1426,14 +1444,14 @@ function ResearchJobCard({
   return (
     <article id={`research-job-${job.pidJob}`} className="scroll-mt-24 overflow-hidden rounded-xl border border-border bg-card shadow-soft">
       <div className="flex items-center">
-        <button aria-expanded={expanded}
+        <button
           type="button"
           onClick={onToggle}
           className="flex min-w-0 flex-1 flex-col gap-4 p-5 text-left transition hover:bg-muted/30 lg:flex-row lg:items-center lg:justify-between"
         >
           <div className="flex min-w-0 gap-3">
             <div className="mt-1 text-muted-foreground">
-              {<DisclosureIndicator expanded={expanded} />}
+              {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">

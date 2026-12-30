@@ -1,5 +1,4 @@
 
-import { DisclosureSummary } from '@/components/ui/disclosure';
 import { prisma } from "@/lib/prisma";
 import { adminButtons as buttons } from "@/lib/ui/admin-buttons";
 import TrainingForm from "./TrainingForm";
@@ -97,9 +96,9 @@ export default async function InvitationAdmin({
         )}
       </div>
       <details>
-        <DisclosureSummary className="cursor-pointer text-sm font-medium">
+        <summary className="cursor-pointer text-sm font-medium">
           Recognition visibility · leading 20 inviters
-        </DisclosureSummary>
+        </summary>
         <p className="mt-3 text-xs text-muted-foreground">
           Hiding a profile removes it from the public board and stops new
           invitations through its link. It does not erase earned credit. A

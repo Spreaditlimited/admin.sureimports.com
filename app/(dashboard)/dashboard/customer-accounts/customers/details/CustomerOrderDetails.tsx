@@ -1,7 +1,5 @@
-
-import { DisclosureSummary } from '@/components/ui/disclosure';
 import Link from 'next/link';
-import { ArrowUpRight } from 'lucide-react';
+import { ChevronDown, ArrowUpRight } from 'lucide-react';
 
 type Product = {
   id: number;
@@ -56,14 +54,14 @@ export default function CustomerOrderDetails({ order }: { order: CustomerOrder }
   const params = new URLSearchParams({ pidOrder: order.pidOrder, status: order.status || 'saved' });
   return (
     <details open className="group min-w-0 rounded-xl border border-border bg-card">
-      <DisclosureSummary className="flex cursor-pointer list-none items-start justify-between gap-3 rounded-xl bg-muted/30 p-4 [&::-webkit-details-marker]:hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+      <summary className="flex cursor-pointer list-none items-start justify-between gap-3 rounded-xl bg-muted/30 p-4 [&::-webkit-details-marker]:hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
         <div className="min-w-0">
           <h4 className="break-words text-sm font-bold">{order.orderName || order.pidOrder}</h4>
           <p className="mt-1 break-all font-mono text-xs text-muted-foreground">{order.pidOrder}</p>
           <span className="mt-2 inline-block rounded-md bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">{order.status || order.orderStatus as string || 'Unknown'}</span>
         </div>
-
-      </DisclosureSummary>
+        <ChevronDown className="mt-1 h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
+      </summary>
       <div className="space-y-5 border-t border-border p-4 sm:p-5">
         <Link href={`/dashboard/procurement?${params}`} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 sm:w-auto">
           Manage order <ArrowUpRight className="h-4 w-4" />

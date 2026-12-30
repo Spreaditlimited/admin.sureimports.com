@@ -1,11 +1,10 @@
 "use client";
 
-import { DisclosureIndicator } from '@/components/ui/disclosure';
 import AdminLogo from "@/components/admin/AdminLogo";
 import { useAuth } from "@/lib/AuthContext";
 import { useState, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutDashboard, ShoppingCart, Package, UserCog, LogOut, Menu, X, HandCoins, Landmark, Ship, Truck, Store, Wallet, BarChart3, CalendarClock, ShieldCheck, Megaphone, Camera, MessageCircle } from 'lucide-react';
+import { ChevronDown, LayoutDashboard, ShoppingCart, Package, UserCog, LogOut, Menu, X, HandCoins, Landmark, Ship, Truck, Store, Wallet, BarChart3, CalendarClock, ShieldCheck, Megaphone, Camera, MessageCircle } from 'lucide-react';
 import type React from "react";
 import {
   hasServiceAccess,
@@ -363,7 +362,7 @@ export function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
 
     return (
       <div className="relative group">
-        <button aria-expanded={isSubmenuOpen}
+        <button aria-expanded={hasSubmenu ? isSubmenuOpen : undefined}
           onClick={() =>
             hasSubmenu ? toggleSubmenu(item.title) : handleItemClick(item.path)
           }
@@ -384,7 +383,7 @@ export function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
             {item.title}
           </span>
           {hasSubmenu && !isCollapsed && (
-            <DisclosureIndicator expanded={isSubmenuOpen} />
+            <ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform duration-200 ${isSubmenuOpen ? "rotate-180" : ""}`} />
           )}
         </button>
 

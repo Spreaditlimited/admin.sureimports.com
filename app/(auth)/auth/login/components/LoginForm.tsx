@@ -142,7 +142,7 @@ export default function LoginForm({ siteKey }: LoginFormProps) {
             <h1>Welcome back.</h1>
             <p>Sign in to manage Sure Imports operations.</p>
           </header>
-          <form className="space-y-6" onSubmit={handleSubmit}>
+          <form method="post" action="/api/auth/login" className="space-y-6" onSubmit={handleSubmit}>
             {siteKey && !isLocalhost && (
               <Script
                 src={`https://www.google.com/recaptcha/api.js?render=${encodeURIComponent(siteKey)}`}

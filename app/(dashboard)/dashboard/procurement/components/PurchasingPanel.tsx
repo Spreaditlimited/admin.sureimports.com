@@ -147,6 +147,7 @@ export default function PurchasingPanel({
       </section>
     );
   const p = data.purchasing;
+  if (p.state === "LEGACY_REVIEW") return null;
   return (
     <section data-si-card className="overflow-hidden">
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border p-5 sm:p-6">
@@ -172,14 +173,6 @@ export default function PurchasingPanel({
         <PackageCheck className="text-primary" size={24} />
       </header>
       <div className="space-y-6 p-5 sm:p-6">
-        {p.state === "LEGACY_REVIEW" && (
-          <p className="rounded-lg bg-amber-500/10 p-4 text-sm leading-6 text-amber-800 dark:text-amber-200">
-            This order was approved before the purchasing workflow was
-            introduced. Confirm what has already been bought or funded before
-            reopening it. Add the verified history in your team update; no buyer
-            can claim it until a reviewer reopens purchasing.
-          </p>
-        )}
         {!["OPEN", "LEGACY_REVIEW"].includes(p.state) && (
           <OperationsPanel
             pidOrder={pidOrder}
@@ -350,7 +343,7 @@ export default function PurchasingPanel({
                     </button>
                   </>
                 )}
-                {["HANDOVER", "CLOSED", "LEGACY_REVIEW"].includes(p.state) &&
+                {["HANDOVER", "CLOSED"].includes(p.state) &&
                   p.orderStatus === "approved" && (
                     <button
                       type="button"

@@ -1,6 +1,4 @@
 'use client';
-
-import { DisclosureSummary } from '@/components/ui/disclosure';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   Plus,
@@ -811,9 +809,9 @@ export default function PartnerCoreWorkspace({
             </div>
           </fieldset>
           <details className="rounded-xl bg-muted/40 p-5">
-            <DisclosureSummary className="cursor-pointer text-base font-semibold">
+            <summary className="cursor-pointer text-base font-semibold">
               Business-specific pricing overrides
-            </DisclosureSummary>
+            </summary>
             <p className="mb-6 mt-3 text-sm text-muted-foreground">
               Leave fields empty to use the selected plan. Overrides match the
               same route or discount target and replace that rule only.

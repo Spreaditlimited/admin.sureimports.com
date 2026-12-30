@@ -1,6 +1,4 @@
 "use client";
-
-import { DisclosureSummary } from '@/components/ui/disclosure';
 import { AdminSearchInput } from "@/components/search/AdminSearchInput";
 import {
   paymentPeriodLabels,
@@ -539,7 +537,7 @@ export default function FinancialsTable({
       {!fetching && !error && (
         <div className={styles.summaryFooter}>
           <details className={styles.calculation}>
-            <DisclosureSummary>How this total is calculated</DisclosureSummary>
+            <summary>How this total is calculated</summary>
             <div>
               <p>
                 Completed incoming payments only. Pending payments, failed or
@@ -757,7 +755,7 @@ export default function FinancialsTable({
                           <span>{row.customer.phone}</span>
                         )}
                       <details className={styles.customerDetails}>
-                        <DisclosureSummary>Customer ID</DisclosureSummary>
+                        <summary>Customer ID</summary>
                         <code>{row.customer.pidUser}</code>
                       </details>
                     </td>

@@ -11,7 +11,7 @@ test('a fresh server decision denies customer endpoints and redirects restricted
  const old=global.fetch;let calls=0;try{global.fetch=async(url,options)=>{calls++;assert.equal(new URL(url).pathname,'/api/auth/access-boundary');assert.equal(options.cache,'no-store');assert.equal(options.headers.cookie,'token=valid');return Response.json({restricted:true});};assert.equal((await proxy(request('/api/get-data/order-many'))).status,403);assert.equal((await proxy(request('/dashboard/financials'))).status,307);assert.equal((await proxy(request('/api/procurement/buying'))).headers.get('x-middleware-next'),'1');assert.equal(calls,3);}finally{global.fetch=old;}
 });
 test('reviewer/super decisions pass while network failures and malformed replies fail closed',async()=>{
- const old=global.fetch;try{global.fetch=async()=>Response.json({restricted:false});assert.equal((await proxy(request('/dashboard/financials'))).headers.get('x-middleware-next'),'1');for(const result of [()=>Promise.reject(Error('network')),async()=>new Response('',{status:401}),async()=>Response.json({})]){global.fetch=result;assert.equal((await proxy(request('/api/get-data/order-many'))).status,503);}}finally{global.fetch=old;}
+ const old=global.fetch;try{global.fetch=async()=>Response.json({restricted:false});assert.equal((await proxy(request('/dashboard/financials'))).headers.get('x-middleware-next'),'1');for(const result of [()=>Promise.reject(Error('network')),async()=>Response.json({})]){global.fetch=result;assert.equal((await proxy(request('/api/get-data/order-many'))).status,503);}}finally{global.fetch=old;}
 });
 test('protected API boundary reads current database grants and returns no identity or customer data',async()=>{
  let row={userStatus:'L2',canView:1,warehouseView:0,fundingView:0,permissionCount:1n};
@@ -20,4 +20,8 @@ test('protected API boundary reads current database grants and returns no identi
  let r=await GET(request('/api/auth/access-boundary'));assert.deepEqual(await r.json(),{restricted:true});assert.equal(r.headers.get('cache-control'),'private, no-store');
  row={...row,canView:0,permissionCount:0n};assert.deepEqual(await(await GET(request('/api/auth/access-boundary'))).json(),{restricted:true});
  row={...row,userStatus:'L1'};assert.deepEqual(await(await GET(request('/api/auth/access-boundary'))).json(),{restricted:false});row=null;assert.equal((await GET(request('/api/auth/access-boundary'))).status,401);
+});
+
+test('a stale session cannot prevent fresh login and redirects protected pages to sign-in',async()=>{
+ const old=global.fetch;try{global.fetch=()=>{throw Error('Login must authenticate itself');};assert.equal((await proxy(request('/api/auth/login'))).headers.get('x-middleware-next'),'1');global.fetch=async()=>new Response('',{status:401});const page=await proxy(request('/dashboard'));assert.equal(page.status,307);assert.equal(new URL(page.headers.get('location')).pathname,'/auth/login');assert.equal(page.cookies.get('token').value,'');assert.equal((await proxy(request('/api/auth/me'))).status,401);}finally{global.fetch=old;}
 });

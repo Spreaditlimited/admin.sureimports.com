@@ -91,9 +91,15 @@ export async function registerLegacyApprovedOrder(
     actorId,
     "LEGACY_REVIEW",
     null,
-    "Existing approved order: reviewer must confirm its purchasing history before reopening. No funds, receipts or supplier purchases have been inferred.",
+    "Existing approved order: excluded from the new purchasing workflow. Continue the original reviewer-led process. No funds, receipts or supplier purchases have been inferred.",
   );
   return number;
+}
+/** Existing cutover approvals stay on their original processing path. */
+export async function usesPurchasingWorkflow(tx: Tx, pidOrder: string) {
+  const [record] = await tx.$queryRaw<Array<{ state: string }>>
+    `SELECT state FROM procurement_purchasing WHERE pidOrder=${pidOrder}`;
+  return !!record && record.state !== "LEGACY_REVIEW";
 }
 /** Keep reservations through holds; downstream handover/closure frees a purchasing slot. */
 export async function syncPurchasingStage(
@@ -115,7 +121,7 @@ export async function syncPurchasingStage(
   const [p] = await tx.$queryRaw<
     Purchasing[]
   >`SELECT * FROM procurement_purchasing WHERE pidOrder=${pidOrder} FOR UPDATE`;
-  if (!p) return;
+  if (!p || p.state === "LEGACY_REVIEW") return;
   if (status === "cancelled") {
     if (p.state === "ACTIVE") await assertBuyerChangeAllowed(tx, pidOrder);
     await tx.$executeRaw`UPDATE procurement_purchasing SET state='CLOSED',revision=revision+1 WHERE pidOrder=${pidOrder}`;
@@ -179,6 +185,10 @@ export function purchasingStore(db: Database) {
           >`SELECT * FROM procurement_purchasing WHERE pidOrder=${pidOrder} FOR UPDATE`;
           if (!order || !p)
             throw new PurchasingError("Approved order not found.", 404);
+          if (p.state === "LEGACY_REVIEW")
+            throw new PurchasingError(
+              "This existing approval is excluded from the new purchasing workflow.",
+            );
           if (p.revision !== input.revision)
             throw new PurchasingError(
               "This order changed. Refresh before trying again.",
@@ -265,7 +275,7 @@ export function purchasingStore(db: Database) {
               );
             if (
               order.status !== "approved" ||
-              !["HANDOVER", "CLOSED", "LEGACY_REVIEW"].includes(p.state)
+              !["HANDOVER", "CLOSED"].includes(p.state)
             )
               throw new PurchasingError(
                 "Return this order to Approved before reopening purchasing.",

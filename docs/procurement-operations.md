@@ -35,7 +35,7 @@ Submitted costs notify reviewers; approved budgets notify Buyer Funding admins/s
 
 ## Local and release procedure
 
-Apply `scripts/procurement-purchasing.sql`, then `scripts/procurement-operations.sql` before deploying this code. Both are additive. Run only against the isolated preview until the owner approves the release. Source schemas, existing paid records and staff permissions must be reconciled before production migration. The release numbers older Approved orders into `LEGACY_REVIEW`, excluded from buyer queues until an explicit reviewer reopening with a reason. Existing real purchases must be entered as historical confirmed costs/funds already sent, supported by their actual records, rather than sending funds again or fabricating receipts.
+Apply `scripts/procurement-purchasing.sql`, then `scripts/procurement-operations.sql` before deploying this code. Both are additive. Run only against the isolated preview until the owner approves the release. Source schemas, existing paid records and staff permissions must be reconciled before production migration. The release numbers older Approved orders into `LEGACY_REVIEW`, permanently excluded from buyer queues, assignments, reopening and the new costing/warehouse gates. Existing approvals continue through their original reviewer-led process using manual actuals. Only approvals made after cutover use the new buyer and warehouse workflow.
 
 Tests: `node --test tests/procurement-operations.test.mjs`; `node tests/procurement-operations.database.cjs`. All database tests refuse non-local targets and restore the local exchange-rate fixture after testing. No real email or transfer is sent. Production/preview hosting deployments remain express-approval, committed Git-push only.
 

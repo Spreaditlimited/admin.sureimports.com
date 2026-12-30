@@ -236,3 +236,5 @@ test("an unavailable measurement table does not take registration or email contr
   assert(result);
   assert(queries.some((q) => q.includes("training_outbox")));
 });
+
+test('default-enabled measurement is labelled honestly and contributes its recorded campaign source',()=>{assert.equal(policy.consentLabel('DEFAULT'),'Enabled by default');assert.equal(policy.sourceSummary('DEFAULT',{utm_source:'fb',utm_medium:'paid_social'}).group,'Paid social');});

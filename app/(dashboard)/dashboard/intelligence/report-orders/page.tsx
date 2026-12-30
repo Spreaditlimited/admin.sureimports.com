@@ -1,7 +1,16 @@
-
-import { DisclosureSummary } from '@/components/ui/disclosure';
 import { AdminSearchInput } from '@/components/search/AdminSearchInput';
-import { AlertTriangle, CheckCircle2, ExternalLink, FileText, Mail, RefreshCw, Search, ShieldOff, ShoppingBag } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  ExternalLink,
+  FileText,
+  Mail,
+  RefreshCw,
+  Search,
+  ShieldOff,
+  ShoppingBag,
+} from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -235,7 +244,7 @@ export default async function ReportOrdersPage(
                 open={needsDelivery || Boolean(order.fulfillmentError)}
                 className="group overflow-hidden rounded-lg border border-border bg-card shadow-soft"
               >
-                <DisclosureSummary className="flex cursor-pointer list-none flex-col gap-4 px-5 py-4 hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between [&::-webkit-details-marker]:hidden">
+                <summary className="flex cursor-pointer list-none flex-col gap-4 px-5 py-4 hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between [&::-webkit-details-marker]:hidden">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="truncate font-bold text-foreground">
@@ -262,9 +271,11 @@ export default async function ReportOrdersPage(
                   </div>
                   <div className="flex items-center gap-3 text-xs font-bold uppercase tracking-widest text-muted-foreground">
                     {date(order.createdAt)}
-
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background transition-transform group-open:rotate-180">
+                      <ChevronDown className="h-4 w-4" />
+                    </span>
                   </div>
-                </DisclosureSummary>
+                </summary>
 
                 <div className="border-t border-border p-5 sm:p-6">
                   <div className="grid gap-6 xl:grid-cols-[1fr_360px]">

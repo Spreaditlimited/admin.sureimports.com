@@ -246,7 +246,7 @@ export function operationsStore(db: Pick<PrismaClient, "$transaction">) {
           const [purchase] = await tx.$queryRaw<
             Array<{ buyerId: string | null; state: string }>
           >`SELECT buyerId,state FROM procurement_purchasing WHERE pidOrder=${pidOrder} FOR UPDATE`;
-          if (!order || !purchase)
+          if (!order || !purchase || purchase.state === "LEGACY_REVIEW")
             throw new OperationsError("Approved order not found.", 404);
           const record = await ensureOperations(tx, pidOrder);
           await tx.$queryRaw`SELECT pidOrder FROM procurement_operations WHERE pidOrder=${pidOrder} FOR UPDATE`;

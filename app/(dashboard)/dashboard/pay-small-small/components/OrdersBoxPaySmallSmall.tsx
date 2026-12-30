@@ -1,13 +1,12 @@
 "use client";
 
-import { DisclosureIndicator } from '@/components/ui/disclosure';
 import React, { useDeferredValue, useEffect, useMemo, useState } from "react";
 import AnimateHeight from "react-animate-height";
 import Loader from "@/app/uix/Loader";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { useNavigationWithAlert } from "@/app/hooks/useNavigationWithAlert";
-import { Package } from 'lucide-react';
+import { ChevronDown, Package } from "lucide-react";
 import ServiceOrderSearch from "@/app/(dashboard)/dashboard/components/ServiceOrderSearch";
 import { matchesServiceOrderSearch } from "@/lib/serviceOrderSearch";
 
@@ -197,7 +196,7 @@ const ComponentsAccordionsBasic = () => {
             className="bg-card border border-border shadow-soft rounded-lg overflow-hidden transition-all duration-200"
           >
             {/* Accordion Header (Trigger) */}
-            <button aria-expanded={isActive}
+            <button
               type="button"
               className={`w-full flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-5 text-left transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-inset ${
                 isActive ? "bg-muted/30" : "hover:bg-muted/50"
@@ -216,9 +215,9 @@ const ComponentsAccordionsBasic = () => {
               </div>
 
               <div
-                className={`text-muted-foreground transition-transform duration-300 ${isActive ? " text-primary" : ""}`}
+                className={`text-muted-foreground transition-transform duration-300 ${isActive ? "rotate-180 text-primary" : ""}`}
               >
-                <DisclosureIndicator expanded={isActive} />
+                <ChevronDown className="w-5 h-5" />
               </div>
             </button>
 

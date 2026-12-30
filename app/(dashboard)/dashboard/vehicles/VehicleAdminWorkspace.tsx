@@ -1,6 +1,4 @@
 "use client";
-
-import { DisclosureSummary } from '@/components/ui/disclosure';
 import { Badge } from "@/components/ui/badge";
 import VehicleGalleryEditor, { VehiclePhoto } from "./VehicleGalleryEditor";
 import CommerceEditor from "../store/content/CommerceEditor";
@@ -478,9 +476,9 @@ export default function VehicleAdminWorkspace() {
             action={action}
           />
           <details className="va-panel">
-            <DisclosureSummary className="cursor-pointer font-semibold">
+            <summary className="cursor-pointer font-semibold">
               Catalogue import
-            </DisclosureSummary>
+            </summary>
             <p>Import missing supplied models and their reference galleries.</p>
             <button
               type="button"
@@ -494,9 +492,9 @@ export default function VehicleAdminWorkspace() {
             </button>
           </details>
           <details className="va-panel">
-            <DisclosureSummary className="cursor-pointer text-lg font-semibold">
+            <summary className="cursor-pointer text-lg font-semibold">
               Shared storefront copy & FAQs
-            </DisclosureSummary>
+            </summary>
             <div className="mt-6">
               <CommerceEditor scope="cars" embedded />
             </div>
@@ -790,9 +788,9 @@ export default function VehicleAdminWorkspace() {
                     />
                   </label>
                   <details className="rounded-lg border border-border p-4">
-                    <DisclosureSummary className="cursor-pointer font-semibold">
+                    <summary className="cursor-pointer font-semibold">
                       Product videos ({edit.youtubeUrls.length})
-                    </DisclosureSummary>
+                    </summary>
                     <label>
                       YouTube or Cloudinary MP4 links · one per line
                       <textarea
@@ -831,10 +829,10 @@ export default function VehicleAdminWorkspace() {
                   className="vehicle-configurations"
                   open={originalSlug === null}
                 >
-                  <DisclosureSummary className="cursor-pointer rounded-lg border border-border p-4 font-semibold">
+                  <summary className="cursor-pointer rounded-lg border border-border p-4 font-semibold">
                     Configurations & supplier specifications (
                     {edit.variants.length})
-                  </DisclosureSummary>
+                  </summary>
 
                   {edit.variants.map((input, i) => {
                     const v = vehicleShippingVariant(input, edit.powertrain);
@@ -1015,9 +1013,9 @@ export default function VehicleAdminWorkspace() {
                           </label>
                         </div>
                         <details className="rounded-lg border border-border p-4">
-                          <DisclosureSummary className="cursor-pointer font-semibold">
+                          <summary className="cursor-pointer font-semibold">
                             Configuration pricing
-                          </DisclosureSummary>
+                          </summary>
                           <p className="text-sm text-muted-foreground">
                             Use the shared vehicle rates, or set the agreed
                             rates for this configuration. Existing order
@@ -1136,9 +1134,9 @@ export default function VehicleAdminWorkspace() {
                           )}
                         </details>
                         <details className="rounded-lg border border-border p-4">
-                          <DisclosureSummary className="cursor-pointer font-semibold">
+                          <summary className="cursor-pointer font-semibold">
                             Optional extras ({v.optionals?.length || 0})
-                          </DisclosureSummary>
+                          </summary>
                           <p className="text-sm text-muted-foreground">
                             Add extras available for this configuration.
                             Customers choose them individually; nothing is
@@ -1637,9 +1635,9 @@ export default function VehicleAdminWorkspace() {
                                     </>
                                   ) : (
                                     <details>
-                                      <DisclosureSummary>
+                                      <summary>
                                         Correct a reversed bank credit
-                                      </DisclosureSummary>
+                                      </summary>
                                       <label>
                                         Reason for reversal
                                         <textarea

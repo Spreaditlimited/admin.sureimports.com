@@ -1,10 +1,23 @@
 "use client"
 
-import { DisclosureIndicator } from '@/components/ui/disclosure';
 import { shippingTimeline } from '@/lib/shippingPresentation';
 import { Fragment, useState } from "react"
 import { toast } from "sonner"
-import { Globe, Truck, Trash2, Hash, Banknote, Ruler, PackageOpen, MapPin, Pencil, Check, X } from 'lucide-react';
+import {
+  Globe,
+  ChevronDown,
+  ChevronRight,
+  Truck,
+  Trash2,
+  Hash,
+  Banknote,
+  Ruler,
+  PackageOpen,
+  MapPin,
+  Pencil,
+  Check,
+  X
+} from "lucide-react"
 import { formatShippingPlanDisplay } from "@/lib/formatShippingPlan"
 
 type ShippingPlan = {
@@ -91,7 +104,7 @@ export function CountryTable({ countries }: { countries: Country[] }) {
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex justify-end">
-                         {<DisclosureIndicator expanded={isExpanded} />}
+                         {isExpanded ? <ChevronDown className="w-4 h-4 text-primary" /> : <ChevronRight className="w-4 h-4 text-muted-foreground" />}
                       </div>
                     </td>
                   </tr>

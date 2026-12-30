@@ -34,7 +34,7 @@ function load(file) {
   );
   return result;
 }
-const { purchasingStore, registerApprovedOrder, registerLegacyApprovedOrder, syncPurchasingStage } = load(
+const { purchasingStore, registerApprovedOrder, registerLegacyApprovedOrder, syncPurchasingStage, usesPurchasingWorkflow } = load(
     "lib/procurement/purchasing-store.ts",
   ),
   { releaseBuyerAssignments } = load("lib/procurement/revoke-buyer.ts");
@@ -263,16 +263,17 @@ async function cleanup() {
     await tx.$queryRaw`SELECT pidOrder FROM orders WHERE pidOrder=${legacy} FOR UPDATE`;
     return registerLegacyApprovedOrder(tx,legacy,reviewer);
   });
-  await assert.rejects(()=>act(legacy,other), /already claimed/);
-  await assert.rejects(()=>act(legacy,reviewer,'assign',{buyerId:other}), /Reopen/);
-  await assert.rejects(()=>act(legacy,reviewer,'reopen'), /reason/);
-  await act(legacy,reviewer,'reopen',{note:'Verified local legacy fixture is not purchased or funded.'});
-  await act(legacy,other);
+  assert.equal(await db.$transaction(tx=>usesPurchasingWorkflow(tx,legacy)),false);
+  assert.equal(await db.$transaction(tx=>usesPurchasingWorkflow(tx,ids[1])),true);
+  await assert.rejects(()=>act(legacy,other), /excluded/);
+  await assert.rejects(()=>act(legacy,reviewer,'assign',{buyerId:other}), /excluded/);
+  await assert.rejects(()=>act(legacy,reviewer,'reopen',{note:'Do not import existing approvals.'}), /excluded/);
+  await db.$transaction(tx=>syncPurchasingStage(tx,legacy,'pay-for-shipping',reviewer));
   const [reopened] = await db.$queryRaw`SELECT orderNumber,state FROM procurement_purchasing WHERE pidOrder=${legacy}`;
   assert.equal(reopened.orderNumber,legacyNumber);
-  assert.equal(reopened.state,'ACTIVE');
+  assert.equal(reopened.state,'LEGACY_REVIEW');
   assert.equal((await db.$queryRaw`SELECT COUNT(*) n FROM procurement_buyer_emails WHERE pidOrder=${legacy}`)[0].n,0n);
-  console.log('PASS LEGACY: imported approvals remain unavailable to Buyers; only explicit Reviewer reopening with a reason enables a claim, preserving the number and sending no backfill emails.');
+  console.log('PASS LEGACY: imported approvals remain unavailable to Buyers; Reviewer reopening is rejected and the original shipping path is retained, preserving the number and sending no backfill emails.');
   await cleanup();
   // Counter is deliberately NOT reset: even test numbers are not recycled.
 })()

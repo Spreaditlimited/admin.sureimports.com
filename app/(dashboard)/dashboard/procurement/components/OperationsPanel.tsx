@@ -1,6 +1,5 @@
 "use client";
 
-import { DisclosureSummary } from '@/components/ui/disclosure';
 import {
   useCallback,
   useEffect,
@@ -711,10 +710,10 @@ export default function OperationsPanel({
                       key={b.version}
                       className="rounded-lg border border-border p-3"
                     >
-                      <DisclosureSummary className="cursor-pointer text-sm font-medium">
+                      <summary className="cursor-pointer text-sm font-medium">
                         Version {b.version} · {rmb(b.totalRmb)} · US$1 = RMB{" "}
                         {b.cnyPerUsd}
-                      </DisclosureSummary>
+                      </summary>
                       <div className="mt-3 space-y-2 text-xs text-muted-foreground">
                         <p>
                           Submitted{" "}
@@ -1078,12 +1077,12 @@ export default function OperationsPanel({
                   open={!Object.keys(s.receipts).length}
                   className="rounded-xl border border-border"
                 >
-                  <DisclosureSummary className="cursor-pointer p-4 text-sm font-semibold">
+                  <summary className="cursor-pointer p-4 text-sm font-semibold">
                     {s.supplier} · {s.courier} {s.tracking} ·{" "}
                     {Object.keys(s.receipts).length
                       ? "Receipt recorded"
                       : "Receive and check"}
-                  </DisclosureSummary>
+                  </summary>
                   <form
                     className="space-y-4 p-4"
                     onSubmit={(e) => {

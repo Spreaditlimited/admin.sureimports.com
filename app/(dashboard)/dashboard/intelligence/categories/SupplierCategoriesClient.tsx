@@ -1,8 +1,15 @@
 'use client';
 
-import { DisclosureIndicator } from '@/components/ui/disclosure';
 import { useEffect, useMemo, useState } from 'react';
-import { ExternalLink, Layers3, Loader2, RefreshCw, Wand2 } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronRight,
+  ExternalLink,
+  Layers3,
+  Loader2,
+  RefreshCw,
+  Wand2,
+} from 'lucide-react';
 import { toast } from 'sonner';
 
 type Supplier = {
@@ -164,14 +171,14 @@ function CategoryCard({
 }) {
   return (
     <article className="overflow-hidden rounded-xl border border-border bg-card shadow-soft">
-      <button aria-expanded={expanded}
+      <button
         type="button"
         onClick={onToggle}
         className="flex w-full flex-col gap-4 p-5 text-left transition hover:bg-muted/30 lg:flex-row lg:items-center lg:justify-between"
       >
         <div className="flex min-w-0 gap-3">
           <div className="mt-1 text-muted-foreground">
-            {<DisclosureIndicator expanded={expanded} />}
+            {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
           </div>
           <div className="min-w-0">
             <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-primary">

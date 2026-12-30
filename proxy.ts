@@ -6,7 +6,10 @@ const boundaryPath = "/api/auth/access-boundary";
 export async function proxy(request: NextRequest) {
   // This endpoint authenticates its own caller and returns only a restriction
   // decision. Excluding it here prevents recursive proxy requests.
-  if (request.nextUrl.pathname === boundaryPath) return NextResponse.next();
+  if (
+    request.nextUrl.pathname === boundaryPath ||
+    request.nextUrl.pathname === "/api/auth/login"
+  ) return NextResponse.next();
   const token = request.cookies.get("token")?.value;
   if (!token) return NextResponse.next();
   const payload = verifyToken(token) as { pidUser?: string } | null;
@@ -27,6 +30,19 @@ export async function proxy(request: NextRequest) {
       signal: AbortSignal.timeout(10000),
       redirect: "error",
     });
+    if (response.status === 401) {
+      const expired = request.nextUrl.pathname.startsWith("/dashboard")
+        ? NextResponse.redirect(new URL("/auth/login", request.url))
+        : NextResponse.json({ message: "Please sign in again." }, { status: 401 });
+      expired.cookies.set("token", "", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict",
+        path: "/",
+        expires: new Date(0),
+      });
+      return expired;
+    }
     if (!response.ok)
       throw new Error(`Boundary check returned ${response.status}`);
     const decision = await response.json();
