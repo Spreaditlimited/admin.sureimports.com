@@ -247,6 +247,7 @@ const financials: MenuItem[] = [
 ];
 
 const marketing: MenuItem[] = [
+  { title: "Website FAQs", icon: MessageCircle, path: "/dashboard/website-faqs", serviceKey: "website_faqs" },
   {
     title: "WhatsApp Performance",
     icon: BarChart3,

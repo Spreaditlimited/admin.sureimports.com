@@ -3286,3 +3286,14 @@ model partner_service_jobs {
  @@index([pidUser,createdAt],map:"partner_service_customer")
  @@index([accountId,createdAt],map:"partner_service_account")
 }
+
+model website_faq_content {
+  id Int @id
+  draftJson String @db.LongText
+  publishedJson String? @db.LongText
+  revision Int @default(0) @db.UnsignedInt
+  publishedAt DateTime? @db.DateTime(3)
+  updatedBy String? @db.VarChar(191)
+  createdAt DateTime @default(now()) @db.DateTime(3)
+  updatedAt DateTime @default(now()) @db.DateTime(3)
+}

@@ -30,7 +30,7 @@ export function activityModule(route: string): ActivityModule {
   if (/customer|partner/.test(route)) return "customers";
   if (/marketing|social/.test(route)) return "marketing";
   if (/support/.test(route)) return "support";
-  if (/blog|post|video|intelligence/.test(route)) return "content";
+  if (/blog|post|video|intelligence|website-faqs/.test(route)) return "content";
   if (
     /admin|settings|exchange|charge|company|auth|dashboard-features/.test(route)
   )
@@ -102,6 +102,7 @@ export function outcomeFor(status: number, body: unknown) {
 }
 export function activityLabel(route: string, method: string) {
   const clearLabels: Record<string, string> = {
+    "/api/website-faqs": "Update website FAQs",
     "/api/procurement/assistance/expire":
       "Expire procurement assistance requests",
     "/api/crud/store/create": "Add shop product",
