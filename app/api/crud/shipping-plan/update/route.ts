@@ -24,7 +24,7 @@ async function refreshUnpaidProcurementOrdersForPlan(pidShippingPlan: string, sh
   });
 
   const exYuanToDollar = toNumber(exRate?.exYuanToDollar, 7.5);
-  const serviceCharge = toNumber(exRate?.service_charge, 15);
+  const serviceCharge = toNumber(exRate?.service_charge, 10);
   const vat = toNumber(exRate?.vat, 7);
 
   const orders = await prisma.orders.findMany({

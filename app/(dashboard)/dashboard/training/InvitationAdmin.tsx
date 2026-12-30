@@ -1,3 +1,5 @@
+
+import { DisclosureSummary } from '@/components/ui/disclosure';
 import { prisma } from "@/lib/prisma";
 import { adminButtons as buttons } from "@/lib/ui/admin-buttons";
 import TrainingForm from "./TrainingForm";
@@ -28,8 +30,8 @@ export default async function InvitationAdmin({
           <h2 className="text-lg font-semibold">Invitations & recognition</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
             Credit follows explicit email confirmation. Ten confirmed
-            invitations unlock a personal first-order reward: 10% purchasing fee
-            instead of 15%. Pausing stops new attribution, sharing and code
+            invitations unlock a personal first-order reward: 7.5% purchasing fee
+            instead of 10% (25% off the purchasing fee). Pausing stops new attribution, sharing and code
             applications; existing commitments remain saved.
           </p>
         </div>
@@ -95,9 +97,9 @@ export default async function InvitationAdmin({
         )}
       </div>
       <details>
-        <summary className="cursor-pointer text-sm font-medium">
+        <DisclosureSummary className="cursor-pointer text-sm font-medium">
           Recognition visibility · leading 20 inviters
-        </summary>
+        </DisclosureSummary>
         <p className="mt-3 text-xs text-muted-foreground">
           Hiding a profile removes it from the public board and stops new
           invitations through its link. It does not erase earned credit. A

@@ -1,5 +1,7 @@
 {
   "crons": [
+    {"path":"/api/cron/procurement-operations","schedule":"*/5 * * * *"},
+    {"path":"/api/cron/procurement-buyer-emails","schedule":"*/5 * * * *"},
     {
       "path": "/api/cron/cleanup-saved-orders",
       "schedule": "0 3 * * *"

@@ -1,3 +1,4 @@
+import { syncPurchasingStage } from './purchasing-store';
 import { createHash, randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -200,6 +201,7 @@ export async function cancelProcurement(
       throw new CancellationError(
         "The order changed. Refresh before trying again.",
       );
+    await syncPurchasingStage(tx,pidOrder,'cancelled',actor.pidUser);
     const refundIds: string[] = [];
     for (const amount of quote.amounts) {
       const pidRefund = `CANCEL${createHash("sha256")

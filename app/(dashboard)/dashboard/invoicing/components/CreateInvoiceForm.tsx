@@ -1,4 +1,6 @@
 "use client";
+
+import { DisclosureSummary, DisclosureIndicator } from '@/components/ui/disclosure';
 import {shippingLine,type PartnerShippingBasis} from "@/lib/partner-core/shipping-invoice-policy";
 import InvoiceProductPicker, {
   type InvoiceShopProduct,
@@ -886,7 +888,7 @@ export default function CreateInvoiceForm({
                 onClick={() => setShowProductPicker((value) => !value)}
                 aria-expanded={showProductPicker}
               >
-                <Plus size={16} className="mr-2" />
+                <DisclosureIndicator expanded={showProductPicker} className="mr-2" />
                 Add shop product
               </button>
             )}
@@ -1048,12 +1050,12 @@ export default function CreateInvoiceForm({
               </label>
             </div>
             <details className="rounded-lg border border-border">
-              <summary className="cursor-pointer px-4 py-3 text-sm font-medium">
+              <DisclosureSummary className="cursor-pointer px-4 py-3 text-sm font-medium">
                 Invoice header & payment instructions{" "}
                 <span className="ml-1 text-xs font-normal text-muted-foreground">
                   Optional
                 </span>
-              </summary>
+              </DisclosureSummary>
               <div className="grid gap-5 border-t border-border p-4 sm:grid-cols-2">
                 <label className="block space-y-2 text-sm">
                   <span className="font-medium">Invoice header</span>

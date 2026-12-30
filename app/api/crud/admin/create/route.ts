@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
 import { ALL_SERVICE_KEYS } from '@/lib/accessControl';
+import { validProcurementServices } from '@/lib/procurement/buyer-policy';
 import { ADMIN_SERVICE_KEY, requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 
 const SERVICE_KEYS = new Set<string>(ALL_SERVICE_KEYS);
@@ -35,6 +36,8 @@ const SERVICE_KEYS = new Set<string>(ALL_SERVICE_KEYS);
       serviceKeys = [];
     }
   }
+
+  if (!validProcurementServices(serviceKeys)) return NextResponse.json({message:'Assign Buyer or Warehouse Manager on its own. Reviewer and other services include customer information.'},{status:400});
 
   const existingUser = await prisma.admin.findUnique({ where: { userEmail: email } });
   if (existingUser) {

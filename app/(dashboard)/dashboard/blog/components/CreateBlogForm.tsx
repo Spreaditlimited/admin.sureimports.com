@@ -1,36 +1,10 @@
 "use client";
 
+import { DisclosureIndicator } from '@/components/ui/disclosure';
 import { useState, useCallback, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import {
-  PlusCircle,
-  Save,
-  Eye,
-  EyeOff,
-  FileText,
-  User,
-  Video,
-  Image as ImageIcon,
-  Settings,
-  ChevronDown,
-  ChevronUp,
-  Search,
-  Globe,
-  Tag,
-  Link2,
-  Share2,
-  CheckCircle2,
-  AlertCircle,
-  Info,
-  FolderOpen,
-  Star,
-  RefreshCw,
-  LayoutDashboard,
-  ShieldCheck,
-  MousePointer2,
-  CloudUpload,
-} from "lucide-react";
+import { PlusCircle, Save, Eye, EyeOff, FileText, User, Video, Image as ImageIcon, Settings, Search, Globe, Tag, Link2, Share2, CheckCircle2, AlertCircle, Info, FolderOpen, Star, RefreshCw, LayoutDashboard, ShieldCheck, MousePointer2, CloudUpload } from 'lucide-react';
 import ImageBox from "@/componentsx/ImageBox";
 import dynamic from "next/dynamic";
 import BlogTagsField, { parseArticleTags } from "./BlogTagsField";
@@ -540,7 +514,7 @@ const CreateBlogForm = () => {
 
           {/* ADVANCED MEDIA */}
           <div className="bg-card border border-border rounded-xl shadow-soft overflow-hidden">
-            <button
+            <button aria-expanded={showAdvancedOptions}
               type="button"
               onClick={() => setShowAdvancedOptions(!showAdvancedOptions)}
               className="w-full px-6 py-4 flex items-center justify-between hover:bg-muted/30 transition-colors"
@@ -548,11 +522,7 @@ const CreateBlogForm = () => {
               <span className="text-[10px] font-bold uppercase tracking-widest">
                 Media Extensions
               </span>
-              {showAdvancedOptions ? (
-                <ChevronUp className="w-3.5 h-3.5" />
-              ) : (
-                <ChevronDown className="w-3.5 h-3.5" />
-              )}
+              {<DisclosureIndicator expanded={showAdvancedOptions} />}
             </button>
             {showAdvancedOptions && (
               <div className="p-6 pt-0 space-y-4 animate-in slide-in-from-top-2">
@@ -576,7 +546,7 @@ const CreateBlogForm = () => {
         {/* 2. SEARCH ENGINE LEDGER (SEO) */}
         <div className="lg:col-span-12">
           <div className="bg-card border border-border rounded-xl shadow-soft overflow-hidden">
-            <button
+            <button aria-expanded={showSeoSection}
               type="button"
               onClick={() => setShowSeoSection(!showSeoSection)}
               className="w-full px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between hover:bg-muted/30 transition-colors"
@@ -596,11 +566,7 @@ const CreateBlogForm = () => {
                   Optimization Index: {seoScore.score}/100
                 </div>
               </div>
-              {showSeoSection ? (
-                <ChevronUp className="w-4 h-4" />
-              ) : (
-                <ChevronDown className="w-4 h-4" />
-              )}
+              {<DisclosureIndicator expanded={showSeoSection} />}
             </button>
 
             {showSeoSection && (

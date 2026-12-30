@@ -56,6 +56,8 @@ async function hasServiceAccess(
   if (isSuperAdmin(admin.userStatus)) return true;
 
   try {
+    const restricted = await prisma.admin_permissions.findFirst({where:{pidUser:admin.pidUser,serviceKey:{in:['procurement_buying','procurement_warehouse']},canView:true},select:{serviceKey:true}});
+    if (restricted && serviceKey !== restricted.serviceKey) return false;
     const permission = await (prisma as any).admin_permissions?.findFirst({
       where: {
         pidUser: admin.pidUser,

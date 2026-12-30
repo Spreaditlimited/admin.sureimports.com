@@ -1,3 +1,4 @@
+import { releaseBuyerAssignments } from '@/lib/procurement/revoke-buyer';
 import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -10,8 +11,11 @@ import { ADMIN_SERVICE_KEY, requireAdminServiceAccess } from '@/app/api/_lib/adm
   const pidUser = request.nextUrl.searchParams.get('pidUser') as string;
 
   try {
-    await prisma.admin.delete({
-      where: { pidUser },
+    await prisma.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT pidUser FROM admin WHERE pidUser=${pidUser} FOR UPDATE`;
+      const buyer=await tx.admin_permissions.findUnique({where:{pidUser_serviceKey:{pidUser,serviceKey:'procurement_buying'}}});
+      if(buyer?.canView) await releaseBuyerAssignments(tx,pidUser,access.admin.pidUser);
+      await tx.admin.delete({where:{pidUser}});
     });
 
     return NextResponse.json(

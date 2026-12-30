@@ -1,9 +1,12 @@
+import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 // app/api/orders/total/route.ts
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma'; // Assuming you have Prisma setup in `lib/prisma.ts`
 
 
 export async function GET(request: NextRequest) {
+  const access=await requireAdminServiceAccess('procurement','view');
+  if(!access.ok) return access.response;
 
   const pidUser = request.nextUrl.searchParams.get('pidUser');
   const limit = request.nextUrl.searchParams.get('limit');

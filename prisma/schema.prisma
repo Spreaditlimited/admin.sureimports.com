@@ -3297,3 +3297,90 @@ model website_faq_content {
   createdAt DateTime @default(now()) @db.DateTime(3)
   updatedAt DateTime @default(now()) @db.DateTime(3)
 }
+
+model procurement_order_counter {
+ id Int @id
+ nextNumber Int
+}
+model procurement_purchasing {
+ pidOrder String @id @db.VarChar(191)
+ orderNumber Int @unique
+ approvedAt DateTime @default(now()) @db.DateTime(3)
+ buyerId String? @db.VarChar(191)
+ claimedAt DateTime? @db.DateTime(3)
+ handedOverAt DateTime? @db.DateTime(3)
+ state String @default("OPEN") @db.VarChar(24)
+ revision Int @default(0)
+ @@index([buyerId,state],map:"procurement_buyer_active")
+ @@index([state,orderNumber],map:"procurement_purchasing_queue")
+}
+model procurement_purchasing_events {
+ id String @id @db.VarChar(36)
+ pidOrder String @db.VarChar(191)
+ actorId String @db.VarChar(191)
+ kind String @db.VarChar(32)
+ buyerId String? @db.VarChar(191)
+ note String? @db.Text
+ createdAt DateTime @default(now()) @db.DateTime(3)
+ @@index([pidOrder,createdAt,id],map:"procurement_purchasing_history")
+}
+model procurement_buyer_emails {
+ id String @id @db.VarChar(64)
+ pidOrder String @db.VarChar(191)
+ buyerId String @db.VarChar(191)
+ status String @default("PENDING") @db.VarChar(24)
+ attempts Int @default(0)
+ availableAt DateTime @default(now()) @db.DateTime(3)
+ claimedAt DateTime? @db.DateTime(3)
+ sentAt DateTime? @db.DateTime(3)
+ @@unique([pidOrder,buyerId],map:"procurement_buyer_notice_once")
+ @@index([status,availableAt],map:"procurement_buyer_email_queue")
+}
+
+model procurement_operations {
+ pidOrder String @id @db.VarChar(191)
+ revision Int @default(0)
+ budgetState String @default("DRAFT") @db.VarChar(24)
+ fundingState String @default("AWAITING_BUDGET") @db.VarChar(24)
+ warehouseState String @default("AWAITING_GOODS") @db.VarChar(24)
+ data Json
+ updatedAt DateTime @default(now()) @db.DateTime(3)
+ @@index([budgetState,fundingState,warehouseState],map:"procurement_operations_queue")
+}
+model procurement_operation_events {
+ id String @id @db.VarChar(36)
+ pidOrder String @db.VarChar(191)
+ revision Int
+ actorId String @db.VarChar(191)
+ action String @db.VarChar(40)
+ payload Json
+ createdAt DateTime @default(now()) @db.DateTime(3)
+ @@unique([pidOrder,revision],map:"procurement_operation_revision")
+ @@index([pidOrder,createdAt,id],map:"procurement_operation_history")
+}
+model procurement_buyer_funding {
+ id String @id @db.VarChar(36)
+ pidOrder String @db.VarChar(191)
+ buyerId String @db.VarChar(191)
+ budgetVersion Int
+ kind String @db.VarChar(16)
+ amountRmb Decimal @db.Decimal(14,2)
+ reference String @db.VarChar(160)
+ referenceKey String @db.Char(64)
+ recordedBy String @db.VarChar(191)
+ createdAt DateTime @default(now()) @db.DateTime(3)
+ @@unique([pidOrder,referenceKey],map:"procurement_funding_reference")
+ @@index([pidOrder,createdAt],map:"procurement_funding_order")
+}
+model procurement_operations_emails {
+ id String @id @db.Char(64)
+ pidOrder String @db.VarChar(191)
+ recipientId String @db.VarChar(191)
+ kind String @db.VarChar(32)
+ status String @default("PENDING") @db.VarChar(24)
+ attempts Int @default(0)
+ availableAt DateTime @default(now()) @db.DateTime(3)
+ claimedAt DateTime? @db.DateTime(3)
+ sentAt DateTime? @db.DateTime(3)
+ @@index([status,availableAt],map:"procurement_operations_email_queue")
+}

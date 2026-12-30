@@ -1,3 +1,5 @@
+import { procurementTrainingReward } from './trainingReward';
+import { purchasingFeePercent } from './feePolicy';
 import { orderDeviceRates, deviceShippingBreakdown } from './deviceShipping';
 import { getDeviceShippingSettings } from './deviceShippingSettings';
 import { prisma } from '@/lib/prisma';
@@ -114,9 +116,15 @@ export async function getProcurementOrderLifecycle(pidOrder: string) {
   );
   const dynamicEstimatedShippingCostUsd =
     domesticShippingCostUsd + dynamicInternationalShippingCostUsd;
-  const serviceChargePercent = useLatestEstimate
-    ? finite(financial.service_charge, 15)
-    : finite(order.serviceCharge, finite(financial.service_charge, 15));
+  const invitationReward = useLatestEstimate
+    ? await procurementTrainingReward(pidOrder, order.pidUser)
+    : null;
+  const serviceChargePercent = purchasingFeePercent({
+    editable: useLatestEstimate,
+    configured: financial.service_charge,
+    snapshot: order.serviceCharge,
+    invitationReward: invitationReward?.discounted,
+  });
   const configuredVat = destinationVatPercent(
     country?.countryName || '',
     financial.vat,

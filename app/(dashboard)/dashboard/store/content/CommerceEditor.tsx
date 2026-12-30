@@ -1,4 +1,6 @@
 'use client';
+
+import { DisclosureSummary } from '@/components/ui/disclosure';
 import './commerce-editor.css';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -626,9 +628,9 @@ export default function CommerceEditor({
                 />
               </section>
               <details data-si-card="" className="p-5 sm:p-6">
-                <summary className="cursor-pointer text-lg font-semibold">
+                <DisclosureSummary className="cursor-pointer text-lg font-semibold">
                   Revision history
-                </summary>
+                </DisclosureSummary>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Restore creates a new draft for review. It does not publish an
                   old revision automatically.

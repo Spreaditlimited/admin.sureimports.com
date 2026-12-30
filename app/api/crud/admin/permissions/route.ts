@@ -1,7 +1,9 @@
+import { releaseBuyerAssignments } from '@/lib/procurement/revoke-buyer';
 import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { ALL_SERVICE_KEYS } from '@/lib/accessControl';
+import { validProcurementServices } from '@/lib/procurement/buyer-policy';
 import { ADMIN_SERVICE_KEY, requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 
 const SERVICE_KEYS = new Set<string>(ALL_SERVICE_KEYS);
@@ -83,8 +85,13 @@ export async function GET(request: NextRequest) {
       (key: unknown): key is string => typeof key === 'string' && SERVICE_KEYS.has(key)
     );
 
+  if (!validProcurementServices(serviceKeys)) return NextResponse.json({message:'Assign Buyer or Warehouse Manager on its own. Reviewer and other services include customer information.'},{status:400});
+
     const now = new Date();
     await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pidUser FROM admin WHERE pidUser=${pidUser} FOR UPDATE`;
+      const previousBuyer=await tx.admin_permissions.findUnique({where:{pidUser_serviceKey:{pidUser,serviceKey:'procurement_buying'}}});
+      if(previousBuyer?.canView && !serviceKeys.includes('procurement_buying')) await releaseBuyerAssignments(tx,pidUser,access.admin.pidUser);
       await tx.admin_permissions.deleteMany({ where: { pidUser } });
 
       if (serviceKeys.length > 0) {

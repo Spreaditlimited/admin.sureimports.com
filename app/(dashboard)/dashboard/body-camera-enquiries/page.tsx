@@ -1,20 +1,8 @@
+
+import { DisclosureSummary } from '@/components/ui/disclosure';
 import { AdminSearchInput, AdminSearchButton } from '@/components/search/AdminSearchInput';
 import { Prisma } from '@prisma/client';
-import {
-  Building2,
-  CalendarDays,
-  Camera,
-  CheckCircle2,
-  ChevronDown,
-  Clock3,
-  Globe2,
-  Mail,
-  MessageCircle,
-  RadioTower,
-  Search,
-  UserRound,
-  UsersRound,
-} from 'lucide-react';
+import { Building2, CalendarDays, Camera, CheckCircle2, Clock3, Globe2, Mail, MessageCircle, RadioTower, Search, UserRound, UsersRound } from 'lucide-react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
@@ -284,7 +272,7 @@ export default async function BodyCameraEnquiriesPage(
                 open={openByDefault}
                 className="group overflow-hidden rounded-lg border border-border bg-card shadow-sm"
               >
-                <summary className="flex cursor-pointer list-none flex-col gap-4 px-5 py-4 transition hover:bg-muted/40 marker:hidden lg:flex-row lg:items-center lg:justify-between">
+                <DisclosureSummary className="flex cursor-pointer list-none flex-col gap-4 px-5 py-4 transition hover:bg-muted/40 marker:hidden lg:flex-row lg:items-center lg:justify-between">
                   <div className="flex min-w-0 items-start gap-4">
                     <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-muted/50">
                       <Camera className="h-4 w-4 text-muted-foreground" />
@@ -341,11 +329,9 @@ export default async function BodyCameraEnquiriesPage(
                       <span className="group-open:hidden">Open</span>
                       <span className="hidden group-open:inline">Close</span>
                     </span>
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-transform group-open:rotate-180">
-                      <ChevronDown className="h-4 w-4" />
-                    </span>
+
                   </div>
-                </summary>
+                </DisclosureSummary>
 
                 <div className="border-t border-border p-5 sm:p-6">
                   <div className="mb-6 flex flex-wrap items-start justify-between gap-4">

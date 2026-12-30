@@ -5,13 +5,14 @@ import { useRouter } from 'next/navigation';
 import { useNavigationWithAlert } from '@/app/hooks/useNavigationWithAlert';
 import { toast } from 'sonner';
 import { ADMIN_SERVICE_OPTIONS } from '@/lib/accessControl';
-import { 
-  ShieldCheck, 
-  User, 
-  Lock, 
-  Key, 
-  CheckCircle2, 
-  RefreshCw, 
+import { toggleProcurementService } from '@/lib/procurement/buyer-policy';
+import {
+  ShieldCheck,
+  User,
+  Lock,
+  Key,
+  CheckCircle2,
+  RefreshCw,
   ShieldAlert,
   Contact,
   Fingerprint
@@ -39,11 +40,7 @@ const Page = () => {
     const [selectedServices, setSelectedServices] = useState<string[]>([]);
 
     const toggleService = (serviceKey: string) => {
-      setSelectedServices((current) =>
-        current.includes(serviceKey)
-          ? current.filter((item) => item !== serviceKey)
-          : [...current, serviceKey]
-      );
+      setSelectedServices(current => toggleProcurementService(current,serviceKey));
     };
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -83,7 +80,7 @@ const Page = () => {
 
     return (
         <form onSubmit={handleSubmit} className="space-y-8 pb-20">
-            
+
             {/* SECTION 1: IDENTITY */}
             <div className="bg-card border border-border rounded-xl shadow-soft overflow-hidden">
                 <div className="px-6 py-4 border-b border-border bg-muted/20">
@@ -103,7 +100,7 @@ const Page = () => {
                             className="w-full px-4 py-2.5 text-sm border border-input rounded-md bg-background text-foreground focus:ring-2 focus:ring-ring transition-all"
                         />
                     </div>
-                    
+
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-1.5">
                             <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">First Name *</label>
@@ -207,7 +204,7 @@ const Page = () => {
                     </h3>
                 </div>
                 <div className="p-6">
-<p className="mb-4 text-sm text-muted-foreground">Selected features allow viewing and managing that area. Deliveries is assigned separately from Shipping Only. Linked orders also require their service access; Deliveries management access includes approving courier charges. Dashboard & Payments can also approve charges for orders they can manage. Refunds must be selected separately from Payout Requests. Partner management (applications, wallets and country policies) and Marketing are reserved for super admins.</p>
+<p className="mb-4 text-sm text-muted-foreground">Reviewer gives full procurement lifecycle and customer access. Buyer gives approved purchasing orders only, with a five-order limit and no customer contact details. Buyer and Warehouse Manager are each assigned on their own. Warehouse Manager checks receipts and packed measurements; Buyer Funding separately allows recording RMB funds sent or returned. Other selected features allow viewing and managing that area. Deliveries is assigned separately from Shipping Only. Linked orders also require their service access; Deliveries management access includes approving courier charges. Dashboard & Payments can also approve charges for orders they can manage. Refunds must be selected separately from Payout Requests. Partner management (applications, wallets and country policies) and Marketing are reserved for super admins.</p>
                     <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-4 rounded-lg border border-dashed border-border transition-opacity ${authorizationLevel === 'L1' ? 'opacity-40 pointer-events-none' : 'opacity-100'}`}>
                         {SERVICE_OPTIONS.map((service) => (
                             <label key={service.key} className="flex items-center gap-3 p-3 bg-muted/30 border border-border rounded-md hover:bg-muted transition-colors cursor-pointer group">

@@ -3,6 +3,8 @@ import {
   destinationLabel,
   shippingMethodLabel,
 } from "@/lib/shippingPresentation";
+import PurchasingPanel from "./PurchasingPanel";
+import ClaimBadge from "./ClaimBadge";
 import OrderAdjustmentPanel from "@/components/OrderAdjustmentPanel";
 
 import React, { useDeferredValue, useEffect, useRef, useState } from "react";
@@ -28,6 +30,8 @@ import { buildWhatsAppUrl, normalizeWhatsAppNumber } from "@/lib/whatsapp";
 import TableProcurementProducts from "./TableProcurementProducts";
 
 interface Order {
+  orderNumber?: number | null;
+  purchasing?: { buyerName: string | null; state: string } | null;
   id: number;
   pidOrder: string;
   pidUser: string;
@@ -82,7 +86,7 @@ function whatsappContacts(order: Order): WhatsAppContact[] {
   const country = [order.user.userCountry, order.user.country]
     .filter(Boolean)
     .join(" ");
-  const message = `Hello ${customerName(order.user)}, this is Sure Imports regarding your procurement order ${order.pidOrder}.`;
+  const message = `Hello ${customerName(order.user)}, this is Sure Imports regarding your procurement order ${order.orderNumber ? `#${order.orderNumber} · ${order.pidOrder}` : order.pidOrder}.`;
   const contacts = [order.user.userPhone, order.user.phone]
     .map((phone) => normalizeWhatsAppNumber(phone, country))
     .filter(
@@ -283,10 +287,12 @@ export default function OrdersBoxProcurement() {
   };
 
   const formatClaimedAt = (value: string) =>
-    new Intl.DateTimeFormat("en-GB", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(new Date(value));
+    !value || Number.isNaN(new Date(value).getTime())
+      ? "Time not recorded"
+      : new Intl.DateTimeFormat("en-GB", {
+          dateStyle: "medium",
+          timeStyle: "short",
+        }).format(new Date(value));
 
   if (loading) return <Loader />;
 
@@ -358,19 +364,25 @@ export default function OrdersBoxProcurement() {
             const contacts = whatsappContacts(order);
             return (
               <article
-                key={order.pidOrder}
+                key={
+                  order.orderNumber
+                    ? `#${order.orderNumber} · ${order.pidOrder}`
+                    : order.pidOrder
+                }
                 className="group relative overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg"
               >
                 <div className="absolute inset-y-0 left-0 w-1 bg-primary/70" />
                 <div className="p-4 pl-5 sm:p-5 sm:pl-6">
-                  <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-primary">
                           {statusLabel(order.status)}
                         </span>
                         <span className="text-xs font-semibold text-muted-foreground">
-                          #{index + 1}
+                          {order.orderNumber
+                            ? `Order #${order.orderNumber}`
+                            : `Item ${index + 1}`}
                         </span>
                       </div>
                       <h3 className="mt-3 break-words text-lg font-bold text-foreground">
@@ -378,13 +390,15 @@ export default function OrdersBoxProcurement() {
                       </h3>
                       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         <span className="font-mono font-semibold text-foreground">
-                          {order.pidOrder}
+                          {order.orderNumber
+                            ? `#${order.orderNumber} · ${order.pidOrder}`
+                            : order.pidOrder}
                         </span>
                         <button
                           type="button"
                           onClick={() => void copyOrderId(order.pidOrder)}
                           className="si-button si-button-sm si-button-outline inline-flex items-center gap-2 px-3 py-2"
-                          aria-label={`Copy order ID ${order.pidOrder}`}
+                          aria-label={`Copy order ID ${order.orderNumber ? `#${order.orderNumber} · ${order.pidOrder}` : order.pidOrder}`}
                         >
                           {copiedOrderId === order.pidOrder ? (
                             <Check className="h-3.5 w-3.5 text-emerald-600" />
@@ -395,16 +409,22 @@ export default function OrdersBoxProcurement() {
                         </button>
                       </div>
                     </div>
-                    {order.claimedByAdmin ? (
-                      <div className="max-w-full rounded-lg border border-primary/20 bg-primary/10 px-3 py-2 text-left sm:max-w-56 sm:text-right">
-                        <span className="block break-words text-xs font-bold text-primary">
-                          Claimed by {order.claimedByAdmin.adminName}
-                        </span>
-                        <span className="mt-0.5 block text-[11px] text-muted-foreground">
-                          {formatClaimedAt(order.claimedByAdmin.claimedAt)}
-                        </span>
-                      </div>
-                    ) : null}
+                    <div
+                      className="mt-3 flex flex-wrap items-center gap-1.5"
+                      aria-label="Order ownership"
+                    >
+                      <ClaimBadge
+                        role="Reviewer"
+                        name={order.claimedByAdmin?.adminName}
+                        claimedAt={order.claimedByAdmin?.claimedAt}
+                      />
+                      {order.orderNumber && (
+                        <ClaimBadge
+                          role="Buyer"
+                          name={order.purchasing?.buyerName}
+                        />
+                      )}
+                    </div>
                   </div>
 
                   <div className="mt-5 grid grid-cols-1 gap-3 border-y border-border py-4 sm:grid-cols-3">
@@ -485,7 +505,9 @@ export default function OrdersBoxProcurement() {
                       {statusLabel(selectedOrder.status)}
                     </span>
                     <span className="font-mono text-xs text-muted-foreground">
-                      {selectedOrder.pidOrder}
+                      {selectedOrder.orderNumber
+                        ? `#${selectedOrder.orderNumber} · ${selectedOrder.pidOrder}`
+                        : selectedOrder.pidOrder}
                     </span>
                   </div>
                   <h2
@@ -568,24 +590,22 @@ export default function OrdersBoxProcurement() {
                   </section>
 
                   {selectedOrder.status === "pending" ? (
-                    <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:min-w-72 sm:p-5">
+                    <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
                       {selectedOrder.claimedByAdmin ? (
-                        <div className="flex items-start gap-3">
-                          <div className="rounded-full bg-primary/10 p-2 text-primary">
-                            <UserCheck className="h-5 w-5" />
-                          </div>
-                          <div>
-                            <p className="text-sm font-bold text-foreground">
-                              Claimed by{" "}
-                              {selectedOrder.claimedByAdmin.adminName}
-                            </p>
-                            <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                              Since{" "}
+                        <div className="space-y-2">
+                          <ClaimBadge
+                            role="Reviewer"
+                            name={selectedOrder.claimedByAdmin.adminName}
+                            claimedAt={selectedOrder.claimedByAdmin.claimedAt}
+                          />
+                          {selectedOrder.claimedByAdmin.claimedAt && (
+                            <p className="text-xs text-muted-foreground">
+                              Claimed{" "}
                               {formatClaimedAt(
                                 selectedOrder.claimedByAdmin.claimedAt,
                               )}
                             </p>
-                          </div>
+                          )}
                         </div>
                       ) : (
                         <div>
@@ -655,12 +675,19 @@ export default function OrdersBoxProcurement() {
                   </div>
                 </section>
 
+                {selectedOrder.orderNumber && (
+                  <PurchasingPanel pidOrder={selectedOrder.pidOrder} />
+                )}
                 <OrderAdjustmentPanel
                   role="admin"
                   endpoint={`/api/procurement/${encodeURIComponent(selectedOrder.pidOrder)}/adjustments`}
                 />
                 <TableProcurementProducts
-                  key={selectedOrder.pidOrder}
+                  key={
+                    selectedOrder.orderNumber
+                      ? `#${selectedOrder.orderNumber} · ${selectedOrder.pidOrder}`
+                      : selectedOrder.pidOrder
+                  }
                   pidOrder={selectedOrder.pidOrder}
                   pidUser={selectedOrder.pidUser}
                   orderName={selectedOrder.orderName}

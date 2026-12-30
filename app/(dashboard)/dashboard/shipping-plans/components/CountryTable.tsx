@@ -1,23 +1,10 @@
 "use client"
 
+import { DisclosureIndicator } from '@/components/ui/disclosure';
 import { shippingTimeline } from '@/lib/shippingPresentation';
 import { Fragment, useState } from "react"
 import { toast } from "sonner"
-import { 
-  Globe, 
-  ChevronDown, 
-  ChevronRight, 
-  Truck, 
-  Trash2, 
-  Hash, 
-  Banknote,
-  Ruler,
-  PackageOpen,
-  MapPin,
-  Pencil,
-  Check,
-  X
-} from "lucide-react"
+import { Globe, Truck, Trash2, Hash, Banknote, Ruler, PackageOpen, MapPin, Pencil, Check, X } from 'lucide-react';
 import { formatShippingPlanDisplay } from "@/lib/formatShippingPlan"
 
 type ShippingPlan = {
@@ -72,7 +59,7 @@ export function CountryTable({ countries }: { countries: Country[] }) {
           <tbody className="divide-y divide-border bg-card">
             {localCountries.map((country, index) => {
               const isExpanded = expandedCountry === country.id;
-              
+
               return (
                 <Fragment key={country.id}>
                   {/* Parent Row */}
@@ -95,8 +82,8 @@ export function CountryTable({ countries }: { countries: Country[] }) {
                     </td>
                     <td className="px-6 py-4 text-center">
                       <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-tighter border ${
-                        country.shippingPlans.length > 0 
-                        ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20' 
+                        country.shippingPlans.length > 0
+                        ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20'
                         : 'bg-muted text-muted-foreground border-border'
                       }`}>
                         {country.shippingPlans.length} Available Plans
@@ -104,7 +91,7 @@ export function CountryTable({ countries }: { countries: Country[] }) {
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex justify-end">
-                         {isExpanded ? <ChevronDown className="w-4 h-4 text-primary" /> : <ChevronRight className="w-4 h-4 text-muted-foreground" />}
+                         {<DisclosureIndicator expanded={isExpanded} />}
                       </div>
                     </td>
                   </tr>

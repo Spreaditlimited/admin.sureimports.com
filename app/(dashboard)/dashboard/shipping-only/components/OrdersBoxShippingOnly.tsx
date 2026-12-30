@@ -1,5 +1,6 @@
 "use client";
 
+import { DisclosureIndicator } from '@/components/ui/disclosure';
 import React, {
   useDeferredValue,
   useEffect,
@@ -18,23 +19,7 @@ import {
 import { formatShippingPlanDisplay } from "@/lib/formatShippingPlan";
 import ServiceOrderSearch from "@/app/(dashboard)/dashboard/components/ServiceOrderSearch";
 import { matchesServiceOrderSearch } from "@/lib/serviceOrderSearch";
-import {
-  ChevronDown,
-  Package,
-  MessageSquare,
-  CheckCircle2,
-  Truck,
-  ShieldCheck,
-  Layers,
-  Globe,
-  Smartphone,
-  Scale,
-  Calendar,
-  XCircle,
-  Clock,
-  RefreshCw,
-  TriangleAlert,
-} from "lucide-react";
+import { Package, MessageSquare, CheckCircle2, Truck, ShieldCheck, Layers, Globe, Smartphone, Scale, Calendar, XCircle, Clock, RefreshCw, TriangleAlert } from 'lucide-react';
 
 interface Order {
   id: number;
@@ -410,7 +395,7 @@ const OrdersBoxShippingOnly = () => {
             className="bg-card border border-border rounded-xl shadow-soft overflow-hidden transition-all duration-300"
           >
             {/* Header Row */}
-            <button
+            <button aria-expanded={active === order.pidShippingOnly}
               type="button"
               onClick={() => toggleAccordion(order.pidShippingOnly)}
               className={`w-full flex flex-col md:flex-row md:items-center justify-between p-5 text-left transition-colors ${active === order.pidShippingOnly ? "bg-primary/5" : "hover:bg-muted/30"}`}
@@ -450,9 +435,9 @@ const OrdersBoxShippingOnly = () => {
                   </span>
                 </div>
                 <div
-                  className={`p-2 rounded-lg transition-transform duration-300 ${active === order.pidShippingOnly ? "rotate-180 bg-primary text-primary-foreground shadow-sm" : "bg-muted text-muted-foreground"}`}
+                  className={`p-2 rounded-lg transition-transform duration-300 ${active === order.pidShippingOnly ? " bg-primary text-primary-foreground shadow-sm" : "bg-muted text-muted-foreground"}`}
                 >
-                  <ChevronDown className="w-4 h-4" />
+                  <DisclosureIndicator expanded={active === order.pidShippingOnly} />
                 </div>
               </div>
             </button>

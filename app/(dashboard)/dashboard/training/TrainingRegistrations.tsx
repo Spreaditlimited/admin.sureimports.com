@@ -1,5 +1,7 @@
+
+import { DisclosureSummary } from '@/components/ui/disclosure';
 import type { ReactNode } from "react";
-import { ChevronDown, CalendarDays } from "lucide-react";
+import { CalendarDays } from 'lucide-react';
 import {
   consentLabel,
   measurementDate,
@@ -62,7 +64,7 @@ export default function TrainingRegistrations({
             key={row.id}
             className="group overflow-hidden rounded-xl bg-secondary/30 open:bg-secondary/40"
           >
-            <summary className="grid grid-cols-2 cursor-pointer list-none gap-4 p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:p-5 lg:grid-cols-[1.15fr_1fr_1fr_auto] lg:items-center [&::-webkit-details-marker]:hidden">
+            <DisclosureSummary className="grid grid-cols-2 cursor-pointer list-none gap-4 p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:p-5 lg:grid-cols-[1.15fr_1fr_1fr_auto] lg:items-center [&::-webkit-details-marker]:hidden">
               <div className="col-span-2 flex min-w-0 items-start justify-between gap-3 lg:col-span-1">
                 <div className="min-w-0">
                   <p className="break-words font-semibold">{row.fullName}</p>
@@ -70,7 +72,7 @@ export default function TrainingRegistrations({
                     {row.email}
                   </p>
                 </div>
-                <ChevronDown className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 lg:hidden" />
+
               </div>
               <div className="min-w-0">
                 <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
@@ -100,8 +102,8 @@ export default function TrainingRegistrations({
                   {available ? consentLabel(m?.consent) : "Unavailable"}
                 </p>
               </div>
-              <ChevronDown className="hidden h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180 lg:block" />
-            </summary>
+
+            </DisclosureSummary>
             <div className="space-y-6 border-t border-border/60 p-4 sm:p-5">
               <div>
                 <h3 className="text-sm font-semibold">
@@ -226,9 +228,9 @@ export default function TrainingRegistrations({
                         </Detail>
                       </dl>
                       <details className="mt-5 rounded-lg bg-background/60 p-4">
-                        <summary className="cursor-pointer text-xs font-medium text-primary">
+                        <DisclosureSummary className="cursor-pointer text-xs font-medium text-primary">
                           References for troubleshooting
-                        </summary>
+                        </DisclosureSummary>
                         <dl className="mt-4 grid gap-4 sm:grid-cols-2">
                           <Detail label="Registration reference">
                             {row.id}

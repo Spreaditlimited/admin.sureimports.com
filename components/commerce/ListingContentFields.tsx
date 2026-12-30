@@ -1,4 +1,6 @@
 'use client';
+
+import { DisclosureSummary } from '@/components/ui/disclosure';
 import { useEffect, useState } from 'react';
 import {
   emptyListingContent,
@@ -125,7 +127,7 @@ export default function ListingContentFields({
           />
         </label>
         <details className="space-y-4 rounded-lg border border-border p-4">
-          <summary className="cursor-pointer text-sm font-semibold">Listing FAQs · {content.data.faqs.filter(f => f.question.trim()).length} questions</summary>
+          <DisclosureSummary className="cursor-pointer text-sm font-semibold">Listing FAQs · {content.data.faqs.filter(f => f.question.trim()).length} questions</DisclosureSummary>
           <p className="text-sm text-muted-foreground">Answer common questions about this exact listing. Empty questions are omitted.</p>
           {content.data.faqs.map((faq, index) => (
             <fieldset
@@ -193,7 +195,7 @@ export default function ListingContentFields({
           </button>
         </details>
         <details className="space-y-4 rounded-lg border border-border p-4">
-          <summary className="cursor-pointer text-sm font-semibold">Search and social appearance · optional</summary>
+          <DisclosureSummary className="cursor-pointer text-sm font-semibold">Search and social appearance · optional</DisclosureSummary>
           <p className="text-sm text-muted-foreground">
             Leave blank to use the automatic listing title and description. The
             listing URL stays unchanged.

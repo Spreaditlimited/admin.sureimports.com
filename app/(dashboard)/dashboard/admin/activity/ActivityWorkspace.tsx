@@ -1,20 +1,10 @@
 "use client";
+
+import { DisclosureSummary, DisclosureIndicator } from '@/components/ui/disclosure';
 import { AdminSearchInput } from "@/components/search/AdminSearchInput";
 import { adminButtons } from "@/lib/ui/admin-buttons";
 import { useEffect, useRef, useState } from "react";
-import {
-  Activity,
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  ChevronDown,
-  Clock,
-  Filter,
-  RefreshCw,
-  Search,
-  ShieldCheck,
-  X,
-} from "lucide-react";
+import { Activity, ArrowLeft, ArrowRight, Check, Clock, Filter, RefreshCw, Search, ShieldCheck, X } from 'lucide-react';
 import { shopStatusLabel } from "@/lib/shop/order-status";
 import { ACTIVITY_MODULES } from "@/lib/activity/policy";
 type Event = {
@@ -350,7 +340,7 @@ export default function ActivityWorkspace({
             className={adminButtons.outline + " md:hidden"}
           >
             <Filter className="h-4 w-4" />
-            {filtersOpen ? "Hide filters" : "Show filters"}
+            {filtersOpen ? "Hide filters" : "Show filters"} <DisclosureIndicator expanded={filtersOpen} />
           </button>
           <div className="flex gap-1" aria-label="Quick date ranges">
             {[1, 7, 30, 90].map((days) => (
@@ -736,9 +726,9 @@ export default function ActivityWorkspace({
               </div>
               {selected.route && (
                 <details className="text-xs text-muted-foreground">
-                  <summary className="cursor-pointer">
+                  <DisclosureSummary className="cursor-pointer">
                     Request reference
-                  </summary>
+                  </DisclosureSummary>
                   <p className="mt-3 break-all">
                     {selected.method} {selected.route} · HTTP{" "}
                     {selected.httpStatus || "unconfirmed"}

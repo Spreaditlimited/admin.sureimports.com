@@ -1,31 +1,11 @@
 "use client";
 
+import { DisclosureIndicator } from '@/components/ui/disclosure';
 import AdminLogo from "@/components/admin/AdminLogo";
 import { useAuth } from "@/lib/AuthContext";
 import { useState, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  ChevronDown,
-  LayoutDashboard,
-  ShoppingCart,
-  Package,
-  UserCog,
-  LogOut,
-  Menu,
-  X,
-  HandCoins,
-  Landmark,
-  Ship,
-  Truck,
-  Store,
-  Wallet,
-  BarChart3,
-  CalendarClock,
-  ShieldCheck,
-  Megaphone,
-  Camera,
-  MessageCircle,
-} from "lucide-react";
+import { LayoutDashboard, ShoppingCart, Package, UserCog, LogOut, Menu, X, HandCoins, Landmark, Ship, Truck, Store, Wallet, BarChart3, CalendarClock, ShieldCheck, Megaphone, Camera, MessageCircle } from 'lucide-react';
 import type React from "react";
 import {
   hasServiceAccess,
@@ -312,7 +292,8 @@ export function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
     if (!serviceKey) return true;
     return hasServiceAccess(serviceKey, user?.userStatus, serviceKeys);
   };
-  const visibleFeatures = features.filter((item) => canAccess(item.serviceKey));
+  const buyerMode=!isSuperAdmin && serviceKeys.some(k=>['procurement_buying','procurement_warehouse','procurement_funding'].includes(k)) && !serviceKeys.includes('procurement');
+  const visibleFeatures = features.filter((item) => buyerMode ? item.serviceKey==='procurement' : canAccess(item.serviceKey));
   const visibleCustomerAccounts = customerAccounts.filter((item) =>
     canAccess(item.serviceKey),
   );
@@ -382,7 +363,7 @@ export function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
 
     return (
       <div className="relative group">
-        <button
+        <button aria-expanded={isSubmenuOpen}
           onClick={() =>
             hasSubmenu ? toggleSubmenu(item.title) : handleItemClick(item.path)
           }
@@ -397,15 +378,13 @@ export function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
             className={`h-4 w-4 min-w-[1rem] ${isActive ? "text-primary" : ""}`}
           />
           <span
-            className={`flex-1 ml-3 text-left whitespace-nowrap overflow-hidden transition-all duration-300 
+            className={`flex-1 ml-3 text-left whitespace-nowrap overflow-hidden transition-all duration-300
               ${isCollapsed ? "w-0 ml-0 opacity-0" : "w-auto opacity-100"}`}
           >
             {item.title}
           </span>
           {hasSubmenu && !isCollapsed && (
-            <ChevronDown
-              className={`h-4 w-4 transition-transform duration-200 ${isSubmenuOpen ? "rotate-180" : ""}`}
-            />
+            <DisclosureIndicator expanded={isSubmenuOpen} />
           )}
         </button>
 

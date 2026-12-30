@@ -1,3 +1,4 @@
+import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 // app/api/upload/route.ts
 import { PrismaClient } from '@prisma/client';
 import { random } from 'lodash';
@@ -8,6 +9,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import  {prisma} from '@/lib/prisma'; // Assuming you have Prisma setup
 
 export async function GET(request: NextRequest) {
+  const access=await requireAdminServiceAccess('procurement','view');
+  if(!access.ok) return access.response;
   try {
     const grouped = await prisma.orders.groupBy({
       by: ['status'],

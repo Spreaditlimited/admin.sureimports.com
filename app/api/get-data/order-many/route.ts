@@ -1,12 +1,16 @@
+import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 import { getShippingPresentation } from '@/lib/shippingPresentationServer';
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma"; // Assuming you have Prisma setup
 
 export async function GET(request: NextRequest) {
+  const access=await requireAdminServiceAccess('procurement','view');
+  if(!access.ok) return access.response;
   const pidOrder = request.nextUrl.searchParams.get("pidOrder")?.trim();
   const status = request.nextUrl.searchParams.get("status") || "";
   const search =
     request.nextUrl.searchParams.get("search")?.trim().slice(0, 160) || "";
+  const numbered = /^#?\d+$/.test(search) ? await prisma.$queryRaw<Array<{pidOrder:string}>>`SELECT pidOrder FROM procurement_purchasing WHERE orderNumber=${Number(search.replace('#',''))}` : [];
   const searchTerms = search.toLowerCase().split(/\s+/).filter(Boolean);
 
   const orderALL = await prisma.orders.findMany({
@@ -17,6 +21,7 @@ export async function GET(request: NextRequest) {
         ? {
             AND: searchTerms.map((term) => ({
               OR: [
+                ...(numbered.length ? [{pidOrder:{in:numbered.map(n=>n.pidOrder)}}] : []),
                 { pidOrder: { contains: term } },
                 { pidUser: { contains: term } },
                 { orderName: { contains: term } },
@@ -66,6 +71,8 @@ export async function GET(request: NextRequest) {
   const claimantById = new Map(
     claimants.map((admin) => [admin.pidUser, admin]),
   );
+  const numbers = orderALL.length ? await prisma.$queryRaw<Array<{pidOrder:string;orderNumber:number;state:string;buyerName:string|null}>>`SELECT p.pidOrder,p.orderNumber,p.state,NULLIF(TRIM(CONCAT(COALESCE(a.userFirstname,''),' ',COALESCE(a.userLastname,''))),'') buyerName FROM procurement_purchasing p LEFT JOIN admin a ON a.pidUser=p.buyerId WHERE p.pidOrder IN (${(await import('@prisma/client')).Prisma.join(orderALL.map(o=>o.pidOrder))})` : [];
+  const numberById=new Map(numbers.map(n=>[n.pidOrder,n]));
   const presentation = await getShippingPresentation();
   const ordersWithClaims = orderALL.map((order) => {
     const claimant = order.pidAdmin ? claimantById.get(order.pidAdmin) : null;
@@ -78,6 +85,8 @@ export async function GET(request: NextRequest) {
 
     return {
       ...order,
+      orderNumber: numberById.get(order.pidOrder)?.orderNumber || null,
+      purchasing: numberById.get(order.pidOrder) || null,
       destinationCountryName: presentation.country(order.destinationCountry),
       shippingPlanDisplayName: presentation.method(order.shippingPlan),
       shippingTimeline: presentation.timeline(order.destinationCountry, order.shippingPlan),

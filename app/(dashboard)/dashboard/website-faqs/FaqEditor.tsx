@@ -1,17 +1,8 @@
 "use client";
+
+import { DisclosureSummary } from '@/components/ui/disclosure';
 import { useEffect, useRef, useState } from "react";
-import {
-  ArrowUp,
-  ArrowDown,
-  ChevronDown,
-  Plus,
-  Eye,
-  Save,
-  Send,
-  Trash2,
-  MessageCircle,
-  ExternalLink,
-} from "lucide-react";
+import { ArrowUp, ArrowDown, Plus, Eye, Save, Send, Trash2, MessageCircle, ExternalLink } from 'lucide-react';
 import { adminButtons as buttons } from "@/lib/ui/admin-buttons";
 import type { FaqDocument, FaqItem } from "@/lib/faqs/policy";
 import {
@@ -256,10 +247,10 @@ export default function FaqEditor() {
             </label>
           </fieldset>
           <details className={styles.seoSettings}>
-            <summary>
+            <DisclosureSummary>
               Search &amp; social preview{" "}
               <span>Page title and description</span>
-            </summary>
+            </DisclosureSummary>
             <fieldset
               disabled={!snapshot.canEdit || busy}
               className={styles.heroFields}
@@ -474,7 +465,7 @@ export default function FaqEditor() {
                           className={styles.question}
                           open={query.trim() ? true : undefined}
                         >
-                          <summary>
+                          <DisclosureSummary>
                             <span className={styles.questionNumber}>
                               {String(index + 1).padStart(2, "0")}
                             </span>
@@ -490,12 +481,8 @@ export default function FaqEditor() {
                             >
                               {item.enabled ? "Visible" : "Hidden"}
                             </span>
-                            <ChevronDown
-                              size={16}
-                              className={styles.chevron}
-                              aria-hidden="true"
-                            />
-                          </summary>
+
+                          </DisclosureSummary>
                           <fieldset
                             disabled={!snapshot.canEdit || busy}
                             className={styles.questionBody}

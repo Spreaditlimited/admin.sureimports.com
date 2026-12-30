@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { useNavigationWithAlert } from '@/app/hooks/useNavigationWithAlert';
 import { normalizeProductUrl } from '@/lib/productUrl';
 
-// (Assuming PrismaClient is used in an API route, not directly here since this is 'use client', 
+// (Assuming PrismaClient is used in an API route, not directly here since this is 'use client',
 import type { DeviceShippingSummaryData } from '@/components/DeviceShippingSummary';
 // but leaving your imports intact as requested)
 import { PrismaClient } from '@prisma/client';
@@ -19,7 +19,7 @@ interface Product {
     pidOrder: string;
     pidUser: string;
     productName: string;
-    productLink: string; 
+    productLink: string;
     productCategory: string;
     productPrice: string;
     productWeight: string;
@@ -94,6 +94,7 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
   const [actualWeightValue, setActualWeightValue] = useState<number>(0);
   const [actualDomesticShippingCostValue, setActualDomesticShippingCostValue] = useState<number>(0);
 
+  const [operationalActuals,setOperationalActuals]=useState<{billable:string;domesticRmb:string}|null>(null);
   const [actualWeight, setActualWeight] = useState<number>(0);
   const [actualDomesticShippingCost, setActualDomesticShippingCost] = useState<number>(0);
   const [actualInternationalShippingCost, setActualInternationalShippingCost] = useState<number>(0);
@@ -136,6 +137,7 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
 
       if (!res.ok) return <div>No Records</div>;
       const data = await res.json();
+      setOperationalActuals(data.operationalActuals||null);
 
       if (data.productsGetAll && data.productsGetAll.length > 0) {
         setProductALL(data.productsGetAll);
@@ -185,10 +187,11 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
     } catch (error) {
       console.error('Error fetching data:', error);
     } finally {
-      setLoading(false); 
+      setLoading(false);
     }
   }
 
+  useEffect(()=>{const listener=(event:Event)=>{if((event as CustomEvent).detail===pidOrder)void getProductsDetails();};window.addEventListener('procurement-operations-updated',listener);return()=>window.removeEventListener('procurement-operations-updated',listener);},[pidOrder]);
   useEffect(() => {
     getProductsDetails();
   }, []);
@@ -240,7 +243,7 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
       <div className="flex items-center justify-center p-8 mt-4 bg-card border border-border shadow-soft rounded-lg">
         <p className="text-muted-foreground font-medium">No {status} orders available</p>
       </div>
-    ); 
+    );
   }
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -281,8 +284,8 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
     formData.append('exchangeRate1', exNairaToDollar.toString());
     formData.append('exchangeRate2', exYuanToDollar.toString());
     formData.append('exchangeRate3', exNairaToYuan.toString());
-    formData.append('actualWeight', actualWeight.toString());
-    formData.append('actualDomesticShippingCost', actualDomesticShippingCost.toString());
+    formData.set('actualWeight', String(formData.get('actualWeight') ?? ''));
+    formData.set('actualDomesticShippingCost', String(formData.get('actualDomesticShippingCost') ?? ''));
     formData.append('trackingNumber', trackingNumber.toString());
     formData.append('additionalCost', additionalCost.toString());
     formData.append('additionalCostDescription', additionalCostDescription.toString());
@@ -306,7 +309,7 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
       if (data.statusx == 'REVERT_TO_APPROVED') {toast.success(data.message);  router.push('/dashboard/procurement?status=approved');}
       if (data.statusx == 'SUCCESS_TRACKING_NUMBER') toast.info(data.message);
       if (data.statusx == 'EMPTY_TRACKING_DATA') toast.warning(data.message);
-      
+
     } catch (error: any) {
       console.error('Procurement status update failed', error);
       toast.error('Could not update the order. Please try again.');
@@ -315,14 +318,14 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
 
   return (
     <div className="w-full mt-4 space-y-6">
-      
+
       {/* Order Info */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-card border border-border rounded-lg p-5 shadow-sm">
         <div>
           <h2 className="text-xl font-bold text-foreground mb-1">{orderName}</h2>
           <p className="text-sm text-muted-foreground mb-2">ORDER ID: <span className="font-medium text-foreground">{pidOrder}</span></p>
           <p className="text-sm text-foreground">
-            <span className="font-semibold text-muted-foreground uppercase tracking-wider text-xs">Delivery Address: </span> 
+            <span className="font-semibold text-muted-foreground uppercase tracking-wider text-xs">Delivery Address: </span>
             {shippingAddress}
           </p>
         </div>
@@ -374,7 +377,7 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        
+
         {/* Total Cost of Products */}
         <div className="bg-card border border-border shadow-sm rounded-lg p-5">
           <h3 className="text-sm font-bold text-foreground mb-4 pb-3 border-b border-border">Total Cost of Products</h3>
@@ -572,12 +575,12 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
                 <span className="text-muted-foreground">Shipping Already Paid:</span>
                 <span className="font-medium text-foreground">${((estimatedTotalShippingCost as number)/1).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')} USD</span>
               </div>
-              
+
               <div className="flex justify-between items-center pt-3 border-t border-border mt-3">
                 { (actualTotalShippingCost - estimatedTotalShippingCost) > 0 && <span className="font-bold text-destructive">Outstanding Shipping Balance:</span> }
                 { (actualTotalShippingCost - estimatedTotalShippingCost) < 0 && <span className="font-bold text-emerald-600">Refund Balance:</span> }
                 { (actualTotalShippingCost - estimatedTotalShippingCost) == 0 && <span className="font-bold text-muted-foreground">No Payment Required</span> }
-                
+
                 { (actualTotalShippingCost - estimatedTotalShippingCost) !== 0 && (
                   <div className="text-right">
                     <span className={`font-bold text-lg ${actualTotalShippingCost > estimatedTotalShippingCost ? 'text-destructive' : 'text-emerald-600'}`}>
@@ -598,7 +601,7 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
 
       {/* Form Area */}
       <form ref={formRef} onSubmit={handleSubmit} className="bg-card border border-border shadow-sm rounded-lg p-5 sm:p-6 space-y-6 mt-8">
-        
+
         {status != 'completed' && (
           <div className="space-y-6">
             <div>
@@ -627,7 +630,7 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
           </div>
         )}
 
-        {status == 'approved' && (
+        {status == 'approved' && (<div><p id="warehouse-actuals-help" className="mb-4 text-sm text-muted-foreground">{operationalActuals?'Confirmed buyer transport cost and warehouse measurements. These figures are supplied by the operational records.':'Complete the buyer costing, funding and warehouse verification above. Shipping values will appear here automatically.'}</p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-border">
             <div>
               <label htmlFor="actualWeight" className="block text-sm font-medium text-foreground mb-1">{deviceShipping?.enabled ? 'Actual measurement of OTHER goods only — exclude phones and laptops. Enter 0 for device-only orders.' : 'Actual'} {shippingPlanUnit === 'CBM' ? 'Volume' : 'Weight'} ({shippingPlanUnit})</label>
@@ -636,6 +639,9 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
                 type="number"
                 step="any"
                 id="actualWeight"
+                value={operationalActuals?.billable||""}
+                readOnly
+                aria-describedby="warehouse-actuals-help"
                 placeholder="e.g. 2.5"
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder-muted-foreground focus:border-transparent focus:outline-none focus:ring-2 focus:ring-ring transition-colors"
               />
@@ -647,11 +653,13 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
                 type="number"
                 step="any"
                 id="actualDomesticShippingCost"
+                value={operationalActuals?.domesticRmb||""}
+                readOnly
                 placeholder="e.g. 45"
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder-muted-foreground focus:border-transparent focus:outline-none focus:ring-2 focus:ring-ring transition-colors"
               />
             </div>
-          </div>
+          </div></div>
         )}
 
         {status == 'in-transit' && (
@@ -720,7 +728,7 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
 
         {/* Action Buttons Container */}
         <div className="flex flex-col sm:flex-row items-center gap-4 pt-6 border-t border-border">
-          
+
           {(status == 'saved') && (
             <button type="submit" value="message" onClick={() => setActionType('message')} disabled={!confirmAction} className="w-full bg-primary text-primary-foreground hover:bg-primary/90 py-2.5 px-4 rounded-md text-sm font-medium transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
               Send Message to Buyer

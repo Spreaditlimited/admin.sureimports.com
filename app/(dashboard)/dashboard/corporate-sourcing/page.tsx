@@ -1,21 +1,9 @@
+
+import { DisclosureSummary } from '@/components/ui/disclosure';
 import { AdminSearchInput, AdminSearchButton } from '@/components/search/AdminSearchInput';
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
-import {
-  Briefcase,
-  Calendar,
-  MessageCircle,
-  Mail,
-  MapPin,
-  Package,
-  ExternalLink,
-  FileText,
-  Layers,
-  Clock,
-  Ban,
-  ChevronDown,
-  Search,
-} from "lucide-react";
+import { Briefcase, Calendar, MessageCircle, Mail, MapPin, Package, ExternalLink, FileText, Layers, Clock, Ban, Search } from 'lucide-react';
 import { Badge } from "@/components/ui/badge";
 import {
   CORPORATE_GIFT_STATUSES,
@@ -279,7 +267,7 @@ export default async function CorporateSourcingAdminPage(
                       </div>
                     </div>
                   )}
-                  <summary className="flex cursor-pointer list-none flex-col gap-4 px-5 py-4 transition-colors hover:bg-muted/40 marker:hidden sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+                  <DisclosureSummary className="flex cursor-pointer list-none flex-col gap-4 px-5 py-4 transition-colors hover:bg-muted/40 marker:hidden sm:px-6 lg:flex-row lg:items-center lg:justify-between">
                     <div className="flex min-w-0 items-start gap-4">
                       <div className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-muted/50">
                         <Briefcase className="h-4 w-4 text-muted-foreground" />
@@ -344,11 +332,9 @@ export default async function CorporateSourcingAdminPage(
                         <span className="group-open:hidden">Open</span>
                         <span className="hidden group-open:inline">Close</span>
                       </span>
-                      <span className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-transform group-open:rotate-180">
-                        <ChevronDown className="h-4 w-4" />
-                      </span>
+
                     </div>
-                  </summary>
+                  </DisclosureSummary>
 
                   <div className="border-t border-border p-5 sm:p-6">
                     {/* Card Header: Title & Quick Contact */}

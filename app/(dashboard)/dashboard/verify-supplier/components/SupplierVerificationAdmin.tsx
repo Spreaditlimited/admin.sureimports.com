@@ -1,25 +1,10 @@
 "use client";
 
+import { DisclosureIndicator } from '@/components/ui/disclosure';
 import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import {
-  Banknote,
-  BedDouble,
-  Car,
-  CheckCircle2,
-  ChevronDown,
-  ClipboardList,
-  ExternalLink,
-  Loader2,
-  MapPin,
-  Plane,
-  Save,
-  Search,
-  Settings2,
-  ShieldCheck,
-  TrainFront,
-} from "lucide-react";
+import { Banknote, BedDouble, Car, CheckCircle2, ClipboardList, ExternalLink, Loader2, MapPin, Plane, Save, Search, Settings2, ShieldCheck, TrainFront } from 'lucide-react';
 import { toast } from "sonner";
 import { matchesServiceOrderSearch } from "@/lib/serviceOrderSearch";
 import {
@@ -708,9 +693,7 @@ function RequestCard({
         <span className="hidden rounded-full bg-muted px-3 py-1 text-xs font-bold sm:block">
           {labels[item.status || ""] || item.status}
         </span>
-        <ChevronDown
-          className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`}
-        />
+        <DisclosureIndicator expanded={open} />
       </button>
       {open ? (
         <div className="space-y-6 border-t border-border bg-muted/10 p-5">

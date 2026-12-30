@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import "./disclosures.css";
 import "../design-system/tokens.css";
 import "../design-system/components.css";
 import "./admin-ui.css";

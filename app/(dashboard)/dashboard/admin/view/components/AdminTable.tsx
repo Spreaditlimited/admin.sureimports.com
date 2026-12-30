@@ -3,13 +3,13 @@
 import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import { Fragment, useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { 
-  ShieldCheck, 
-  Trash2, 
-  Mail, 
-  Phone, 
-  RefreshCw, 
-  Search, 
+import {
+  ShieldCheck,
+  Trash2,
+  Mail,
+  Phone,
+  RefreshCw,
+  Search,
   Plus,
   Calendar,
   ChevronLeft,
@@ -22,18 +22,19 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ADMIN_SERVICE_OPTIONS } from '@/lib/accessControl';
+import { toggleProcurementService } from '@/lib/procurement/buyer-policy';
 import { useNavigationWithAlert } from '@/app/hooks/useNavigationWithAlert';
 
 const SERVICE_OPTIONS = ADMIN_SERVICE_OPTIONS;
 
 interface AdminProps {
   id: number;
-  pidUser: string; 
-  userFirstname: string; 
+  pidUser: string;
+  userFirstname: string;
   userLastname: string;
-  userEmail: string; 
-  userPhone: string; 
-  userStatus: string; 
+  userEmail: string;
+  userPhone: string;
+  userStatus: string;
   userExt1: string;
   createdAt: string;
 }
@@ -141,9 +142,9 @@ export default function AdminTable() {
     }
   };
 
-  const toggleService = (key: string) => {
-    setSelectedServices(prev => prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]);
-  };
+    const toggleService = (serviceKey: string) => {
+      setSelectedServices(current => toggleProcurementService(current,serviceKey));
+    };
 
   const handlePageChange = (nextPage: number) => {
     if (nextPage < 1 || nextPage > totalPages) return;
@@ -269,7 +270,7 @@ export default function AdminTable() {
                                 <button onClick={() => setEditingPermissionsFor(null)} className="p-1 hover:bg-muted rounded text-muted-foreground"><X className="w-4 h-4" /></button>
                             </div>
                             <div className="p-6 space-y-6">
-<p className="mb-4 text-sm text-muted-foreground">Selected features allow viewing and managing that area. Deliveries is assigned separately from Shipping Only. Linked orders also require their service access; Deliveries management access includes approving courier charges. Dashboard & Payments can also approve charges for orders they can manage. Refunds must be selected separately from Payout Requests. Partner management (applications, wallets and country policies) and Marketing are reserved for super admins.</p>
+<p className="mb-4 text-sm text-muted-foreground">Reviewer gives full procurement lifecycle and customer access. Buyer gives approved purchasing orders only, with a five-order limit and no customer contact details. Buyer and Warehouse Manager are each assigned on their own. Warehouse Manager checks receipts and packed measurements; Buyer Funding separately allows recording RMB funds sent or returned. Other selected features allow viewing and managing that area. Deliveries is assigned separately from Shipping Only. Linked orders also require their service access; Deliveries management access includes approving courier charges. Dashboard & Payments can also approve charges for orders they can manage. Refunds must be selected separately from Payout Requests. Partner management (applications, wallets and country policies) and Marketing are reserved for super admins.</p>
                               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
                                 {SERVICE_OPTIONS.map((service) => (
                                   <label key={service.key} className="flex items-center gap-3 p-3 bg-card border border-border rounded-md hover:border-primary/40 transition-all cursor-pointer group">
@@ -285,7 +286,7 @@ export default function AdminTable() {
                               </div>
                               <div className="flex items-center justify-between pt-4 border-t border-border">
                                 <div className="flex items-center gap-2 text-[10px] text-muted-foreground italic">
-                                    <Lock className="w-3 h-3" /> Changes take effect on next user session.
+                                    <Lock className="w-3 h-3" /> Changes take effect immediately; refresh to update the menu.
                                 </div>
                                 <div className="flex gap-2">
                                   <button onClick={() => setEditingPermissionsFor(null)} className="px-4 py-2 text-xs font-bold text-foreground hover:bg-muted rounded-md transition-colors">Cancel</button>

@@ -1,3 +1,4 @@
+import { requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 // app/api/upload/route.ts
 import { PrismaClient } from '@prisma/client';
 import { random } from 'lodash';
@@ -11,6 +12,8 @@ import { generateSlug } from '@/utils/slugGenerator';
 import  {prisma} from '@/lib/prisma'; // Assuming you have Prisma setup
 
 export async function GET(request: NextRequest) {
+  const access=await requireAdminServiceAccess('procurement','view');
+  if(!access.ok) return access.response;
 
   const pidUser = request.nextUrl.searchParams.get('pidUser') as any;
   const status = request.nextUrl.searchParams.get('status') as any;

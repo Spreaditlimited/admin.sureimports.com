@@ -1,17 +1,7 @@
+
+import { DisclosureSummary } from '@/components/ui/disclosure';
 import { AdminSearchInput, AdminSearchButton } from '@/components/search/AdminSearchInput';
-import {
-  CalendarClock,
-  CheckCircle2,
-  ChevronDown,
-  Clock,
-  ExternalLink,
-  Mail,
-  Phone,
-  Search,
-  UserRound,
-  Video,
-  XCircle,
-} from "lucide-react";
+import { CalendarClock, CheckCircle2, Clock, ExternalLink, Mail, Phone, Search, UserRound, Video, XCircle } from 'lucide-react';
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Prisma } from "@prisma/client";
@@ -359,7 +349,7 @@ export default async function ConsultationsAdminPage(
               className="overflow-hidden rounded-lg border border-border bg-card shadow-soft transition-all duration-200"
             >
               <details className="group" open={shouldOpenByDefault(booking)}>
-                <summary className="flex cursor-pointer list-none flex-col gap-4 px-5 py-4 transition-colors hover:bg-muted/40 marker:hidden sm:px-6 lg:flex-row lg:items-center lg:justify-between [&::-webkit-details-marker]:hidden">
+                <DisclosureSummary className="flex cursor-pointer list-none flex-col gap-4 px-5 py-4 transition-colors hover:bg-muted/40 marker:hidden sm:px-6 lg:flex-row lg:items-center lg:justify-between [&::-webkit-details-marker]:hidden">
                   <div className="flex min-w-0 items-start gap-4">
                     <div className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-muted/50">
                       <CalendarClock className="h-4 w-4 text-muted-foreground" />
@@ -431,11 +421,9 @@ export default async function ConsultationsAdminPage(
                       <span className="group-open:hidden">Open</span>
                       <span className="hidden group-open:inline">Close</span>
                     </span>
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-transform group-open:rotate-180">
-                      <ChevronDown className="h-4 w-4" />
-                    </span>
+
                   </div>
-                </summary>
+                </DisclosureSummary>
 
                 <div className="border-t border-border p-5 sm:p-6">
                   <div className="mb-6 flex flex-wrap items-start justify-between gap-4">

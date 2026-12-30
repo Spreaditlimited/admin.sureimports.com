@@ -22,6 +22,7 @@ function fixture(admin = false) {
     },
   };
   const imports = {
+    "@/lib/activity/route": { withAdminActivity: (_route,handler) => handler },
     "next/server": {
       NextResponse: { json: (data, options) => Response.json(data, options) },
     },

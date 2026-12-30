@@ -1,0 +1,37 @@
+/* One disclosure language across native details, Radix accordions and controlled panels. */
+.si-disclosure-indicator {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  vertical-align: middle;
+  transform: none !important;
+  pointer-events: none;
+}
+.si-disclosure-indicator [data-disclosure-vertical] { transform-origin: 10px 10px; transition: transform 160ms ease; }
+.si-disclosure-indicator[data-expanded="true"] [data-disclosure-vertical],
+[data-state="open"] > .si-disclosure-indicator:not([data-expanded]) [data-disclosure-vertical],
+details[open] > .si-disclosure-summary > .si-disclosure-indicator [data-disclosure-vertical] { transform: scaleY(0); }
+.si-disclosure-summary {
+  position: relative;
+  list-style: none !important;
+  padding-inline-end: 3rem !important;
+  min-height: 32px;
+  cursor: pointer;
+}
+.si-disclosure-summary::-webkit-details-marker { display: none; }
+.si-disclosure-summary::marker { content: ''; }
+/* Replaces old CSS arrows and plus signs without leaving a duplicate control. */
+html body .si-disclosure-summary::after { content: none !important; display: none !important; }
+html body details > .si-disclosure-summary > .si-disclosure-indicator {
+  position: absolute;
+  inset-inline-end: 1rem;
+  top: 50%;
+  margin: -9px 0 0;
+  width: 18px;
+  height: 18px;
+  transform: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .si-disclosure-indicator [data-disclosure-vertical] { transition: none; }
+}

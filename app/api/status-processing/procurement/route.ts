@@ -1,3 +1,8 @@
+import {verifiedShippingActuals} from '@/lib/procurement/operations-store';
+import {OperationsError} from '@/lib/procurement/operations-policy';
+import { registerApprovedOrder,syncPurchasingStage } from '@/lib/procurement/purchasing-store';
+import { after } from 'next/server';
+import { dispatchBuyerEmails } from '@/lib/procurement/buyer-email';
 import { withAdminActivity } from '@/lib/activity/route';
 import { dispatchProcurementReviewEmails } from '@/lib/procurement/reviewEmail';
 import { getProcurementOrderLifecycle } from '@/lib/procurement/orderLifecycle';
@@ -74,8 +79,8 @@ import { reconcileManualProcurementBankPayment } from '@/lib/procurement/manualB
   const exchangeRate2 = formData.get('exchangeRate2') as string;
   const exchangeRate3 = formData.get('exchangeRate3') as string;
 
-  const actualWeight = formData.get('actualWeight') as string;
-  const actualDomesticShippingCost = formData.get('actualDomesticShippingCost') as string;
+  let actualWeight = formData.get('actualWeight') as string;
+  let actualDomesticShippingCost = formData.get('actualDomesticShippingCost') as string;
 
   const trackingCompany = formData.get('trackingCompany') as string;
   const trackingNumber = formData.get('trackingNumber') as string;
@@ -112,6 +117,7 @@ import { reconcileManualProcurementBankPayment } from '@/lib/procurement/manualB
     },
     select: {
       status: true,
+      pidAdmin: true,
       shippingMeasurementUnit: true,
       shippingPricingVersion: true,
     },
@@ -140,12 +146,14 @@ import { reconcileManualProcurementBankPayment } from '@/lib/procurement/manualB
   }
 
   if (recordStatus === 'approved' && newStatus === 'pay-for-shipping') {
+    try{const verified=await prisma.$transaction(tx=>verifiedShippingActuals(tx,pidOrder));actualWeight=verified.billable;actualDomesticShippingCost=verified.domesticRmb;}
+    catch(e){return NextResponse.json({message:e instanceof OperationsError?e.message:'Unable to verify the warehouse records.'},{status:409});}
     const deviceLifecycle = await getProcurementOrderLifecycle(pidOrder);
     const deviceOnly = deviceLifecycle.deviceShipping.enabled && deviceLifecycle.deviceShipping.otherLines === 0;
     const actualWeightValue = Number(actualWeight);
     const actualDomesticShippingCostValue = Number(actualDomesticShippingCost);
 
-    if (!Number.isFinite(actualWeightValue) || (deviceOnly ? actualWeightValue !== 0 : actualWeightValue <= 0) || !Number.isFinite(actualDomesticShippingCostValue) || actualDomesticShippingCostValue <= 0) {
+    if (!Number.isFinite(actualWeightValue) || (deviceOnly ? actualWeightValue !== 0 : actualWeightValue <= 0) || !Number.isFinite(actualDomesticShippingCostValue) || actualDomesticShippingCostValue < 0) {
       return NextResponse.json(
         {
           statusx: 'ACTION_FAILED',
@@ -275,6 +283,7 @@ import { reconcileManualProcurementBankPayment } from '@/lib/procurement/manualB
   const updatex = await prisma.$transaction(async (tx) => {
     const [locked] = await tx.$queryRaw<Array<{ status: string }>>`SELECT status FROM orders WHERE pidOrder=${pidOrder} FOR UPDATE`;
     if (!locked || locked.status !== recordStatus) throw new Error('Order changed. Refresh before trying again.');
+    if(recordStatus==='approved'&&newStatus==='pay-for-shipping'){const verified=await verifiedShippingActuals(tx,pidOrder);actualWeight=verified.billable;actualDomesticShippingCost=verified.domesticRmb;}
     if (POST_APPROVED_STAGES.includes(recordStatus) || POST_APPROVED_STAGES.includes(newStatus)) {
       await tx.$executeRaw`UPDATE orders SET cancellationLockedAt=COALESCE(cancellationLockedAt,NOW(3)) WHERE pidOrder=${pidOrder}`;
     }
@@ -295,7 +304,7 @@ import { reconcileManualProcurementBankPayment } from '@/lib/procurement/manualB
 
     const updatedOrder = await tx.orders.update({
       where: { pidUser, pidOrder },
-      data: { status: newStatus === 'revert_to_approved' ? 'approved' : newStatus, updatedAt: new Date() },
+      data: { status: newStatus === 'revert_to_approved' ? 'approved' : newStatus, ...(recordStatus==='approved'&&newStatus==='pay-for-shipping'?{orderWeight:actualWeight,shippingCost1:actualDomesticShippingCost}:{}), updatedAt: new Date(), ...(newStatus==='approved' && !orderRecord.pidAdmin ? {pidAdmin:access.admin.pidUser,claimedAt:new Date()}: {}) },
     });
 
     await reconcileManualProcurementBankPayment(tx, {
@@ -307,11 +316,16 @@ import { reconcileManualProcurementBankPayment } from '@/lib/procurement/manualB
       customerEmail: user.userEmail,
     });
 
+    if (newStatus === 'approved' || newStatus === 'revert_to_approved') await registerApprovedOrder(tx,pidOrder,access.admin.pidUser);
+    await syncPurchasingStage(tx,pidOrder,newStatus,access.admin.pidUser);
+
     if (newStatus === 'completed') {
       await tx.$executeRaw`INSERT INTO procurement_review_emails (pidOrder,note) VALUES (${pidOrder},${message || null}) ON DUPLICATE KEY UPDATE pidOrder=VALUES(pidOrder)`;
     }
     return updatedOrder;
   });
+
+    if (newStatus === 'approved') after(() => dispatchBuyerEmails(pidOrder));
 
     if (newStatus !== 'revert_to_approved') {
       await Promise.allSettled([

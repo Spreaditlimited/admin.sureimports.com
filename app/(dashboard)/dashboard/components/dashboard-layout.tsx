@@ -83,6 +83,10 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
   useEffect(() => {
     const trimmed = searchQuery.trim();
+    if ((user?.serviceKeys?.some(k=>["procurement_buying","procurement_warehouse"].includes(k)) || (user?.serviceKeys?.includes("procurement_funding")&&!user?.serviceKeys?.includes("procurement")))) {
+      setSearchResults(/^#?\d+$/.test(trimmed)?[{entityType:'Procurement',entityId:trimmed,title:`Find order ${trimmed}`,subtitle:'Search approved purchasing orders',route:`/dashboard/procurement?q=${encodeURIComponent(trimmed)}`}]:[]);
+      setIsSearchLoading(false);return;
+    }
     if (trimmed.length < 2) {
       setSearchResults([]);
       setIsSearchLoading(false);
@@ -122,7 +126,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
       clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [searchQuery]);
+  }, [searchQuery, user?.serviceKeys]);
 
   const navigateToResult = (result: GlobalSearchResult) => {
     router.push(result.route);
@@ -225,7 +229,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                 }}
                 onFocus={() => setIsSearchOpen(true)}
                 onKeyDown={handleSearchKeyDown}
-                placeholder="Search orders, customers, invoices..."
+                placeholder={(user?.serviceKeys?.some(k=>["procurement_buying","procurement_warehouse"].includes(k)) || (user?.serviceKeys?.includes("procurement_funding")&&!user?.serviceKeys?.includes("procurement"))) ? "Search by order number…" : "Search orders, customers, invoices..."}
                 aria-label="Global dashboard search"
               />
 

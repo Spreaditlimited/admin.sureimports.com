@@ -1,3 +1,5 @@
+
+import { DisclosureSummary } from '@/components/ui/disclosure';
 import TrainingSnapshot from "./TrainingSnapshot";
 import TrainingRegistrations, {
   type TrainingRegistration,
@@ -237,9 +239,9 @@ export default async function TrainingPage({
             </div>
             {canEdit && (
               <details className="mt-6">
-                <summary className="cursor-pointer text-sm font-medium">
+                <DisclosureSummary className="cursor-pointer text-sm font-medium">
                   Manage training room
-                </summary>
+                </DisclosureSummary>
                 <p className="my-4 max-w-2xl text-sm leading-6 text-muted-foreground">
                   Use a dedicated Sure Imports room. Verify the host’s Zoom
                   licence and attendee capacity before opening registration.

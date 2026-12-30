@@ -1,4 +1,6 @@
 "use client";
+
+import { DisclosureSummary, DisclosureIndicator } from '@/components/ui/disclosure';
 import FezTrackingDetails from "./FezTrackingDetails";
 import DeliveryProgress from "@/components/deliveries/DeliveryProgress";
 export type DeliveryPanelSummary = {
@@ -384,6 +386,7 @@ export default function ShopFezPanel({
               : active
                 ? "View delivery"
                 : "Arrange delivery"}
+            <DisclosureIndicator expanded={open} />
           </button>
         </div>
       )}
@@ -759,9 +762,9 @@ export default function ShopFezPanel({
             )}
             {data.jobs.some((j) => j.status === "CANCELLED") && (
               <details className="rounded-lg border border-border p-3">
-                <summary className="cursor-pointer text-sm font-medium">
+                <DisclosureSummary className="cursor-pointer text-sm font-medium">
                   Previous unbooked requests
-                </summary>
+                </DisclosureSummary>
                 <div className="mt-3 space-y-3">
                   {data.jobs
                     .filter((j) => j.status === "CANCELLED")

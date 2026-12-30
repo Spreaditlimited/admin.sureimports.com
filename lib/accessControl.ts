@@ -20,9 +20,12 @@ export const ADMIN_SERVICES = [
   },
   {
     key: "procurement",
-    label: "Procurement",
+    label: "Procurement · Reviewer",
     defaultRoute: "/dashboard/procurement?status=pending",
   },
+  { key: "procurement_buying", label: "Procurement · Buyer", defaultRoute: "/dashboard/procurement" },
+  { key: "procurement_warehouse", label: "Procurement · Warehouse Manager", defaultRoute: "/dashboard/procurement" },
+  { key: "procurement_funding", label: "Procurement · Buyer Funding", defaultRoute: "/dashboard/procurement" },
   {
     key: "corporate_gifts",
     label: "Corporate Sourcing",
@@ -213,6 +216,9 @@ export function hasServiceAccess(
   serviceKeys: string[] = [],
 ) {
   if (isSuperAdminStatus(userStatus)) return true;
+  if (serviceKeys.includes("procurement_buying")) return serviceKey === "procurement" || serviceKey === "procurement_buying";
+  if (serviceKeys.includes("procurement_warehouse")) return serviceKey === "procurement" || serviceKey === "procurement_warehouse";
+  if (serviceKey === "procurement" && serviceKeys.includes("procurement_funding")) return true;
   if (
     serviceKeys.includes("system_settings") &&
     ["admin_mgt", "shipping_plans", "exchange_rates"].includes(serviceKey)
@@ -241,6 +247,7 @@ export function getFirstAllowedDashboardRoute(
   serviceKeys: string[] = [],
 ) {
   if (isSuperAdminStatus(userStatus)) return "/dashboard";
+  if (serviceKeys.some(k=>["procurement_buying","procurement_warehouse","procurement_funding"].includes(k))) return "/dashboard/procurement";
 
   for (const serviceKey of ALL_SERVICE_KEYS) {
     if (serviceKeys.includes(serviceKey)) {

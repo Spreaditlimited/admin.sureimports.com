@@ -1,4 +1,6 @@
 'use client';
+
+import { DisclosureSummary } from '@/components/ui/disclosure';
 import { useEffect, useRef, useState } from 'react';
 type Contact = {
   name: string;
@@ -215,7 +217,7 @@ export default function FezWarrantyPanel({
                 </p>
               )}
               <details>
-                <summary>Review route, contacts &amp; parcel</summary>
+                <DisclosureSummary>Review route, contacts &amp; parcel</DisclosureSummary>
                 {j.route && (
                   <>
                     <p>
@@ -342,7 +344,7 @@ export default function FezWarrantyPanel({
           ))}
           {!active && (
             <details open>
-              <summary>Request a carrier quote</summary>
+              <DisclosureSummary>Request a carrier quote</DisclosureSummary>
               <form
                 className="wc-form"
                 onSubmit={(e) => {
