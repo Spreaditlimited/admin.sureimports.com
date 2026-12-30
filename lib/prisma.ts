@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { PrismaClient } from '@prisma/client'
 
 const globalForPrisma = global as unknown as { prisma: PrismaClient }
@@ -6,7 +8,13 @@ function databaseUrlWithAbsoluteCertificate(value: string | undefined) {
   if (!value) return value
   const url = new URL(value)
   const certificate = url.searchParams.get('sslcert')
-  if (certificate && !certificate.startsWith('/')) {
+  if (certificate?.replace(/^\.\//, '') === 'certificates/mysql-ca.crt') {
+    // Proxy has a separate Node function trace. A static filesystem read keeps
+    // the trusted CA in that bundle as well as in ordinary route functions.
+    const certificateFile = join(process.cwd(), 'certificates/mysql-ca.crt')
+    readFileSync(certificateFile)
+    url.searchParams.set('sslcert', certificateFile)
+  } else if (certificate && !certificate.startsWith('/')) {
     url.searchParams.set('sslcert', `${process.cwd()}/${certificate.replace(/^\.\//, '')}`)
   }
   return url.toString()

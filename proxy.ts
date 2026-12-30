@@ -46,7 +46,11 @@ export async function proxy(request: NextRequest) {
       );
     }
     return NextResponse.next();
-  } catch {
+  } catch (error) {
+    console.error('Admin role boundary database check failed', {
+      code: (error as { code?: string }).code || 'DATABASE_READ_FAILED',
+      databaseCode: (error as { meta?: { code?: string } }).meta?.code,
+    });
     return NextResponse.json(
       { message: "Access could not be checked. Please retry." },
       { status: 503 },
