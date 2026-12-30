@@ -102,6 +102,8 @@ export function outcomeFor(status: number, body: unknown) {
 }
 export function activityLabel(route: string, method: string) {
   const clearLabels: Record<string, string> = {
+    "/api/procurement/assistance/expire":
+      "Expire procurement assistance requests",
     "/api/crud/store/create": "Add shop product",
     "/api/crud/store/update": "Update shop product",
     "/api/crud/store/delete": "Delete shop product",

@@ -46,6 +46,7 @@ const initial = {
   from: watDate(new Date(Date.now() - 29 * 86400000)),
   to: watDate(new Date()),
   actor: "",
+  background: "0",
   module: "",
   outcome: "",
   source: "",
@@ -302,6 +303,7 @@ export default function ActivityWorkspace({
     setHistory([]);
   }
   const active = !!(
+    filters.background === "1" ||
     filters.actor ||
     filters.module ||
     filters.outcome ||
@@ -485,8 +487,33 @@ export default function ActivityWorkspace({
               Apply filters
             </button>
           </div>
+          <label className="flex cursor-pointer items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              checked={draft.background === "1"}
+              onChange={(e) =>
+                setDraft((v) => ({
+                  ...v,
+                  background: e.target.checked ? "1" : "0",
+                }))
+              }
+              className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+            />
+            <span>
+              Include background checks
+              <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                Show historical procurement checks as well as operational
+                actions. No records are deleted.
+              </span>
+            </span>
+          </label>
         </form>
       </section>
+      <p className="px-1 text-xs leading-5 text-muted-foreground">
+        {filters.background === "1"
+          ? "Showing operational actions and historical background checks."
+          : "Routine background checks are hidden. Use filters to include them when reviewing the complete history."}
+      </p>
       {error && (
         <div data-si-notice="error" role="alert">
           {error}

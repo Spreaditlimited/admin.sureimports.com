@@ -1,9 +1,9 @@
-import { withAdminActivity } from '@/lib/activity/route';
+import { withAdminActivity, describeActivity } from "@/lib/activity/route";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdminServiceAccess } from "@/app/api/_lib/adminAccess";
 
- async function activityGET() {
+async function activityGET(request: Request) {
   const access = await requireAdminServiceAccess("procurement", "view");
   if (!access.ok) return access.response;
   const expiringCases = await prisma.procurement_assistance_cases.findMany({
@@ -40,22 +40,40 @@ import { requireAdminServiceAccess } from "@/app/api/_lib/adminAccess";
           ]
         : [];
     });
-    await prisma.$transaction([
-      ...releaseOperations,
-      prisma.procurement_assistance_cases.updateMany({
-        where: {
-          pidCase: { in: expiringCases.map((item) => item.pidCase) },
-          status: "ACTIVE",
-        },
-        data: {
-          status: "EXPIRED",
-          activeRequestKey: null,
-          assignedAdminPidUser: null,
-          assignedAdminName: null,
-          claimedAt: null,
-        },
-      }),
-    ]);
+    // Polling the list is a read. Audit only the expiry operation, before
+    // it changes records, so storage failure still blocks the mutation.
+    const expire = withAdminActivity(
+      "/api/procurement/assistance/expire",
+      async (_request: Request) => {
+        const results = await prisma.$transaction([
+          ...releaseOperations,
+          prisma.procurement_assistance_cases.updateMany({
+            where: {
+              pidCase: { in: expiringCases.map((item) => item.pidCase) },
+              status: "ACTIVE",
+            },
+            data: {
+              status: "EXPIRED",
+              activeRequestKey: null,
+              assignedAdminPidUser: null,
+              assignedAdminName: null,
+              claimedAt: null,
+            },
+          }),
+        ]);
+        describeActivity({
+          casesExpired: results.at(-1)?.count || 0,
+          ordersReleased: results
+            .slice(0, -1)
+            .reduce((total, result) => total + result.count, 0),
+          caseIds: expiringCases.map((item) => item.pidCase),
+          operations: results.map((result) => ({ count: result.count })),
+        });
+        return NextResponse.json({ ok: true });
+      },
+    );
+    const expired = await expire(request);
+    if (!expired.ok) return expired;
   }
   const cases = await prisma.procurement_assistance_cases.findMany({
     where: { status: "ACTIVE" },
@@ -97,4 +115,4 @@ import { requireAdminServiceAccess } from "@/app/api/_lib/adminAccess";
   );
 }
 
-export const GET = withAdminActivity('/api/procurement/assistance', activityGET);
+export const GET = activityGET;

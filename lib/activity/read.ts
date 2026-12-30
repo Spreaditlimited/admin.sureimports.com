@@ -124,6 +124,12 @@ export async function readActivity(params: URLSearchParams) {
   )
     throw Error("INVALID_FILTER");
   const conditions = [Prisma.sql`x.createdAt>=${from} AND x.createdAt<${to}`];
+  // Preserve historical polling records, but do not let routine refreshes bury
+  // operational activity. Real expiry changes use a distinct audited route.
+  if (params.get("background") !== "1")
+    conditions.push(
+      Prisma.sql`NOT (x.source='Admin action' AND COALESCE(x.route,'')='/api/procurement/assistance' AND COALESCE(x.method,'')='GET')`,
+    );
   if (area) conditions.push(Prisma.sql`x.module=${area}`);
   if (actor) conditions.push(Prisma.sql`x.actorId=${actor}`);
   if (outcome) conditions.push(Prisma.sql`x.outcome=${outcome}`);

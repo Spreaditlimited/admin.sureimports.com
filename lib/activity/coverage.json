@@ -606,12 +606,6 @@
     "originalBodyHash": "cf89cf3811521662759655c9bc41e145d5aac4971a5739026f563e13d7ce456c"
   },
   {
-    "route": "/api/procurement/assistance",
-    "file": "app/api/procurement/assistance/route.ts",
-    "method": "GET",
-    "originalBodyHash": "b82ac9e6d47c023487d22d7f25377f0d0784dca68881772269d8ddee6f1036c4"
-  },
-  {
     "route": "/api/procurement/cancellation",
     "file": "app/api/procurement/cancellation/route.ts",
     "method": "POST",
