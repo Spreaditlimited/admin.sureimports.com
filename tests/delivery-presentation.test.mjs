@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {deliveryState, deliveryFilters, matchesDeliverySearch, deliveryDate, deliveryMoney, deliverySourceLabel} from '../lib/fez/delivery-presentation.ts';
+import {deliveryState, deliveryFilters, matchesDeliverySearch, deliveryDate, deliveryDateLabels, deliveryMoney, deliverySourceLabel} from '../lib/fez/delivery-presentation.ts';
 const now=Date.parse('2026-12-22T10:00:00Z');
 test('a quote is ready only before a valid expiry',()=>{
  for(const expiry of [null,'invalid','2026-12-22T10:00:00Z','2026-12-22T09:59:59Z']) assert.equal(deliveryState({status:'QUOTED',quoteExpiresAt:expiry},now).group,'attention');
@@ -32,4 +32,12 @@ test('display values use naira minor units and Lagos calendar dates',()=>{
  assert.equal(deliveryDate('2026-12-21T23:30:00Z'),'22 Dec 2026');
  assert.equal(deliveryDate('not a date'),'Date unavailable');
  for(const [sourceType,label] of [['STORE','Shop order'],['PROCUREMENT','Procurement'],['SHIPPING_ONLY','Shipping only'],[null,'Standalone parcel']]) assert.equal(deliverySourceLabel({kind:'GENERAL',sourceType}),label);
+});
+
+test('booking dates stay distinct from draft creation and missing history is explicit',()=>{
+ const dates=deliveryDateLabels({createdAt:'2026-12-24T15:35:47Z',bookedAt:'2026-12-29T10:24:53Z',status:'BOOKED'});
+ assert.deepEqual(dates,{created:'Created 24 Dec 2026',booked:'Booked 29 Dec 2026'});
+ for(const bookedAt of [undefined,null,'invalid']) assert.equal(deliveryDateLabels({createdAt:row.createdAt,status:'BOOKED',bookedAt}).booked,'Booking date unavailable');
+ assert.equal(deliveryDateLabels(row).booked,null);
+ assert.equal(deliveryDateLabels({createdAt:row.createdAt,bookedAt:'2026-12-28T23:30:00Z',status:'BOOKED'}).booked,'Booked 29 Dec 2026');
 });

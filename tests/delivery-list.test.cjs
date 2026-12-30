@@ -29,3 +29,13 @@ test('all 50 records use one batch detail query and serialize bigint prices safe
  assert.equal(data.deliveries[0].quoteTotalMinor,295116);assert.equal(data.deliveries[0].recipientName,'Example');assert.equal(data.deliveries[0].destination,'Ogba, Lagos');assert.equal(data.deliveries[0].description,null);assert.equal(data.deliveries[0].sourceType,'PROCUREMENT');assert.equal(data.deliveries[1].quoteTotalMinor,null);
  assert.deepEqual(x.queries[0].values,[1,1,1,1]);assert.equal(x.queries[1].values.length,50);assert.match(x.queries[1].sql,/NOT EXISTS/);assert.equal(r.headers.get('Cache-Control'),'private, no-store');
 });
+
+test('booking date comes from confirmed event history, preserving the draft date in two queries',async()=>{
+ const createdAt=new Date('2026-12-24T15:35:47Z'),bookedAt=new Date('2026-12-29T10:24:53Z');
+ const x=setup({rows:[{orderId:'D-1',createdAt}],jobs:[{orderId:'D-1',status:'BOOKED',bookedAt}]});
+ const data=await (await x.get()).json();
+ assert.equal(data.deliveries[0].createdAt,createdAt.toISOString());
+ assert.equal(data.deliveries[0].bookedAt,bookedAt.toISOString());
+ assert.equal(x.queries.length,2);
+ assert.match(x.queries[1].sql,/SELECT MIN\(e.createdAt\) FROM shop_fez_events e WHERE e.jobId=j.id AND e.kind='BOOKED'/);
+});

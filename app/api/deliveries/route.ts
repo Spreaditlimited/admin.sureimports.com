@@ -36,7 +36,7 @@ export async function GET() {
     );
     const jobs = rows.length
       ? await prisma.$queryRaw<any[]>(
-          Prisma.sql`SELECT j.orderId,j.status,j.quoteExpiresAt,j.trackingId,j.providerStatus,j.quoteTotalMinor,JSON_UNQUOTE(JSON_EXTRACT(j.input,'$.recipient.name')) recipientName,JSON_UNQUOTE(JSON_EXTRACT(j.input,'$.recipient.city')) recipientCity,JSON_UNQUOTE(JSON_EXTRACT(j.input,'$.recipient.state')) recipientState,JSON_UNQUOTE(JSON_EXTRACT(j.input,'$.description')) description FROM shop_fez_jobs j WHERE j.orderId IN (${Prisma.join(rows.map((r) => r.orderId))}) AND NOT EXISTS (SELECT 1 FROM shop_fez_jobs newer WHERE newer.orderId=j.orderId AND (newer.createdAt>j.createdAt OR (newer.createdAt=j.createdAt AND newer.id>j.id)))`,
+          Prisma.sql`SELECT j.orderId,(SELECT MIN(e.createdAt) FROM shop_fez_events e WHERE e.jobId=j.id AND e.kind='BOOKED') bookedAt,j.status,j.quoteExpiresAt,j.trackingId,j.providerStatus,j.quoteTotalMinor,JSON_UNQUOTE(JSON_EXTRACT(j.input,'$.recipient.name')) recipientName,JSON_UNQUOTE(JSON_EXTRACT(j.input,'$.recipient.city')) recipientCity,JSON_UNQUOTE(JSON_EXTRACT(j.input,'$.recipient.state')) recipientState,JSON_UNQUOTE(JSON_EXTRACT(j.input,'$.description')) description FROM shop_fez_jobs j WHERE j.orderId IN (${Prisma.join(rows.map((r) => r.orderId))}) AND NOT EXISTS (SELECT 1 FROM shop_fez_jobs newer WHERE newer.orderId=j.orderId AND (newer.createdAt>j.createdAt OR (newer.createdAt=j.createdAt AND newer.id>j.id)))`,
         )
       : [];
     const latest = new Map(jobs.map((j) => [j.orderId, j]));

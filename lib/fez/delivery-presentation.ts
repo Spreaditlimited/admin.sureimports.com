@@ -4,6 +4,7 @@ export type DeliveryListItem = {
   relatedReference: string | null;
   kind: string;
   createdAt: string;
+  bookedAt?: string | null;
   sourceType?: string | null;
   sourceId?: string | null;
   status?: string | null;
@@ -210,4 +211,20 @@ export function deliveryDate(value: string) {
         year: "numeric",
       }).format(date)
     : "Date unavailable";
+}
+
+/** A draft's creation date must never stand in for confirmed booking. */
+export function deliveryDateLabels(
+  row: Pick<DeliveryListItem, "createdAt" | "bookedAt" | "status">,
+) {
+  const booked =
+    row.bookedAt && Number.isFinite(new Date(row.bookedAt).getTime());
+  return {
+    created: `Created ${deliveryDate(row.createdAt)}`,
+    booked: booked
+      ? `Booked ${deliveryDate(row.bookedAt!)}`
+      : row.status === "BOOKED"
+        ? "Booking date unavailable"
+        : null,
+  };
 }

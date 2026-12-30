@@ -17,7 +17,7 @@ import {
 import { AdminSearchInput } from "@/components/search/AdminSearchInput";
 import { adminButtons } from "@/lib/ui/admin-buttons";
 import {
-  deliveryDate,
+  deliveryDateLabels,
   deliveryFilters,
   deliveryMoney,
   deliverySourceLabel,
@@ -426,6 +426,7 @@ export default function DeliveryWorkspace() {
               <div>
                 {visible.map((row) => {
                   const state = deliveryState(row, now);
+                  const dates = deliveryDateLabels(row);
                   return (
                     <Link
                       key={row.orderId}
@@ -441,7 +442,15 @@ export default function DeliveryWorkspace() {
                         </span>
                         <span className={styles.recordSub}>
                           {deliverySourceLabel(row)} ·{" "}
-                          {deliveryDate(row.createdAt)}
+                          {dates.booked || dates.created}
+                        </span>
+                        {dates.booked && (
+                          <span className={styles.recordSub}>
+                            {dates.created}
+                          </span>
+                        )}
+                        <span className="sr-only">
+                          Delivery dates are shown in Lagos time.
                         </span>
                         <span className={styles.recordCode}>
                           {row.trackingId
