@@ -1,12 +1,19 @@
-// The Node proxy deploys separately from route handlers. Its native Prisma
-// engine and trusted MySQL CA must both be in the traced production bundle.
+// Next's route tracing includes do not cover the separately emitted Node proxy.
+// Register its trusted CA in the trace before Vercel packages the function.
 const assert = require('node:assert/strict');
-const { readFileSync, existsSync } = require('node:fs');
-const { resolve, dirname } = require('node:path');
+const { readFileSync, writeFileSync, existsSync } = require('node:fs');
+const { resolve, dirname, relative, sep } = require('node:path');
 const trace = resolve('.next/server/middleware.js.nft.json');
+const certificate = resolve('certificates/mysql-ca.crt');
 assert(existsSync(trace), 'Admin proxy production trace is missing.');
-const files = JSON.parse(readFileSync(trace, 'utf8')).files;
-const ca = files.find(file => file.endsWith('/certificates/mysql-ca.crt'));
-assert(ca && existsSync(resolve(dirname(trace), ca)), 'Trusted database CA is missing from the admin proxy bundle.');
-assert(files.some(file => file.includes('/.prisma/client/') && file.endsWith('.node')), 'Native Prisma engine is missing from the admin proxy bundle.');
-console.log('Admin proxy bundle verified: trusted database CA and native Prisma engine included.');
+assert(existsSync(certificate), 'Trusted database CA source is missing.');
+assert.match(readFileSync(certificate, 'utf8'), /-----BEGIN CERTIFICATE-----/);
+const manifest = JSON.parse(readFileSync(trace, 'utf8'));
+const asset = relative(dirname(trace), certificate).split(sep).join('/');
+if (!manifest.files.includes(asset)) {
+  manifest.files.push(asset);
+  writeFileSync(trace, JSON.stringify(manifest));
+}
+assert(existsSync(resolve(dirname(trace), asset)), 'Trusted database CA cannot be packaged.');
+assert(manifest.files.some(file => file.includes('/.prisma/client/') && file.endsWith('.node')), 'Native Prisma engine is missing from the admin proxy bundle.');
+console.log('Admin proxy packaging verified: trusted database CA and native Prisma engine included.');
