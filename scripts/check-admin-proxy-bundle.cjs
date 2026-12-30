@@ -1,19 +1,13 @@
-// Next's route tracing includes do not cover the separately emitted Node proxy.
-// Register its trusted CA in the trace before Vercel packages the function.
+// Native database work belongs in the normal API bundle, never in the proxy.
 const assert = require('node:assert/strict');
-const { readFileSync, writeFileSync, existsSync } = require('node:fs');
-const { resolve, dirname, relative, sep } = require('node:path');
-const trace = resolve('.next/server/middleware.js.nft.json');
-const certificate = resolve('certificates/mysql-ca.crt');
-assert(existsSync(trace), 'Admin proxy production trace is missing.');
-assert(existsSync(certificate), 'Trusted database CA source is missing.');
-assert.match(readFileSync(certificate, 'utf8'), /-----BEGIN CERTIFICATE-----/);
-const manifest = JSON.parse(readFileSync(trace, 'utf8'));
-const asset = relative(dirname(trace), certificate).split(sep).join('/');
-if (!manifest.files.includes(asset)) {
-  manifest.files.push(asset);
-  writeFileSync(trace, JSON.stringify(manifest));
-}
-assert(existsSync(resolve(dirname(trace), asset)), 'Trusted database CA cannot be packaged.');
-assert(manifest.files.some(file => file.includes('/.prisma/client/') && file.endsWith('.node')), 'Native Prisma engine is missing from the admin proxy bundle.');
-console.log('Admin proxy packaging verified: trusted database CA and native Prisma engine included.');
+const { readFileSync, existsSync } = require('node:fs');
+const { resolve, dirname } = require('node:path');
+const proxyTrace = resolve('.next/server/middleware.js.nft.json');
+const routeTrace = resolve('.next/server/app/api/auth/access-boundary/route.js.nft.json');
+const proxyFiles = JSON.parse(readFileSync(proxyTrace, 'utf8')).files;
+assert(!proxyFiles.some(file => file.includes('/.prisma/')), 'Do not bundle the native database client into the proxy.');
+const routeFiles = JSON.parse(readFileSync(routeTrace, 'utf8')).files;
+const ca = routeFiles.find(file => file.endsWith('/certificates/mysql-ca.crt'));
+assert(ca && existsSync(resolve(dirname(routeTrace), ca)), 'Trusted CA is missing from the access-check API bundle.');
+assert(routeFiles.some(file => file.includes('/.prisma/client/') && file.endsWith('.node')), 'Native database engine is missing from the access-check API bundle.');
+console.log('Admin access packaging verified: lightweight proxy; trusted CA and native engine in the protected API route.');

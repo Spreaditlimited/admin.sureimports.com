@@ -1,0 +1,43 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { verifyToken } from "@/lib/jwt";
+import { isBuyerOnly } from "@/lib/procurement/buyer-policy";
+
+// A normal Node route keeps the trusted CA/native database engine in the
+// established API bundle. Never trust role claims supplied by the browser.
+export async function GET(request: NextRequest) {
+  const token = request.cookies.get("token")?.value;
+  const payload = token
+    ? (verifyToken(token) as { pidUser?: string } | null)
+    : null;
+  if (!payload?.pidUser)
+    return NextResponse.json({ message: "Sign in." }, { status: 401 });
+  const [admin] = await prisma.$queryRaw<
+    Array<{
+      userStatus: string | null;
+      canView: number | null;
+      warehouseView: number | null;
+      fundingView: number | null;
+      permissionCount: bigint;
+    }>
+  >`SELECT a.userStatus,p.canView,w.canView warehouseView,f.canView fundingView,(SELECT COUNT(*) FROM admin_permissions ap WHERE ap.pidUser=a.pidUser AND ap.canView=1) permissionCount FROM admin a LEFT JOIN admin_permissions p ON p.pidUser=a.pidUser AND p.serviceKey='procurement_buying' LEFT JOIN admin_permissions w ON w.pidUser=a.pidUser AND w.serviceKey='procurement_warehouse' LEFT JOIN admin_permissions f ON f.pidUser=a.pidUser AND f.serviceKey='procurement_funding' WHERE a.pidUser=${payload.pidUser}`;
+  if (!admin)
+    return NextResponse.json({ message: "Sign in again." }, { status: 401 });
+  const restricted =
+    isBuyerOnly(
+      admin.userStatus,
+      admin.canView
+        ? ["procurement_buying"]
+        : admin.warehouseView
+          ? ["procurement_warehouse"]
+          : admin.fundingView && Number(admin.permissionCount) === 1
+            ? ["procurement_funding"]
+            : [],
+    ) ||
+    (!["L1", "superadmin"].includes(admin.userStatus || "") &&
+      Number(admin.permissionCount) === 0);
+  return NextResponse.json(
+    { restricted },
+    { headers: { "Cache-Control": "private, no-store" } },
+  );
+}
