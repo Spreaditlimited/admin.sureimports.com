@@ -1,3 +1,11 @@
+import TrainingSnapshot from "./TrainingSnapshot";
+import TrainingRegistrations, {
+  type TrainingRegistration,
+} from "./TrainingRegistrations";
+import type {
+  TrainingMeasurement,
+  SourceGroup,
+} from "@/lib/trainingMeasurement";
 import InvitationAdmin from "./InvitationAdmin";
 import { Prisma } from "@prisma/client";
 import { redirect } from "next/navigation";
@@ -24,20 +32,6 @@ type Settings = {
   zoomProvisionStatus: string;
   zoomVerifiedAt: Date | null;
 };
-type Row = {
-  id: string;
-  fullName: string;
-  email: string;
-  whatsapp: string;
-  startsAt: Date;
-  status: string;
-  sessionStatus: string;
-  joinedAt: Date | null;
-  remindersStoppedAt: Date | null;
-  confirmation: string | null;
-  pending: bigint;
-  problems: bigint;
-};
 export default async function TrainingPage({
   searchParams,
 }: {
@@ -49,10 +43,14 @@ export default async function TrainingPage({
     .trim()
     .slice(0, 80);
   let settings: Settings | undefined,
-    rows: Row[] = [],
+    rows: TrainingRegistration[] = [],
     sessions: Array<{ startsAt: Date; status: string; total: bigint }> = [],
     counts: Array<{ status: string; total: bigint }> = [];
   let available = true;
+  let registrationCount = 0;
+  let measurementsAvailable = true;
+  let measurements: TrainingMeasurement[] = [];
+  let sourceGroups: SourceGroup[] = [];
   let notices: Array<{
     id: string;
     fullName: string;
@@ -66,8 +64,8 @@ export default async function TrainingPage({
       prisma.$queryRaw<
         Settings[]
       >`SELECT enabled,zoomMeetingId,zoomProvisionStatus,zoomVerifiedAt FROM training_programmes WHERE id='china-import-training'`,
-      prisma.$queryRaw<Row[]>(
-        Prisma.sql`SELECT r.id,r.fullName,r.email,r.whatsapp,r.startsAt,r.status,r.joinedAt,r.remindersStoppedAt,s.status AS sessionStatus,MAX(CASE WHEN n.kind='CONFIRMATION' THEN n.status END) AS confirmation,SUM(n.status='PENDING') AS pending,SUM(n.status IN ('FAILED','REVIEW')) AS problems FROM training_registrations r JOIN training_sessions s ON s.startsAt=r.startsAt LEFT JOIN training_outbox n ON n.registrationId=r.id ${q ? Prisma.sql`WHERE r.fullName LIKE ${"%" + q + "%"} OR r.email LIKE ${"%" + q + "%"}` : Prisma.empty} GROUP BY r.id,r.fullName,r.email,r.whatsapp,r.startsAt,r.status,r.joinedAt,r.remindersStoppedAt,s.status ORDER BY r.createdAt DESC LIMIT 100`,
+      prisma.$queryRaw<TrainingRegistration[]>(
+        Prisma.sql`SELECT r.id,r.fullName,r.email,r.whatsapp,r.createdAt,r.startsAt,r.status,r.joinedAt,r.remindersStoppedAt,s.status AS sessionStatus,MAX(CASE WHEN n.kind='CONFIRMATION' THEN n.status END) AS confirmation,SUM(n.status='PENDING') AS pending,SUM(n.status IN ('FAILED','REVIEW')) AS problems FROM training_registrations r JOIN training_sessions s ON s.startsAt=r.startsAt LEFT JOIN training_outbox n ON n.registrationId=r.id WHERE r.programmeId='china-import-training' ${q ? Prisma.sql`AND (r.fullName LIKE ${"%" + q + "%"} OR r.email LIKE ${"%" + q + "%"})` : Prisma.empty} GROUP BY r.id,r.fullName,r.email,r.whatsapp,r.createdAt,r.startsAt,r.status,r.joinedAt,r.remindersStoppedAt,s.status ORDER BY r.createdAt DESC LIMIT 100`,
       ),
       prisma.$queryRaw<
         Array<{ startsAt: Date; status: string; total: bigint }>
@@ -75,16 +73,39 @@ export default async function TrainingPage({
       prisma.$queryRaw<
         Array<{ status: string; total: bigint }>
       >`SELECT status,COUNT(*) AS total FROM training_outbox GROUP BY status`,
+      prisma.$queryRaw<
+        Array<{ total: bigint }>
+      >`SELECT COUNT(*) AS total FROM training_registrations WHERE programmeId='china-import-training'`,
     ]);
     settings = results[0][0];
     rows = results[1];
     sessions = results[2];
     counts = results[3];
+    registrationCount = Number(results[4][0].total);
     available = Boolean(settings);
     notices =
       await prisma.$queryRaw`SELECT n.id,r.fullName,n.kind,n.status,n.attempts,n.lastError FROM training_outbox n JOIN training_registrations r ON r.id=n.registrationId WHERE n.status IN ('FAILED','REVIEW') ORDER BY n.updatedAt DESC LIMIT 50`;
   } catch {
     available = false;
+  }
+  if (available) {
+    try {
+      [measurements, sourceGroups] = await Promise.all([
+        rows.length
+          ? prisma.$queryRaw<TrainingMeasurement[]>(
+              Prisma.sql`SELECT * FROM training_measurement WHERE registrationId IN (${Prisma.join(rows.map((row) => row.id))})`,
+            )
+          : Promise.resolve([]),
+        prisma.$queryRaw<
+          SourceGroup[]
+        >`SELECT m.consent,JSON_UNQUOTE(JSON_EXTRACT(m.source,'$.utm_source')) AS sourceLabel,JSON_UNQUOTE(JSON_EXTRACT(m.source,'$.utm_medium')) AS mediumLabel,JSON_UNQUOTE(JSON_EXTRACT(m.source,'$.referrer')) AS referrerLabel,JSON_UNQUOTE(JSON_EXTRACT(m.source,'$.utm_campaign')) AS campaignLabel,COUNT(*) AS total,COALESCE(SUM(m.status='SENT'),0) AS received,COALESCE(SUM(m.status='FAILED'),0) AS failed,COALESCE(SUM(m.status IN ('PENDING','SENDING')),0) AS pending,COALESCE(SUM(m.status='SKIPPED'),0) AS skipped,SUM(m.registrationId IS NULL) AS unrecorded FROM training_registrations r LEFT JOIN training_measurement m ON m.registrationId=r.id WHERE r.programmeId='china-import-training' GROUP BY m.consent,sourceLabel,mediumLabel,referrerLabel,campaignLabel`,
+      ]);
+    } catch (error) {
+      measurementsAvailable = false;
+      console.error("Training measurement read unavailable", {
+        code: (error as { code?: string }).code || "READ_FAILED",
+      });
+    }
   }
   const count = (status: string) =>
     Number(counts.find((row) => row.status === status)?.total || 0);
@@ -123,30 +144,72 @@ export default async function TrainingPage({
         </section>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[
-              [Mail, "Awaiting send", count("PENDING")],
+              [Users, "Registrations", registrationCount],
+              [Mail, "Emails queued", count("PENDING")],
               [Users, "Emails sent", count("SENT")],
               [
                 CalendarClock,
-                "Needs review",
+                "Emails to review",
                 count("FAILED") + count("REVIEW"),
               ],
             ].map(([Icon, label, value]) => {
               const Metric = Icon as typeof Mail;
               return (
-                <section key={String(label)} className={panel}>
-                  <Metric className="mb-4 h-5 w-5 text-primary" />
-                  <p className="text-sm text-muted-foreground">
-                    {String(label)}
-                  </p>
-                  <p className="mt-1 text-3xl font-semibold tracking-tight">
+                <section
+                  key={String(label)}
+                  className="rounded-2xl bg-card p-5 sm:p-6"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-sm text-muted-foreground">
+                      {String(label)}
+                    </p>
+                    <Metric className="h-5 w-5 shrink-0 text-primary" />
+                  </div>
+                  <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums">
                     {Number(value).toLocaleString()}
                   </p>
                 </section>
               );
             })}
           </div>
+          <p className="px-1 text-xs text-muted-foreground">
+            All dates · email figures count messages, not individual
+            registrants.
+          </p>
+          <TrainingSnapshot
+            groups={sourceGroups}
+            available={measurementsAvailable}
+          />
+          <section id="registrations" className={panel}>
+            <div className="flex flex-wrap items-center justify-between gap-5">
+              <div>
+                <h2 className="text-lg font-semibold">Registrations</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Latest 100 registrations. Open a person’s record for source,
+                  consent, email and Meta delivery details. A Zoom click is not
+                  proof of attendance.
+                </p>
+              </div>
+              <form className="flex flex-wrap items-end gap-3">
+                <AdminSearchInput
+                  name="q"
+                  defaultValue={q}
+                  aria-label="Find a registration"
+                  placeholder="Name or email"
+                  showAction={false}
+                />
+                <AdminSearchButton type="submit">Search</AdminSearchButton>
+              </form>
+            </div>
+            <TrainingRegistrations
+              rows={rows}
+              measurements={measurements}
+              available={measurementsAvailable}
+              canEdit={canEdit}
+            />
+          </section>
           <section className={panel}>
             <div className="flex flex-wrap items-center justify-between gap-5">
               <div>
@@ -267,125 +330,7 @@ export default async function TrainingPage({
               )}
             </div>
           </section>
-          <section className={panel}>
-            <div className="flex flex-wrap items-center justify-between gap-5">
-              <div>
-                <h2 className="text-lg font-semibold">Registrations</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Latest 100 registrations. A Zoom click is not proof of
-                  attendance.
-                </p>
-              </div>
-              <form className="flex flex-wrap items-end gap-3">
-                <AdminSearchInput
-                  name="q"
-                  defaultValue={q}
-                  aria-label="Find a registration"
-                  placeholder="Name or email"
-                  showAction={false}
-                />
-                <AdminSearchButton type="submit">Search</AdminSearchButton>
-              </form>
-            </div>
-            <div className="mt-6 overflow-x-auto">
-              <table className="w-full min-w-[850px] text-left text-sm">
-                <thead className="text-xs text-muted-foreground">
-                  <tr>
-                    {[
-                      "Registrant",
-                      "Session",
-                      "Attendance",
-                      "Email delivery",
-                      "",
-                    ].map((label, index) => (
-                      <th key={index} className="px-3 py-3 font-medium">
-                        {label}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {rows.map((row) => (
-                    <tr key={row.id}>
-                      <td className="px-3 py-5">
-                        <p className="font-medium">{row.fullName}</p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {row.email}
-                        </p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {row.whatsapp}
-                        </p>
-                      </td>
-                      <td className="px-3 py-5">
-                        {date(row.startsAt)}
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {row.sessionStatus === "OPEN"
-                            ? "7–8pm WAT"
-                            : "Cancelled"}
-                        </p>
-                      </td>
-                      <td className="px-3 py-5">
-                        {row.status === "REGISTERED"
-                          ? "Registered"
-                          : row.status === "ATTENDED"
-                            ? "Attended"
-                            : "Did not attend"}
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {row.joinedAt
-                            ? "Joining button used"
-                            : "No join click recorded"}
-                        </p>
-                      </td>
-                      <td className="px-3 py-5">
-                        <p className="capitalize">
-                          {row.confirmation?.toLowerCase() || "Not queued"}
-                        </p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {Number(row.pending)} queued · {Number(row.problems)}{" "}
-                          need review
-                          {row.remindersStoppedAt ? " · Reminders off" : ""}
-                        </p>
-                      </td>
-                      <td className="px-3 py-5">
-                        {canEdit &&
-                          row.sessionStatus === "OPEN" &&
-                          row.startsAt.getTime() <= Date.now() && (
-                            <TrainingForm className="flex flex-wrap gap-2">
-                              <input
-                                type="hidden"
-                                name="action"
-                                value="attendance"
-                              />
-                              <input type="hidden" name="id" value={row.id} />
-                              <select
-                                name="status"
-                                defaultValue={
-                                  row.status === "ATTENDED"
-                                    ? "ATTENDED"
-                                    : "NO_SHOW"
-                                }
-                                className="max-w-[155px]"
-                              >
-                                <option value="ATTENDED">Attended</option>
-                                <option value="NO_SHOW">Did not attend</option>
-                              </select>
-                              <button className={buttons.compact} type="submit">
-                                Save
-                              </button>
-                            </TrainingForm>
-                          )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {!rows.length && (
-                <p className="py-8 text-center text-sm text-muted-foreground">
-                  No registrations found.
-                </p>
-              )}
-            </div>
-          </section>
+
           {notices.length > 0 && (
             <section className={panel}>
               <h2 className="text-lg font-semibold">
