@@ -134,6 +134,11 @@ export default function TrainingRegistrations({
                   <Detail label="Email queue">
                     {Number(row.pending)} queued · {Number(row.problems)} need
                     review{row.remindersStoppedAt ? " · Reminders off" : ""}
+                    {Number(row.problems) > 0 && (
+                      <a href="#training-email-review" className="mt-2 block text-primary underline underline-offset-4">
+                        Review emails
+                      </a>
+                    )}
                   </Detail>
                   <Detail label="Joining button used">
                     {row.joinedAt

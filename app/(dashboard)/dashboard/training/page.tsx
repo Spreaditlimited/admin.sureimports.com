@@ -1,3 +1,4 @@
+import TrainingEmailReview, { type TrainingEmailNotice } from "./TrainingEmailReview";
 import TrainingDateFilter from "./TrainingDateFilter";
 import {
   trainingDateFilter,
@@ -54,14 +55,7 @@ export default async function TrainingPage({
   let measurementsAvailable = true;
   let measurements: TrainingMeasurement[] = [];
   let sourceGroups: SourceGroup[] = [];
-  let notices: Array<{
-    id: string;
-    fullName: string;
-    kind: string;
-    status: string;
-    attempts: number;
-    lastError: string | null;
-  }> = [];
+  let notices: TrainingEmailNotice[] = [];
   try {
     const results = await Promise.all([
       prisma.$queryRaw<
@@ -87,7 +81,7 @@ export default async function TrainingPage({
     registrationCount = Number(results[4][0].total);
     available = Boolean(settings);
     notices = await prisma.$queryRaw(
-      Prisma.sql`SELECT n.id,r.fullName,n.kind,n.status,n.attempts,n.lastError FROM training_outbox n JOIN training_registrations r ON r.id=n.registrationId WHERE ${filter.where} AND n.status IN ('FAILED','REVIEW') ORDER BY n.updatedAt DESC LIMIT 50`,
+      Prisma.sql`SELECT n.id,r.fullName,r.email,n.kind,n.status,n.attempts,n.lastError,n.dueAt,n.updatedAt,n.providerId FROM training_outbox n JOIN training_registrations r ON r.id=n.registrationId WHERE ${filter.where} AND n.status IN ('FAILED','REVIEW') ORDER BY n.updatedAt DESC LIMIT 50`,
     );
   } catch {
     available = false;
@@ -182,6 +176,11 @@ export default async function TrainingPage({
                   <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums">
                     {Number(value).toLocaleString()}
                   </p>
+                  {label === "Emails to review" && Number(value) > 0 && (
+                    <a href="#training-email-review" className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline">
+                      Review emails <span aria-hidden="true" className="ml-1">→</span>
+                    </a>
+                  )}
                 </section>
               );
             })}
@@ -191,6 +190,7 @@ export default async function TrainingPage({
             {q ? " · matching search" : ""} · email figures count messages for
             these registrants, not individual people.
           </p>
+          <TrainingEmailReview notices={notices} canEdit={canEdit} />
           <TrainingSnapshot
             groups={sourceGroups}
             scope={filter.label + (q ? " · matching search" : "")}
@@ -352,57 +352,6 @@ export default async function TrainingPage({
             </div>
           </section>
 
-          {notices.length > 0 && (
-            <section className={panel}>
-              <h2 className="text-lg font-semibold">
-                Messages needing attention
-              </h2>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                Check Brevo’s transactional log before resolving an uncertain
-                send. These messages are held to prevent duplicates.
-              </p>
-              <div className="mt-5 space-y-4">
-                {notices.map((notice) => (
-                  <div
-                    key={notice.id}
-                    className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-secondary/40 p-4"
-                  >
-                    <div>
-                      <p className="text-sm font-medium">
-                        {notice.fullName} ·{" "}
-                        {notice.kind.toLowerCase().replaceAll("_", " ")}
-                      </p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {notice.status === "REVIEW"
-                          ? "Delivery outcome needs review"
-                          : "Provider rejected the message"}{" "}
-                        · {notice.attempts} attempts
-                      </p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Reference: {notice.id}
-                      </p>
-                    </div>
-                    {canEdit &&
-                      notice.status === "FAILED" &&
-                      notice.lastError === "EMAIL_REJECTED" &&
-                      notice.attempts < 5 && (
-                        <TrainingForm>
-                          <input
-                            type="hidden"
-                            name="action"
-                            value="retry_rejected"
-                          />
-                          <input type="hidden" name="id" value={notice.id} />
-                          <button className={buttons.outline} type="submit">
-                            Retry rejected message
-                          </button>
-                        </TrainingForm>
-                      )}
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
           <p className="px-1 text-xs leading-6 text-muted-foreground">
             Reminders: Friday 7pm, Saturday 6pm and 6:45pm WAT. Late registrants
             receive only reminders still in the future. Uncertain send outcomes
