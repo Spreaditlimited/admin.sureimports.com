@@ -6,7 +6,8 @@ import {
 import { OperationsError } from "./operations-policy";
 import { createHash, randomUUID } from "node:crypto";
 import type { Prisma, PrismaClient } from "@prisma/client";
-import { BUYER_SERVICE, MAX_ACTIVE_CLAIMS } from "./buyer-policy";
+import { BUYER_SERVICE } from "./buyer-policy";
+import { getBuyerCapacity } from "./buyer-capacity";
 type Tx = Pick<Prisma.TransactionClient, "$queryRaw" | "$executeRaw">;
 type Database = Pick<PrismaClient, "$transaction">;
 export type Purchasing = {
@@ -162,6 +163,8 @@ export function purchasingStore(db: Database) {
             if (!permission?.canView || !permission.canEdit)
               throw new PurchasingError("Buyer access has been revoked.", 403);
           }
+          const capacity = ["claim", "assign"].includes(action)
+            ? await getBuyerCapacity(tx, true) : null;
           // Lock the buyer before the order: concurrent claims of DIFFERENT orders still share one cap.
           if (["claim", "assign"].includes(action)) {
             if (!targetId) throw new PurchasingError("Choose a buyer.", 400);
@@ -214,9 +217,9 @@ export function purchasingStore(db: Database) {
             const [count] = await tx.$queryRaw<
               Array<{ total: bigint }>
             >`SELECT COUNT(*) total FROM procurement_purchasing WHERE buyerId=${targetId!} AND state='ACTIVE' AND pidOrder<>${pidOrder}`;
-            if (Number(count.total) >= MAX_ACTIVE_CLAIMS)
+            if (Number(count.total) >= capacity!.limit)
               throw new PurchasingError(
-                "This buyer already has five active orders. Hand over or release an order first.",
+                `This buyer has reached the active order limit (${capacity!.limit}). Complete warehouse verification or ask the Super Admin to review the limit.`,
               );
             if (
               action === "assign" &&

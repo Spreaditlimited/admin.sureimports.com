@@ -96,6 +96,7 @@ export default function BuyerOrders() {
             Claim an approved order, purchase its products and keep the reviewer
             updated here.
           </p>
+          <p className="mt-2 max-w-xl text-xs leading-5 text-muted-foreground">The Super Admin can change your active-order limit at any time. Your current limit is shown beside your active orders.</p>
         </div>
         <div className="shrink-0 rounded-xl bg-primary/10 px-5 py-4">
           <p className="flex items-center gap-2 text-sm font-medium text-primary">
@@ -106,7 +107,7 @@ export default function BuyerOrders() {
             {data ? `${data.active} / ${data.limit}` : "—"}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Warehouse verification frees a slot
+            Warehouse verification frees a slot.
           </p>
         </div>
       </section>

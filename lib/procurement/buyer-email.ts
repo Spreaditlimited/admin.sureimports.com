@@ -65,7 +65,7 @@ export async function dispatchBuyerEmails(pidOrder?: string) {
       const html = mailTemplate({
         zTitle: subject,
         zBodyTitle: subject,
-        zBody1: `<p>Hi ${esc(buyer.userFirstname || "there")},</p><p>A reviewer has approved order <strong>#${order.orderNumber}</strong> for purchasing.</p>${summary ? `<p>${summary}</p>` : ""}<p>Open the order to check its products and claim it. Claims are first come, first served, with a maximum of five active orders per buyer.</p>`,
+        zBody1: `<p>Hi ${esc(buyer.userFirstname || "there")},</p><p>A reviewer has approved order <strong>#${order.orderNumber}</strong> for purchasing.</p>${summary ? `<p>${summary}</p>` : ""}<p>Open the order to check its products and claim it. Claims are first come, first served. Your dashboard shows your current active-order limit, which the Super Admin can change at any time.</p>`,
         zBody2:
           "<p>If another buyer claims it first, the page will let you know. Keep purchasing updates on the order so the Nigeria team can follow progress.</p>",
         zButtonTitle: "View approved order",

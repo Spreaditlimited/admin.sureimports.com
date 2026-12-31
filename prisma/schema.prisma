@@ -3384,3 +3384,11 @@ model procurement_operations_emails {
  sentAt DateTime? @db.DateTime(3)
  @@index([status,availableAt],map:"procurement_operations_email_queue")
 }
+
+model procurement_buying_settings {
+  id Int @id
+  maxActiveOrders Int @default(5)
+  revision Int @default(0)
+  updatedBy String? @db.VarChar(191)
+  updatedAt DateTime @default(now()) @db.DateTime(3)
+}

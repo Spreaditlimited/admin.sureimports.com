@@ -2,7 +2,6 @@
 export const BUYER_SERVICE = "procurement_buying";
 export const WAREHOUSE_SERVICE = "procurement_warehouse";
 export const FUNDING_SERVICE = "procurement_funding";
-export const MAX_ACTIVE_CLAIMS = 5;
 export function isBuyerOnly(status: string | null | undefined, keys: string[]) {
   return (
     status !== "L1" &&

@@ -1,7 +1,8 @@
+import { getBuyerCapacity } from "@/lib/procurement/buyer-capacity";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePurchasingAccess } from "@/lib/procurement/purchasing-access";
-import { MAX_ACTIVE_CLAIMS, buyerText } from "@/lib/procurement/buyer-policy";
+import { buyerText } from "@/lib/procurement/buyer-policy";
 export async function GET(request: NextRequest) {
   const access = await requirePurchasingAccess();
   if (!access.ok) return access.response;
@@ -48,7 +49,7 @@ export async function GET(request: NextRequest) {
       })),
       active: Number(counts.active),
       available: Number(counts.available),
-      limit: MAX_ACTIVE_CLAIMS,
+      limit: (await getBuyerCapacity(prisma)).limit,
     },
     { headers: { "Cache-Control": "private, no-store" } },
   );

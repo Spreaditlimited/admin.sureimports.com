@@ -1,3 +1,4 @@
+import { getBuyerCapacity } from "@/lib/procurement/buyer-capacity";
 import { OperationsError } from "@/lib/procurement/operations-policy";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -106,6 +107,7 @@ export async function GET(_request: NextRequest, ctx: Context) {
         note: access.reviewer ? e.note : buyerText(e.note),
       })),
       buyers: buyers.map((b) => ({ ...b, active: Number(b.active) })),
+      limit: (await getBuyerCapacity(prisma)).limit,
       canChangeBuyer: changeAllowed,
       reviewer: access.reviewer,
       notifications: notifications.map((n) => ({

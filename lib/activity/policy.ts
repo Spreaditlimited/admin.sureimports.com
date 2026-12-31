@@ -138,6 +138,7 @@ export function activityLabel(route: string, method: string) {
     return "Generate NCC IMEI workbook";
   if (route === "/api/store-sales/devices") return "Save phone identifiers";
   if (route.includes("/store-sales/receipt/")) return "Download shop receipt";
+  if (route === "/api/procurement/buyer-settings") return "Change buyer order limit";
   if (route === "/api/auth/logout") return "Sign out";
   if (route === "/api/auth/login") return "Sign in";
   if (route === "/api/social/meta/callback") return "Connect social account";

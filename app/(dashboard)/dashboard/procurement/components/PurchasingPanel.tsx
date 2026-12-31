@@ -43,6 +43,7 @@ type Detail = {
     createdAt: string;
   }[];
   buyers: { pidUser: string; name: string; active: number }[];
+  limit: number;
   canChangeBuyer: boolean;
   reviewer: boolean;
   notifications: { status: string; total: number }[];
@@ -188,7 +189,7 @@ export default function PurchasingPanel({
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/50 p-4">
               <p className="max-w-md text-sm text-muted-foreground">
                 Check the products, then claim this order to start purchasing.
-                Each buyer can hold up to five active orders.
+                Current limit: {data.limit} active orders per buyer. The Super Admin can change it at any time.
               </p>
               <button
                 disabled={busy}
@@ -263,9 +264,9 @@ export default function PurchasingPanel({
                         <option
                           key={b.pidUser}
                           value={b.pidUser}
-                          disabled={b.active >= 5 && b.pidUser !== p.buyerId}
+                          disabled={b.active >= data.limit && b.pidUser !== p.buyerId}
                         >
-                          {b.name} · {b.active}/5 active
+                          {b.name} · {b.active}/{data.limit} active
                         </option>
                       ))}
                     </select>

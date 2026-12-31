@@ -23,7 +23,7 @@ One supplier dispatch can carry several products; an order can have several disp
 
 For each item the warehouse records received and accepted quantities, matching specifications and any problem. Problems need explicit resolution notes. Recording a resolution does not itself change accepted quantities. Final verification requires every original quantity accepted, all receipt issues resolved, final measurements, and fully reconciled approved funding.
 
-Only warehouse verification frees the buyer's five-order slot. Reviewer handover and shipping-stage changes cannot bypass it. Unfunded, unsubmitted, undispatched claims can still be released/reassigned with a reason. Revoking Buyer access disables their actions immediately but retains responsibility for funded/committed goods until warehouse verification. Never return such an order to the unclaimed pool.
+Only warehouse verification frees the buyer's active-order slot. Reviewer handover and shipping-stage changes cannot bypass it. Unfunded, unsubmitted, undispatched claims can still be released/reassigned with a reason. Revoking Buyer access disables their actions immediately but retains responsibility for funded/committed goods until warehouse verification. Never return such an order to the unclaimed pool.
 
 Packed measurements are recorded in KG/CBM. Shipping uses the order's configured unit. Per-device priced orders retain zero billable measurement; mixed orders record the billable measurement of other goods separately. The Reviewer shipping form reads the warehouse-verified billable measurement and approved domestic RMB cost. The server rechecks those records in the order-status transaction and ignores submitted replacement values. Confirmed zero domestic delivery is allowed.
 
@@ -43,3 +43,10 @@ Tests: `node --test tests/procurement-operations.test.mjs`; `node tests/procurem
 Local preview seed: run `node scripts/seed-procurement-preview.cjs`, then `node scripts/seed-procurement-operations-preview.cjs` after copying verified public financial settings into the isolated preview. The latter supplies a draft costing, a budget awaiting funding, and a funded sample with a partial receipt/replacement. These are labelled synthetic and never initiate a purchase, transfer or email. Local-only logins: `buyer-preview@example.invalid`, `reviewer-preview@example.invalid`, `warehouse-preview@example.invalid`, `funding-preview@example.invalid`; password `Preview-Only-2026!`.
 
 HTTP role tests: `node tests/procurement-operations.http.cjs`. Reminder/delivery tests: `node tests/procurement-operations-email.database.cjs` (stubbed transport). They verify separate Warehouse/Funding assignment, saving and revocation through the real Manage Admin API, customer-data exclusion, 24/48-hour role routing, duplicate prevention and stale-reminder cancellation.
+
+
+## Buyer capacity
+
+Super Admin → System Settings → Buyer order limit configures one shared limit for all buyers (1–100, default 5). The saved value drives claims, reviewer assignments and the displayed counters. Buyer approval notices and onboarding guides explain that the Super Admin may change it at any time. Lowering it never releases or reassigns existing orders; additional claims/assignments are blocked until capacity is available. On-hold assignments still count. Final warehouse verification remains the normal way to complete responsibility.
+
+Apply migration `20261231120000_buyer_capacity` before releasing the code. It is additive and seeds the default without overwriting an existing setting. Settings saves are Super Admin-only, origin checked, revision protected and audited; claims take a shared settings-row lock to serialize cleanly against setting updates. The owner approved this release on 31 December 2026. The production migration was applied and verified with the existing limit of five; no existing orders or assignments were changed. Releases continue through committed Git pushes only.

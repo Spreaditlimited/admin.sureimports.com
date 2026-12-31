@@ -1,3 +1,4 @@
+import BuyerCapacitySettings from "@/components/procurement/BuyerCapacitySettings";
 import NccLicenceSettings from '@/components/settings/NccLicenceSettings';
 import WebsiteVideoSettings from '@/components/settings/WebsiteVideoSettings';
 import DashboardFeatureSettings from '@/components/settings/DashboardFeatureSettings';
@@ -39,6 +40,7 @@ export default async function SettingsPage() {
       <WebsiteVideoSettings />
       <DashboardFeatureSettings />
       <CancellationSettings />
+      {isSuperAdminStatus(admin.userStatus) && <BuyerCapacitySettings />}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {sections.map((section) => (
           <Link key={section.title} href={section.href} className="rounded-xl border border-border bg-card p-5 shadow-soft transition-colors hover:border-primary/40">

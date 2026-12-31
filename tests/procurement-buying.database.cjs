@@ -87,7 +87,10 @@ async function cleanup() {
   await db.admin.deleteMany({ where: { pidUser: { startsWith: prefix } } });
   await db.users.deleteMany({ where: { pidUser: customer } });
 }
+let originalCapacity;
 (async () => {
+  [originalCapacity] = await db.$queryRaw`SELECT maxActiveOrders FROM procurement_buying_settings WHERE id=1`;
+  await db.$executeRaw`UPDATE procurement_buying_settings SET maxActiveOrders=5,revision=revision+1 WHERE id=1`;
   await cleanup();
   for (const id of [a, b, reviewer]) {
     await db.admin.create({
@@ -223,7 +226,7 @@ async function cleanup() {
     where: { pidOrder: ids[0] },
     data: { status: "on-hold" },
   });
-  await assert.rejects(() => act(ids[8], owner), /five active/);
+  await assert.rejects(() => act(ids[8], owner), /active order limit/);
   await assert.rejects(()=>act(ids[0],reviewer,"handover"),/Warehouse Manager/);
   await act(ids[0], reviewer, "release",{note:"Unfunded claim release after local test"});
   await act(ids[8], owner);
@@ -274,6 +277,23 @@ async function cleanup() {
   assert.equal(reopened.state,'LEGACY_REVIEW');
   assert.equal((await db.$queryRaw`SELECT COUNT(*) n FROM procurement_buyer_emails WHERE pidOrder=${legacy}`)[0].n,0n);
   console.log('PASS LEGACY: imported approvals remain unavailable to Buyers; Reviewer reopening is rejected and the original shipping path is retained, preserving the number and sending no backfill emails.');
+  const capacityBuyer = prefix + 'CAPACITY';
+  await db.admin.create({data:{pidUser:capacityBuyer,userEmail:'qa-capacity@example.invalid',userFirstname:'Capacity',userStatus:'L2',permissions:{create:{pidPermission:capacityBuyer,serviceKey:'procurement_buying',canView:true,canEdit:true}}}});
+  const capacityOrders=Array.from({length:7},(_,i)=>prefix+'CAP_'+i);
+  for(const id of capacityOrders){await db.orders.create({data:{pidOrder:id,pidUser:customer,status:'pending',pidAdmin:reviewer}});await approve(id,false);}
+  await db.$executeRaw`UPDATE procurement_buying_settings SET maxActiveOrders=2,revision=revision+1 WHERE id=1`;
+  const dynamicRace=await Promise.allSettled(capacityOrders.slice(0,6).map(id=>act(id,capacityBuyer)));
+  assert.equal(dynamicRace.filter(r=>r.status==='fulfilled').length,2);
+  const activeBefore=await db.$queryRaw`SELECT pidOrder FROM procurement_purchasing WHERE buyerId=${capacityBuyer} AND state='ACTIVE' ORDER BY pidOrder`;
+  assert.equal(activeBefore.length,2);
+  await db.$executeRaw`UPDATE procurement_buying_settings SET maxActiveOrders=1,revision=revision+1 WHERE id=1`;
+  await assert.rejects(()=>act(capacityOrders[6],capacityBuyer),/active order limit \(1\)/);
+  await assert.rejects(()=>act(capacityOrders[6],reviewer,'assign',{buyerId:capacityBuyer}),/active order limit/);
+  assert.deepEqual(await db.$queryRaw`SELECT pidOrder FROM procurement_purchasing WHERE buyerId=${capacityBuyer} AND state='ACTIVE' ORDER BY pidOrder`,activeBefore);
+  await db.$executeRaw`UPDATE procurement_buying_settings SET maxActiveOrders=3,revision=revision+1 WHERE id=1`;
+  await act(capacityOrders[6],reviewer,'assign',{buyerId:capacityBuyer});
+  assert.equal(Number((await db.$queryRaw`SELECT COUNT(*) total FROM procurement_purchasing WHERE buyerId=${capacityBuyer} AND state='ACTIVE'`)[0].total),3);
+  console.log('PASS CAPACITY: a configured limit of two survives concurrent claims; lowering preserves active assignments and blocks claims/reviewer assignments; raising to three allows a new reviewer assignment.');
   await cleanup();
   // Counter is deliberately NOT reset: even test numbers are not recycled.
 })()
@@ -282,4 +302,4 @@ async function cleanup() {
     process.exitCode = 1;
     await cleanup();
   })
-  .finally(() => db.$disconnect());
+  .finally(async () => { if(originalCapacity)await db.$executeRaw`UPDATE procurement_buying_settings SET maxActiveOrders=${originalCapacity.maxActiveOrders},revision=revision+1 WHERE id=1`; await db.$disconnect(); });
