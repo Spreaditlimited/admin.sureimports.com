@@ -1,4 +1,6 @@
-'use client'
+'use client';
+import GeneratedPasswordField from '@/components/admin/GeneratedPasswordField';
+import { isSuperAdminStatus } from '@/lib/accessControl';
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -155,20 +157,7 @@ const Page = () => {
                 </div>
                 <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-8">
                     <div className="space-y-4">
-                        <div className="space-y-1.5">
-                            <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">System Password *</label>
-                            <div className="relative">
-                                <Key className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                                <input
-                                    type="password"
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    required
-                                    placeholder="••••••••"
-                                    className="w-full pl-9 pr-4 py-2.5 text-sm border border-input rounded-md bg-background text-foreground focus:ring-2 focus:ring-ring font-mono tracking-widest"
-                                />
-                            </div>
-                        </div>
+                        <GeneratedPasswordField value={password} onChange={setPassword} canGenerate={isSuperAdminStatus(user?.userStatus)} disabled={isLoading} label="Initial password" />
                         <div className="space-y-1.5">
                             <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Authorization Tier *</label>
                             <select

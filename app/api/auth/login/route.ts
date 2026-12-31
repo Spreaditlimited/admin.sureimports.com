@@ -51,6 +51,7 @@ export async function POST(request: Request) {
     const activityId = await beginActivity(user, '/api/auth/login', 'POST', {}, user.pidUser);
     const token = generateToken({
       pidUser: user.pidUser,
+      sessionVersion: user.userSession || null,
       userEmail: user.userEmail,
       userFirstname: user.userFirstname,
     });

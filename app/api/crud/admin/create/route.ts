@@ -1,9 +1,10 @@
+import { adminPasswordError } from '@/lib/admin-password';
 import { normalizeAdminPhone } from '@/lib/admin-phone';
 import { withAdminActivity } from '@/lib/activity/route';
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
-import { ALL_SERVICE_KEYS, isSuperAdminOnlyService } from '@/lib/accessControl';
+import { ALL_SERVICE_KEYS, isSuperAdminOnlyService, isSuperAdminStatus } from '@/lib/accessControl';
 import { validProcurementServices } from '@/lib/procurement/buyer-policy';
 import { ADMIN_SERVICE_KEY, requireAdminServiceAccess } from '@/app/api/_lib/adminAccess';
 
@@ -25,6 +26,10 @@ const SERVICE_KEYS = new Set<string>(ALL_SERVICE_KEYS);
   catch (error) { return NextResponse.json({ message: (error as Error).message }, { status: 400 }); }
   const password = formData.get('password') as string;
   const authorizationLevel = formData.get('authorizationLevel') as string;
+  const passwordError = adminPasswordError(password);
+  if (passwordError) return NextResponse.json({message:passwordError},{status:400});
+  if (!['L1','L2','L3'].includes(authorizationLevel)) return NextResponse.json({message:'Choose a valid admin level.'},{status:400});
+  if (authorizationLevel === 'L1' && !isSuperAdminStatus(access.admin.userStatus)) return NextResponse.json({message:'Only a super admin can create another super admin.'},{status:403});
   const serviceKeysRaw = formData.get('serviceKeys') as string | null;
 
   let serviceKeys: string[] = [];

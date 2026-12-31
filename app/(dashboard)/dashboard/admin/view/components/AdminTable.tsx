@@ -1,5 +1,7 @@
 'use client';
 
+import AdminPasswordReset from '@/components/admin/AdminPasswordReset';
+import { useAuth } from '@/lib/AuthContext';
 import { AdminSearchInput } from '@/components/search/AdminSearchInput';
 import { Fragment, useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
@@ -21,7 +23,7 @@ import {
   UserCog
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { ADMIN_SERVICE_OPTIONS, isSuperAdminOnlyService } from '@/lib/accessControl';
+import { ADMIN_SERVICE_OPTIONS, isSuperAdminOnlyService, isSuperAdminStatus } from '@/lib/accessControl';
 import { toggleProcurementService } from '@/lib/procurement/buyer-policy';
 import { useNavigationWithAlert } from '@/app/hooks/useNavigationWithAlert';
 
@@ -41,6 +43,7 @@ interface AdminProps {
 
 export default function AdminTable() {
   const router = useRouter();
+  const { user: currentAdmin } = useAuth();
   const navigateWithAlert = useNavigationWithAlert();
 
   const [adminUsers, setAdminUsers] = useState<AdminProps[]>([]);
@@ -240,7 +243,8 @@ export default function AdminTable() {
                         </div>
                       </td>
                       <td className="px-6 py-4 text-right">
-                        <div className="flex justify-end gap-1.5">
+                        <div className="flex flex-wrap justify-end gap-1.5">
+                          {isSuperAdminStatus(currentAdmin?.userStatus) && currentAdmin?.pidUser !== user.pidUser && <AdminPasswordReset admin={user} />}
                           <button
                             onClick={() => openPermissionsEditor(user.pidUser, user.userStatus)}
                             disabled={permissionsLoading}

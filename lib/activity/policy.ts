@@ -113,6 +113,7 @@ export function activityLabel(route: string, method: string) {
     "/api/crud/admin/create": "Add admin",
     "/api/crud/admin/delete": "Remove admin",
     "/api/crud/admin/permissions": "Update admin permissions",
+    "/api/crud/admin/password": "Generate or reset admin password",
     "/api/admin/settings/password": "Change admin password",
     "/api/admin/licence/certificate": "View NCC licence certificate",
     "/api/wallets/credit": "Record wallet credit",

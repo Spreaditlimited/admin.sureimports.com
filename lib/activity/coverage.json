@@ -177,7 +177,7 @@
     "route": "/api/crud/admin/create",
     "file": "app/api/crud/admin/create/route.ts",
     "method": "POST",
-    "originalBodyHash": "c00e3ff6ffeb1cc78552211c294dc73ee0caa8be4f7d129fe028348e1278de57"
+    "originalBodyHash": "f2e5194e39662523f68c1bc662465fd674121c323342a370ea6199a01490f5aa"
   },
   {
     "route": "/api/crud/admin/delete",
