@@ -3392,3 +3392,92 @@ model procurement_buying_settings {
   updatedBy String? @db.VarChar(191)
   updatedAt DateTime @default(now()) @db.DateTime(3)
 }
+
+// Management finance: reviewed costs and contribution, separate from customer balances.
+model finance_control {
+ id Int @id
+ revision Int @default(0)
+ updatedAt DateTime @default(now()) @db.DateTime(3)
+}
+model finance_records {
+ id String @id @db.Char(36)
+ kind String @db.VarChar(20)
+ status String @db.VarChar(20)
+ category String @db.VarChar(30)
+ referenceKey String @db.VarChar(191)
+ title String @db.VarChar(191)
+ effectiveAt DateTime @db.DateTime(3)
+ parentId String? @db.Char(36)
+ caseId String? @db.Char(36)
+ quantity Decimal? @db.Decimal(20,6)
+ amountNgn Decimal? @db.Decimal(20,2)
+ data Json
+ revision Int @default(0)
+ recordedBy String @db.VarChar(191)
+ createdAt DateTime @default(now()) @db.DateTime(3)
+ updatedAt DateTime @default(now()) @db.DateTime(3)
+ parent finance_records? @relation("FinanceParent",fields:[parentId],references:[id],onDelete:Restrict,onUpdate:Restrict,map:"finance_parent_fk")
+ children finance_records[] @relation("FinanceParent")
+ case finance_records? @relation("FinanceCase",fields:[caseId],references:[id],onDelete:Restrict,onUpdate:Restrict,map:"finance_case_fk")
+ allocations finance_records[] @relation("FinanceCase")
+ journal finance_journal?
+ saleLink finance_sale_links?
+ @@unique([kind,referenceKey],map:"finance_source")
+ @@index([kind,effectiveAt],map:"finance_kind_date")
+ @@index([parentId,status],map:"finance_parent")
+ @@index([caseId,status],map:"finance_case")
+ @@index([status,effectiveAt],map:"finance_status_date")
+}
+model finance_journal {
+ id String @id @db.Char(36)
+ recordId String @unique(map:"finance_journal_record") @db.Char(36)
+ reversalOf String? @unique(map:"finance_journal_reversal") @db.Char(36)
+ category String @db.VarChar(30)
+ occurredAt DateTime @db.DateTime(3)
+ productNgn Decimal @default(0) @db.Decimal(20,2)
+ exchangeNgn Decimal @default(0) @db.Decimal(20,2)
+ feeNgn Decimal @default(0) @db.Decimal(20,2)
+ domesticNgn Decimal @default(0) @db.Decimal(20,2)
+ shippingNgn Decimal @default(0) @db.Decimal(20,2)
+ otherNgn Decimal @default(0) @db.Decimal(20,2)
+ overheadNgn Decimal @default(0) @db.Decimal(20,2)
+ netSalesNgn Decimal @default(0) @db.Decimal(20,2)
+ contributionNgn Decimal @default(0) @db.Decimal(20,2)
+ evidence String @db.VarChar(2000)
+ recordedBy String @db.VarChar(191)
+ createdAt DateTime @default(now()) @db.DateTime(3)
+ record finance_records @relation(fields:[recordId],references:[id],onDelete:Restrict,onUpdate:Restrict,map:"finance_journal_record_fk")
+ original finance_journal? @relation("FinanceReversal",fields:[reversalOf],references:[id],onDelete:Restrict,onUpdate:Restrict,map:"finance_journal_reversal_fk")
+ reversal finance_journal? @relation("FinanceReversal")
+ @@index([occurredAt,category],map:"finance_journal_period")
+}
+model finance_events {
+ id String @id @db.Char(36)
+ requestKey String @unique(map:"requestKey") @db.Char(36)
+ recordId String? @db.Char(36)
+ action String @db.VarChar(30)
+ actorId String @db.VarChar(191)
+ details Json
+ createdAt DateTime @default(now()) @db.DateTime(3)
+ @@index([recordId,createdAt],map:"finance_event_record")
+}
+model finance_periods {
+ month String @id @db.Char(7)
+ status String @db.VarChar(12)
+ closedBy String @db.VarChar(191)
+ reason String @db.VarChar(2000)
+ updatedAt DateTime @default(now()) @db.DateTime(3)
+}
+model finance_configuration {
+ id Int @id
+ data Json
+ revision Int @default(0)
+ updatedBy String? @db.VarChar(191)
+ updatedAt DateTime @default(now()) @db.DateTime(3)
+}
+model finance_sale_links {
+ sourceKey String @id @db.VarChar(240)
+ caseId String @unique(map:"finance_case_source") @db.Char(36)
+ updatedAt DateTime @default(now()) @db.DateTime(3)
+ case finance_records @relation(fields:[caseId],references:[id],onDelete:Restrict,onUpdate:Restrict,map:"finance_sale_case_fk")
+}

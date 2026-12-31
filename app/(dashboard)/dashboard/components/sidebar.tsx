@@ -201,6 +201,7 @@ const customerPayouts: MenuItem[] = [
 ];
 
 const financials: MenuItem[] = [
+  {title: "Business performance", icon: BarChart3, path: "/dashboard/business-performance", serviceKey: "business_finance"},
   {
     title: "Payments",
     icon: Wallet,

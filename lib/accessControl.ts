@@ -1,5 +1,6 @@
 // Register each assignable service here. Manage Admin, API validation and landing routes share this definition.
 export const ADMIN_SERVICES = [
+  { key: "business_finance", label: "Business performance & cost records", defaultRoute: "/dashboard/business-performance" },
   {key: "group_buy", label: "Group Buy", defaultRoute: "/dashboard/group-buy"},
   { key: "website_faqs", label: "Website FAQs", defaultRoute: "/dashboard/website-faqs" },
   { key: "training", label: "Training & Registrations", defaultRoute: "/dashboard/training" },
@@ -157,6 +158,7 @@ export const DASHBOARD_ROUTE_SERVICE_MAP: Array<{
   prefix: string;
   serviceKey: ServiceKey;
 }> = [
+  { prefix: "/dashboard/business-performance", serviceKey: "business_finance" },
   { prefix: "/dashboard/group-buy", serviceKey: "group_buy" },
   { prefix: "/dashboard/website-faqs", serviceKey: "website_faqs" },
   { prefix: "/dashboard/training", serviceKey: "training" },

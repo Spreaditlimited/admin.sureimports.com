@@ -23,7 +23,7 @@ export function activityModule(route: string): ActivityModule {
   if (/invoic/.test(route)) return "invoicing";
   if (/warranty/.test(route)) return "warranty";
   if (/affiliate/.test(route)) return "affiliates";
-  if (/refund|payout|financial|payment|wallet/.test(route)) return "payments";
+  if (/business-finance|refund|payout|financial|payment|wallet/.test(route)) return "payments";
   if (/procurement|status-processing|pay-supplier|supplier/.test(route))
     return "procurement";
   if (/shipping/.test(route) || route.startsWith("/api/deliveries"))
