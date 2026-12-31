@@ -19,10 +19,7 @@ import { CalendarClock, Users, Mail, Video } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { trainingAccess } from "@/lib/trainingAccess";
 import { adminButtons as buttons } from "@/lib/ui/admin-buttons";
-import {
-  AdminSearchInput,
-  AdminSearchButton,
-} from "@/components/search/AdminSearchInput";
+import { AdminSearchInput } from "@/components/search/AdminSearchInput";
 import TrainingForm from "./TrainingForm";
 
 export const dynamic = "force-dynamic";
@@ -200,8 +197,8 @@ export default async function TrainingPage({
             available={measurementsAvailable}
           />
           <section id="registrations" className={panel}>
-            <div className="flex flex-wrap items-center justify-between gap-5">
-              <div>
+            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)] xl:items-center">
+              <div className="min-w-0">
                 <h2 className="text-lg font-semibold">Registrations</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Latest 100 matching registrations. Open a person’s record for
@@ -209,7 +206,7 @@ export default async function TrainingPage({
                   is not proof of attendance.
                 </p>
               </div>
-              <form className="flex flex-wrap items-end gap-3">
+              <form role="search" aria-label="Search training registrations" className="w-full min-w-0">
                 <input type="hidden" name="period" value={filter.period} />
                 {params.start && (
                   <input type="hidden" name="start" value={params.start} />
@@ -222,9 +219,9 @@ export default async function TrainingPage({
                   defaultValue={q}
                   aria-label="Find a registration"
                   placeholder="Name or email"
-                  showAction={false}
+                  autoComplete="off"
+                  actionType="submit"
                 />
-                <AdminSearchButton type="submit">Search</AdminSearchButton>
               </form>
             </div>
             <TrainingRegistrations
