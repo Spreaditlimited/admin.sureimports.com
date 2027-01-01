@@ -1,8 +1,11 @@
 "use client";
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import PaymentPeriodSelector from "@/components/financials/PaymentPeriodSelector";
-import { paymentRange, type PaymentPeriod } from "@/lib/financials/payment-policy";
+import {
+  paymentRange,
+  type PaymentPeriod,
+} from "@/lib/financials/payment-policy";
 export default function TrainingDateFilter({
   period,
   start,
@@ -17,6 +20,7 @@ export default function TrainingDateFilter({
   error: string;
 }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [selected, setSelected] = useState(period);
   const [startDate, setStartDate] = useState(start || "");
   const [endDate, setEndDate] = useState(end || "");
@@ -35,7 +39,10 @@ export default function TrainingDateFilter({
         return;
       }
     }
-    const params = new URLSearchParams({ period: next });
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("period", next);
+    params.delete("start");
+    params.delete("end");
     if (q) params.set("q", q);
     if (next === "custom") {
       params.set("start", from);
@@ -46,7 +53,11 @@ export default function TrainingDateFilter({
     });
   }
   return (
-    <section aria-label="Registration date filter" aria-busy={pending} className="rounded-2xl bg-card p-5 sm:p-6 space-y-4">
+    <section
+      aria-label="Registration date filter"
+      aria-busy={pending}
+      className="rounded-2xl bg-card p-5 sm:p-6 space-y-4"
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold">Registration date</h2>
         <span className="text-xs text-muted-foreground">

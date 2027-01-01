@@ -42,7 +42,7 @@ type Settings = {
 export default async function TrainingPage({
   searchParams,
 }: {
-  searchParams: Promise<TrainingFilters>;
+  searchParams: Promise<TrainingFilters & { whatsapp?: string }>;
 }) {
   if (!(await trainingAccess()).ok) redirect("/dashboard");
   const canEdit = (await trainingAccess(true)).ok;
@@ -206,6 +206,13 @@ export default async function TrainingPage({
             available={measurementsAvailable}
           />
           <TrainingWhatsAppReport
+            params={{
+              period: filter.period,
+              start: params.start,
+              end: params.end,
+              q,
+              whatsapp: params.whatsapp,
+            }}
             where={filter.where}
             scope={filter.label + (q ? " · matching search" : "")}
           />
@@ -225,6 +232,13 @@ export default async function TrainingPage({
                 className="w-full min-w-0"
               >
                 <input type="hidden" name="period" value={filter.period} />
+                {params.whatsapp && (
+                  <input
+                    type="hidden"
+                    name="whatsapp"
+                    value={params.whatsapp}
+                  />
+                )}
                 {params.start && (
                   <input type="hidden" name="start" value={params.start} />
                 )}

@@ -1,3 +1,10 @@
+import Link from "next/link";
+import {
+  whatsappSegments,
+  whatsappReportSegment,
+  whatsappReportHref,
+  type WhatsAppReportParams,
+} from "@/lib/trainingWhatsAppReport";
 import { Prisma } from "@prisma/client";
 import { MessageCircle, ChevronDown } from "lucide-react";
 import { prisma } from "@/lib/prisma";
@@ -69,20 +76,23 @@ function state(row: Notice) {
 export default async function TrainingWhatsAppReport({
   where,
   scope,
+  params = {},
 }: {
   where: Prisma.Sql;
   scope: string;
+  params?: WhatsAppReportParams;
 }) {
+  const segment = whatsappReportSegment(params.whatsapp);
   let summary: Record<string, bigint | null> = {},
     notices: Notice[] = [],
     events: Event[] = [];
   try {
     const results = await Promise.all([
       prisma.$queryRaw<Array<Record<string, bigint | null>>>(
-        Prisma.sql`SELECT COUNT(*) total,COALESCE(SUM(n.status='PENDING'),0) queued,COALESCE(SUM(n.status='SENT'),0) accepted,COALESCE(SUM(n.status IN ('FAILED','REVIEW') OR COALESCE(e.failed,0)=1),0) problems,COALESCE(SUM(COALESCE(e.delivered,0)=1 OR COALESCE(e.wasRead,0)=1),0) delivered,COALESCE(SUM(e.wasRead=1),0) wasRead,COALESCE(SUM(e.replied=1),0) replied,COALESCE(SUM(e.opened=1),0) opened,COALESCE(SUM(e.zoom=1),0) zoom FROM training_outbox n JOIN training_registrations r ON r.id=n.registrationId LEFT JOIN (${eventSummary}) e ON e.noticeId=n.id WHERE n.channel='WHATSAPP' AND ${where}`,
+        Prisma.sql`SELECT COUNT(*) total,COALESCE(SUM(n.status='PENDING'),0) queued,COALESCE(SUM(n.status='SENT'),0) accepted,COALESCE(SUM(n.status IN ('FAILED','REVIEW') OR COALESCE(e.failed,0)=1),0) problems,COALESCE(SUM(COALESCE(e.delivered,0)=1 OR COALESCE(e.wasRead,0)=1),0) delivered,COALESCE(SUM(e.wasRead=1),0) wasRead,COALESCE(SUM(e.replied=1),0) replied,COALESCE(SUM(e.opened=1),0) opened,COALESCE(SUM(e.zoom=1),0) zoom,COALESCE(SUM(n.status='SENT' AND COALESCE(e.delivered,0)=0 AND COALESCE(e.wasRead,0)=0 AND COALESCE(e.failed,0)=0),0) awaiting,COALESCE(SUM(COALESCE(e.delivered,0)=1 AND COALESCE(e.wasRead,0)=0),0) deliveredOnly FROM training_outbox n JOIN training_registrations r ON r.id=n.registrationId LEFT JOIN (${eventSummary}) e ON e.noticeId=n.id WHERE n.channel='WHATSAPP' AND ${where}`,
       ),
       prisma.$queryRaw<Notice[]>(
-        Prisma.sql`SELECT n.id,COALESCE(m.fullName,r.fullName) fullName,COALESCE(m.recipient,r.whatsapp) whatsapp,n.kind,n.status,n.sentAt,n.providerId,n.lastError,e.delivered,e.wasRead,e.failed,e.replied,e.opened,e.zoom FROM training_outbox n JOIN training_registrations r ON r.id=n.registrationId LEFT JOIN (${eventSummary}) e ON e.noticeId=n.id LEFT JOIN training_whatsapp_messages m ON m.noticeId=n.id WHERE n.channel='WHATSAPP' AND ${where} ORDER BY n.updatedAt DESC,n.id DESC LIMIT 50`,
+        Prisma.sql`SELECT n.id,COALESCE(m.fullName,r.fullName) fullName,COALESCE(m.recipient,r.whatsapp) whatsapp,n.kind,n.status,n.sentAt,n.providerId,n.lastError,e.delivered,e.wasRead,e.failed,e.replied,e.opened,e.zoom FROM training_outbox n JOIN training_registrations r ON r.id=n.registrationId LEFT JOIN (${eventSummary}) e ON e.noticeId=n.id LEFT JOIN training_whatsapp_messages m ON m.noticeId=n.id WHERE n.channel='WHATSAPP' AND ${where} AND ${segment.where} ORDER BY n.updatedAt DESC,n.id DESC LIMIT 50`,
       ),
     ]);
     summary = results[0][0] || {};
@@ -164,19 +174,57 @@ export default async function TrainingWhatsAppReport({
         require Meta receipts; some people disable read receipts. Opens and Zoom
         clicks are engagement, not proof of attendance.
       </p>
+      <nav
+        aria-label="WhatsApp message status"
+        className="mt-5 flex flex-wrap gap-2"
+      >
+        {whatsappSegments.map((item) => (
+          <Link
+            key={item.key}
+            href={whatsappReportHref(params, item.key)}
+            prefetch={false}
+            scroll={false}
+            aria-current={segment.key === item.key ? "page" : undefined}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${segment.key === item.key ? "bg-primary text-primary-foreground" : "bg-secondary/40 text-muted-foreground hover:bg-secondary hover:text-foreground"}`}
+          >
+            {item.label}
+            <span className="text-xs tabular-nums opacity-80">
+              {n(item.count)}
+            </span>
+          </Link>
+        ))}
+      </nav>
+      <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2 text-xs leading-5 text-muted-foreground">
+        <p>
+          Sent awaits a delivery receipt. Read is separate from delivered.
+          Replied messages may also appear in another view.
+        </p>
+        <p>
+          {notices.length
+            ? `Showing ${notices.length} of ${n(segment.count)} messages`
+            : "No matching messages"}
+        </p>
+      </div>
       {!notices.length ? (
         <div className="mt-5 rounded-xl bg-secondary/30 px-5 py-7">
           <h3 className="font-medium">
-            Your reminder history will appear here
+            {segment.key === "all"
+              ? "Your reminder history will appear here"
+              : `No messages in ${segment.label.toLowerCase()} yet`}
           </h3>
           <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-            Scheduled messages, delivery receipts and replies are recorded
-            against each registration. Only the reminders due for that person’s
-            session are sent.
+            {segment.key === "all"
+              ? "Scheduled messages, delivery receipts and replies are recorded against each registration."
+              : "Try another status, date range or registration search."}
           </p>
         </div>
       ) : (
-        <div className="mt-5 space-y-3">
+        <div
+          role="region"
+          aria-label="Training WhatsApp message history"
+          tabIndex={0}
+          className="mt-5 max-h-[32rem] space-y-3 overflow-y-auto overscroll-contain pr-2 sm:max-h-[36rem] [scrollbar-gutter:stable]"
+        >
           {notices.map((notice) => {
             const timeline = events.filter((e) => e.noticeId === notice.id),
               label = state(notice);
