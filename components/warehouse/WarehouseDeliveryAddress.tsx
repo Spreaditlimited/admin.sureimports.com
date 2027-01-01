@@ -152,6 +152,11 @@ export default function WarehouseDeliveryAddress({
               dashboard. Sending a parcel to the warehouse does not
               automatically record its supplier tracking number here.
             </p>
+            <p className="text-xs leading-5 text-muted-foreground">
+              Unused requests are removed from active requests after 14 days if
+              no supplier dispatch or warehouse arrival has been recorded. You
+              can create a new request when you are ready.
+            </p>
           </div>
         </div>
       </div>

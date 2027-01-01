@@ -1,8 +1,9 @@
 "use client";
-import { useWarehouseConfirmation } from '@/components/warehouse/useWarehouseConfirmation';
+import { shippingRequestWhatsApp } from "@/lib/shipping-only-whatsapp";
+import { useWarehouseConfirmation } from "@/components/warehouse/useWarehouseConfirmation";
 
-import {useAuth} from "@/lib/AuthContext";
-import {hasServiceAccess} from "@/lib/accessControl";
+import { useAuth } from "@/lib/AuthContext";
+import { hasServiceAccess } from "@/lib/accessControl";
 
 import React, {
   useDeferredValue,
@@ -69,9 +70,13 @@ interface Order {
 }
 
 const OrdersBoxShippingOnly = () => {
-  const {confirm,confirmationDialog}=useWarehouseConfirmation();
-  const {user:warehouseAuthUser}=useAuth();
-  const canOpenWarehouse=hasServiceAccess("warehouse",warehouseAuthUser?.userStatus,warehouseAuthUser?.serviceKeys||[]);
+  const { confirm, confirmationDialog } = useWarehouseConfirmation();
+  const { user: warehouseAuthUser } = useAuth();
+  const canOpenWarehouse = hasServiceAccess(
+    "warehouse",
+    warehouseAuthUser?.userStatus,
+    warehouseAuthUser?.serviceKeys || [],
+  );
   const [active, setActive] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [orderALL, setOrderALL] = useState<Order[]>([]);
@@ -247,7 +252,36 @@ const OrdersBoxShippingOnly = () => {
       return;
     }
 
-    if (!(await confirm({title: action === 'decline' ? 'Cancel this shipping request?' : 'Update shipment status?', description: action === 'decline' ? 'Cancel this request and record the reason in its history. This does not automatically refund a payment.' : 'Record this shipment’s next operational stage and update the customer. Confirm the goods have reached this stage before continuing.', confirmLabel: action === 'decline' ? 'Cancel request' : 'Update status', details:[{label:'Shipment',value:pidOrder},{label:'Current stage',value:getShippingOnlyStatusLabel(orderCurrentStatus)},...(nextStatus?[{label:'New stage',value:getShippingOnlyStatusLabel(nextStatus)}]:[]),{label:'Your note',value:note}]}))) return;
+    if (
+      !(await confirm({
+        title:
+          action === "decline"
+            ? "Cancel this shipping request?"
+            : "Update shipment status?",
+        description:
+          action === "decline"
+            ? "Cancel this request and record the reason in its history. This does not automatically refund a payment."
+            : "Record this shipment’s next operational stage and update the customer. Confirm the goods have reached this stage before continuing.",
+        confirmLabel: action === "decline" ? "Cancel request" : "Update status",
+        details: [
+          { label: "Shipment", value: pidOrder },
+          {
+            label: "Current stage",
+            value: getShippingOnlyStatusLabel(orderCurrentStatus),
+          },
+          ...(nextStatus
+            ? [
+                {
+                  label: "New stage",
+                  value: getShippingOnlyStatusLabel(nextStatus),
+                },
+              ]
+            : []),
+          { label: "Your note", value: note },
+        ],
+      }))
+    )
+      return;
     formData.append("serviceType", "shipping-only");
     formData.append("pidUser", pidUser);
     formData.append("pidOrder", pidOrder);
@@ -311,7 +345,16 @@ const OrdersBoxShippingOnly = () => {
   };
 
   const handleIssueInvoice = async (pidInvoice: string) => {
-    if (!(await confirm({title:'Issue this shipping invoice?',description:'Issue the prepared invoice to the customer. It will become available for payment and the usual invoice notification will be sent. Existing payments are not recorded again.',confirmLabel:'Issue invoice',details:[{label:'Invoice',value:pidInvoice}]})))return;
+    if (
+      !(await confirm({
+        title: "Issue this shipping invoice?",
+        description:
+          "Issue the prepared invoice to the customer. It will become available for payment and the usual invoice notification will be sent. Existing payments are not recorded again.",
+        confirmLabel: "Issue invoice",
+        details: [{ label: "Invoice", value: pidInvoice }],
+      }))
+    )
+      return;
     try {
       setIssuingInvoiceId(pidInvoice);
       const res = await fetch(
@@ -409,7 +452,13 @@ const OrdersBoxShippingOnly = () => {
           : invoiceStatus === "DRAFT"
             ? "Issue Invoice"
             : "Manage Invoice";
-        const isCompleted = currentStatus === "product-delivered" || currentStatus === "handed-to-shipper";
+        const isCompleted =
+          currentStatus === "product-delivered" ||
+          currentStatus === "handed-to-shipper";
+        const whatsapp = shippingRequestWhatsApp(
+          order.whatsappNumber,
+          order.pidShippingOnly,
+        );
         const canCancel =
           currentStatus !== "request-cancelled" &&
           !hasProductShipped(currentStatus, isInternational);
@@ -420,28 +469,43 @@ const OrdersBoxShippingOnly = () => {
             className="bg-card border border-border rounded-xl shadow-soft overflow-hidden transition-all duration-300"
           >
             {/* Header Row */}
-            <button
-              type="button"
-              onClick={() => toggleAccordion(order.pidShippingOnly)}
-              className={`w-full flex flex-col md:flex-row md:items-center justify-between p-5 text-left transition-colors ${active === order.pidShippingOnly ? "bg-primary/5" : "hover:bg-muted/30"}`}
+            <div
+              className={`w-full flex flex-col md:flex-row md:items-center justify-between p-5 text-left transition-colors ${active === order.pidShippingOnly ? "bg-primary/5" : ""}`}
             >
               <div className="flex items-center gap-4">
                 <span className="text-xs font-bold font-mono text-muted-foreground opacity-50">
                   #{index + 1}
                 </span>
                 <div>
-                  <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => toggleAccordion(order.pidShippingOnly)}
+                    aria-expanded={active === order.pidShippingOnly}
+                    className="flex flex-wrap items-center gap-2 text-left"
+                  >
                     <span className="font-bold text-foreground">
                       {order.shippingName}
                     </span>
-                    <div className="px-2 py-0.5 rounded-md bg-muted text-[9px] font-bold uppercase tracking-widest border border-border">
+                    <span className="px-2 py-0.5 rounded-md bg-muted text-[9px] font-bold uppercase tracking-widest border border-border">
                       ID: {order.pidShippingOnly}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3 mt-1 text-[10px] text-muted-foreground font-medium uppercase tracking-tight">
+                    </span>
+                  </button>
+                  <div className="flex flex-wrap items-center gap-3 mt-1 text-[10px] text-muted-foreground font-medium uppercase tracking-tight">
                     <span className="flex items-center gap-1">
                       <Smartphone className="w-3 h-3" /> WhatsApp Number:{" "}
-                      {order.whatsappNumber}
+                      {whatsapp ? (
+                        <a
+                          href={whatsapp.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-11 items-center text-sm font-semibold normal-case text-primary underline-offset-4 hover:underline"
+                          aria-label={`Chat with the customer on WhatsApp at ${whatsapp.display} about shipping request ${order.pidShippingOnly}`}
+                        >
+                          {whatsapp.display}
+                        </a>
+                      ) : (
+                        order.whatsappNumber || "Not provided"
+                      )}
                     </span>
                     <span className="flex items-center gap-1">
                       <Globe className="w-3 h-3" /> Shipping To:{" "}
@@ -459,13 +523,17 @@ const OrdersBoxShippingOnly = () => {
                     {new Date(order.createdAt).toLocaleDateString()}
                   </span>
                 </div>
-                <div
+                <button
+                  type="button"
+                  onClick={() => toggleAccordion(order.pidShippingOnly)}
+                  aria-expanded={active === order.pidShippingOnly}
+                  aria-label={`View shipping request ${order.pidShippingOnly}`}
                   className={`p-2 rounded-lg transition-transform duration-300 ${active === order.pidShippingOnly ? "rotate-180 bg-primary text-primary-foreground shadow-sm" : "bg-muted text-muted-foreground"}`}
                 >
                   <ChevronDown className="w-4 h-4" />
-                </div>
+                </button>
               </div>
-            </button>
+            </div>
 
             <AnimateHeight
               duration={300}
@@ -612,7 +680,14 @@ const OrdersBoxShippingOnly = () => {
 
                     <div className="lg:col-span-4 space-y-3">
                       {/* WarehouseAccessLinkMarker */}
-                      {canOpenWarehouse&&<a className="si-button si-button-default si-button-outline inline-flex w-full items-center justify-center gap-2 px-4 py-2.5" href={`/dashboard/warehouse?originKind=SHIPPING_ONLY&originId=${encodeURIComponent(order.pidShippingOnly)}`}>Warehouse photos & dispatches</a>}
+                      {canOpenWarehouse && (
+                        <a
+                          className="si-button si-button-default si-button-outline inline-flex w-full items-center justify-center gap-2 px-4 py-2.5"
+                          href={`/dashboard/warehouse?originKind=SHIPPING_ONLY&originId=${encodeURIComponent(order.pidShippingOnly)}`}
+                        >
+                          Warehouse photos & dispatches
+                        </a>
+                      )}
                       {isCompleted ? (
                         <div className="w-full flex items-center justify-center py-2">
                           <div className="-rotate-2 rounded-md border-2 border-emerald-500/70 bg-emerald-500/10 px-6 py-3 text-center shadow-sm">
@@ -630,8 +705,8 @@ const OrdersBoxShippingOnly = () => {
                           type="button"
                           disabled={Boolean(
                             order.invoice &&
-                              invoiceStatus === "DRAFT" &&
-                              issuingInvoiceId === order.invoice.pidInvoice,
+                            invoiceStatus === "DRAFT" &&
+                            issuingInvoiceId === order.invoice.pidInvoice,
                           )}
                           onClick={() => {
                             if (!order.invoice || invoiceStatus !== "DRAFT") {
