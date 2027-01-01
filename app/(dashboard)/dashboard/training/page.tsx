@@ -1,4 +1,7 @@
-import TrainingEmailReview, { type TrainingEmailNotice } from "./TrainingEmailReview";
+import TrainingWhatsAppReport from "./TrainingWhatsAppReport";
+import TrainingEmailReview, {
+  type TrainingEmailNotice,
+} from "./TrainingEmailReview";
 import TrainingDateFilter from "./TrainingDateFilter";
 import {
   trainingDateFilter,
@@ -62,13 +65,13 @@ export default async function TrainingPage({
         Settings[]
       >`SELECT enabled,zoomMeetingId,zoomProvisionStatus,zoomVerifiedAt FROM training_programmes WHERE id='china-import-training'`,
       prisma.$queryRaw<TrainingRegistration[]>(
-        Prisma.sql`SELECT r.id,r.fullName,r.email,r.whatsapp,r.createdAt,r.startsAt,r.status,r.joinedAt,r.remindersStoppedAt,s.status AS sessionStatus,MAX(CASE WHEN n.kind='CONFIRMATION' THEN n.status END) AS confirmation,SUM(n.status='PENDING') AS pending,SUM(n.status IN ('FAILED','REVIEW')) AS problems FROM training_registrations r JOIN training_sessions s ON s.startsAt=r.startsAt LEFT JOIN training_outbox n ON n.registrationId=r.id WHERE ${filter.where} GROUP BY r.id,r.fullName,r.email,r.whatsapp,r.createdAt,r.startsAt,r.status,r.joinedAt,r.remindersStoppedAt,s.status ORDER BY r.createdAt DESC LIMIT 100`,
+        Prisma.sql`SELECT r.id,r.fullName,r.email,r.whatsapp,r.createdAt,r.startsAt,r.status,r.joinedAt,r.remindersStoppedAt,s.status AS sessionStatus,MAX(CASE WHEN n.kind='CONFIRMATION' THEN n.status END) AS confirmation,SUM(n.status='PENDING') AS pending,SUM(n.status IN ('FAILED','REVIEW')) AS problems FROM training_registrations r JOIN training_sessions s ON s.startsAt=r.startsAt LEFT JOIN training_outbox n ON n.registrationId=r.id AND n.channel='EMAIL' WHERE ${filter.where} GROUP BY r.id,r.fullName,r.email,r.whatsapp,r.createdAt,r.startsAt,r.status,r.joinedAt,r.remindersStoppedAt,s.status ORDER BY r.createdAt DESC LIMIT 100`,
       ),
       prisma.$queryRaw<
         Array<{ startsAt: Date; status: string; total: bigint }>
       >`SELECT s.startsAt,s.status,COUNT(r.id) AS total FROM training_sessions s LEFT JOIN training_registrations r ON r.startsAt=s.startsAt WHERE s.startsAt>=DATE_SUB(NOW(3),INTERVAL 7 DAY) GROUP BY s.startsAt,s.status ORDER BY s.startsAt LIMIT 12`,
       prisma.$queryRaw<Array<{ status: string; total: bigint }>>(
-        Prisma.sql`SELECT n.status,COUNT(*) AS total FROM training_outbox n JOIN training_registrations r ON r.id=n.registrationId WHERE ${filter.where} GROUP BY n.status`,
+        Prisma.sql`SELECT n.status,COUNT(*) AS total FROM training_outbox n JOIN training_registrations r ON r.id=n.registrationId WHERE ${filter.where} AND n.channel='EMAIL' GROUP BY n.status`,
       ),
       prisma.$queryRaw<Array<{ total: bigint }>>(
         Prisma.sql`SELECT COUNT(*) AS total FROM training_registrations r WHERE ${filter.where}`,
@@ -81,7 +84,7 @@ export default async function TrainingPage({
     registrationCount = Number(results[4][0].total);
     available = Boolean(settings);
     notices = await prisma.$queryRaw(
-      Prisma.sql`SELECT n.id,r.fullName,r.email,n.kind,n.status,n.attempts,n.lastError,n.dueAt,n.updatedAt,n.providerId FROM training_outbox n JOIN training_registrations r ON r.id=n.registrationId WHERE ${filter.where} AND n.status IN ('FAILED','REVIEW') ORDER BY n.updatedAt DESC LIMIT 50`,
+      Prisma.sql`SELECT n.id,r.fullName,r.email,n.kind,n.status,n.attempts,n.lastError,n.dueAt,n.updatedAt,n.providerId FROM training_outbox n JOIN training_registrations r ON r.id=n.registrationId WHERE ${filter.where} AND n.channel='EMAIL' AND n.status IN ('FAILED','REVIEW') ORDER BY n.updatedAt DESC LIMIT 50`,
     );
   } catch {
     available = false;
@@ -177,8 +180,14 @@ export default async function TrainingPage({
                     {Number(value).toLocaleString()}
                   </p>
                   {label === "Emails to review" && Number(value) > 0 && (
-                    <a href="#training-email-review" className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline">
-                      Review emails <span aria-hidden="true" className="ml-1">→</span>
+                    <a
+                      href="#training-email-review"
+                      className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
+                    >
+                      Review emails{" "}
+                      <span aria-hidden="true" className="ml-1">
+                        →
+                      </span>
                     </a>
                   )}
                 </section>
@@ -196,6 +205,10 @@ export default async function TrainingPage({
             scope={filter.label + (q ? " · matching search" : "")}
             available={measurementsAvailable}
           />
+          <TrainingWhatsAppReport
+            where={filter.where}
+            scope={filter.label + (q ? " · matching search" : "")}
+          />
           <section id="registrations" className={panel}>
             <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)] xl:items-center">
               <div className="min-w-0">
@@ -206,7 +219,11 @@ export default async function TrainingPage({
                   is not proof of attendance.
                 </p>
               </div>
-              <form role="search" aria-label="Search training registrations" className="w-full min-w-0">
+              <form
+                role="search"
+                aria-label="Search training registrations"
+                className="w-full min-w-0"
+              >
                 <input type="hidden" name="period" value={filter.period} />
                 {params.start && (
                   <input type="hidden" name="start" value={params.start} />
