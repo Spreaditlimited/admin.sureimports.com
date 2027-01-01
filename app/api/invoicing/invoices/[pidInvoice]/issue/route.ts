@@ -1,3 +1,6 @@
+import {assertWarehouseInvoiceIssuePolicy} from "@/lib/warehouse/invoice-gate";
+import {syncWarehouseInvoicePayment} from "@/lib/warehouse/payments";
+import {requireAdminServiceAccess} from "@/app/api/_lib/adminAccess";
 import { validatePartnerShippingInvoice } from '@/lib/partner-core/shipping-invoice';
 import { InvoiceShopError } from '@/lib/invoicing/shop-products';
 import { withAdminActivity } from '@/lib/activity/route';
@@ -33,6 +36,7 @@ import { loadInvoiceDocument } from '@/lib/invoicing/loadInvoiceDocument';
       return NextResponse.json({ statusx: 'ERROR', message: 'Forbidden' }, { status: 403 });
     }
 
+    if(existing.notes?.includes('WAREHOUSE_QUOTE:')){const access=await requireAdminServiceAccess('invoicing','edit');if(!access.ok)return access.response;try{await assertWarehouseInvoiceIssuePolicy(prisma,pidInvoice);}catch(error){return NextResponse.json({message:error instanceof Error?error.message:'Review the warehouse invoice.'},{status:409});}}
     if (existing.status !== 'DRAFT') {
       return NextResponse.json({ statusx: 'ERROR', message: 'Only DRAFT invoices can be issued' }, { status: 400 });
     }
@@ -106,6 +110,7 @@ import { loadInvoiceDocument } from '@/lib/invoicing/loadInvoiceDocument';
         VALUES (${randomUUID()},${linkedService.id},'ADMIN',${admin.pidUser},'INVOICE_ISSUED',${JSON.stringify({pidInvoice,invoiceNumber:updated.invoiceNumber})})`;
     }
 
+    await syncWarehouseInvoicePayment(prisma,pidInvoice).catch(()=>console.error('Warehouse invoice projection remains queued'));
     await writeAuditLog({
       pidInvoice,
       pidUser: admin.pidUser,

@@ -1,3 +1,4 @@
+import {syncProcurementReceipts} from "../warehouse/procurement";
 import { queueOperationsNotice } from "./operations-notifications";
 import { createHash, randomUUID } from "node:crypto";
 import type { Prisma, PrismaClient } from "@prisma/client";
@@ -672,6 +673,7 @@ export function operationsStore(db: Pick<PrismaClient, "$transaction">) {
               measurements: doc.measurements,
             };
           }
+          await syncProcurementReceipts(tx,{id:actor.pidUser,kind:actor.warehouse?"WAREHOUSE":"REVIEWER"},pidOrder,doc);
           const net = (await buyerFundingNet(tx, pidOrder)).net,
             state = fundingState(doc, net),
             warehouseState = doc.warehouseVerified

@@ -281,6 +281,11 @@ async function activityPATCH(
       );
     }
 
+    // WAREHOUSE_FINANCE_PERMISSION
+    if(existing.notes?.includes('WAREHOUSE_QUOTE:')){const access=await requireAdminServiceAccess('invoicing','edit');if(!access.ok)return access.response;if(['PAID','PARTIALLY_PAID'].includes(body.status))return NextResponse.json({message:'Record the invoice payment through the existing payment controls.'},{status:409});}
+    // WAREHOUSE_QUOTE_LOCK: amounts are accepted in the warehouse record, not edited independently.
+    const [warehouseQuote]=await prisma.$queryRaw<Array<{quoteId:string}>>`SELECT quoteId FROM warehouse_invoice_links WHERE invoiceId=${pidInvoice}`;
+    if(warehouseQuote&&['items','currency','pidUser','grandTotal','subtotal','discountTotal','taxTotal','linkedRequestId','notes'].some(key=>body[key]!==undefined))return NextResponse.json({statusx:'ERROR',message:'This invoice is tied to an agreed warehouse quote. Change the shipping plan through the warehouse workflow.'},{status:409});
     const containsShopProducts =
       hasShopLines(existing.items) ||
       (Array.isArray(body.items) && hasShopLines(body.items));

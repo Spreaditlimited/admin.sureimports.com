@@ -1,4 +1,6 @@
 "use client";
+import {useAuth} from "@/lib/AuthContext";
+import {hasServiceAccess} from "@/lib/accessControl";
 
 import {
   useCallback,
@@ -112,6 +114,8 @@ export default function OperationsPanel({
   pidOrder: string;
   onChange?: () => void;
 }) {
+  const {user:warehouseAuthUser}=useAuth();
+  const canOpenWarehouse=hasServiceAccess("warehouse",warehouseAuthUser?.userStatus,warehouseAuthUser?.serviceKeys||[]);
   const [data, setData] = useState<Data | null>(null),
     [error, setError] = useState(""),
     [feedback, setFeedback] = useState<{ text: string; error: boolean } | null>(
@@ -260,6 +264,8 @@ export default function OperationsPanel({
   return (
     <section data-si-card className="overflow-hidden" onChangeCapture={editing}>
       <header className="space-y-4 border-b border-border p-4 sm:p-5">
+                      {/* WarehouseAccessLinkMarker */}
+                      {canOpenWarehouse&&<a className={button} href={`/dashboard/warehouse?originKind=PROCUREMENT&originId=${encodeURIComponent(pidOrder)}`}>Inspection photos & dispatches</a>}
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-base font-semibold">

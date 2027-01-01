@@ -414,6 +414,7 @@ let originalRate;
   )(statusExports, (name) => {
     if (name === "next/server") return { ...nextServer, after: () => {} };
     if (name === "@/lib/prisma") return { prisma: db };
+    if (name === "@/lib/warehouse/legacy-gates") return load("lib/warehouse/legacy-gates.ts");
     if (name === "@/lib/activity/route")
       return { withAdminActivity: (_path, handler) => handler };
     if (name === "@/app/api/_lib/adminAccess")

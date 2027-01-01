@@ -50,7 +50,8 @@ export async function proxy(request: NextRequest) {
       throw new Error("Invalid boundary decision");
     if (
       decision.restricted &&
-      !buyerRequestAllowed(request.nextUrl.pathname, request.method)
+      !buyerRequestAllowed(request.nextUrl.pathname, request.method) &&
+      !(decision.warehouse === true && ((request.nextUrl.pathname === "/dashboard/warehouse" && request.method === "GET") || (/^\/api\/warehouse(?:\/|$)/.test(request.nextUrl.pathname) && ["GET","POST"].includes(request.method))))
     ) {
       if (request.nextUrl.pathname.startsWith("/dashboard"))
         return NextResponse.redirect(

@@ -1,0 +1,11 @@
+import {NextRequest,after} from 'next/server';
+import {prisma} from '@/lib/prisma';
+import {warehouseHandlers} from '@/lib/warehouse/handlers';
+import {resolveWarehouseAdmin} from '@/lib/warehouse/access';
+import {dispatchWarehouseEmails} from '@/lib/warehouse/notifications';
+import {withAdminActivity,describeActivity} from '@/lib/activity/route';
+export const dynamic='force-dynamic';
+import {warehouseRun,warehouseBody} from '@/lib/warehouse/http';
+import {createWarehouseInvoice} from '@/lib/warehouse/invoices';
+import {requireAdminServiceAccess} from '@/app/api/_lib/adminAccess';
+export const POST=withAdminActivity('/api/warehouse/[id]/dispatches/[dispatchId]/invoice',async(request:NextRequest,ctx:{params:Promise<{id:string;dispatchId:string}>})=>warehouseRun(request,resolveWarehouseAdmin,async actor=>{const financial=await requireAdminServiceAccess('invoicing','edit');if(!financial.ok)return financial.response;const {id,dispatchId}=await ctx.params,body=await warehouseBody(request);describeActivity({warehouseRecord:id,dispatchId,action:'Create invoice draft from agreed quote'});return createWarehouseInvoice(prisma,actor,id,dispatchId,String(body.currency||''),Number(body.revision));}));

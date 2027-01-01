@@ -29,18 +29,21 @@ export function buyerRequestAllowed(path: string, method: string) {
   return false;
 }
 export function validProcurementServices(keys: string[]) {
-  const restricted = keys.find((k) =>
-    [BUYER_SERVICE, WAREHOUSE_SERVICE].includes(k),
-  );
-  return !restricted || keys.every((k) => k === restricted);
+  if(keys.includes(BUYER_SERVICE))return keys.every(k=>k===BUYER_SERVICE);
+  if(keys.includes(WAREHOUSE_SERVICE))return keys.every(k=>k===WAREHOUSE_SERVICE||k==='warehouse');
+  if(keys.includes('warehouse')&&!keys.includes('procurement')&&!keys.includes('shipping_only'))return keys.every(k=>k==='warehouse');
+  return true;
 }
 export function toggleProcurementService(current: string[], key: string) {
-  if (current.includes(key)) return current.filter((k) => k !== key);
-  if ([BUYER_SERVICE, WAREHOUSE_SERVICE].includes(key)) return [key];
-  return [
-    ...current.filter((k) => ![BUYER_SERVICE, WAREHOUSE_SERVICE].includes(k)),
-    key,
-  ];
+  if(current.includes(key))return current.filter(k=>k!==key);
+  if(key===BUYER_SERVICE)return [key];
+  if(key===WAREHOUSE_SERVICE)return current.includes('warehouse')?[key,'warehouse']:[key];
+  if(key==='warehouse'){
+    if(current.includes(WAREHOUSE_SERVICE))return [WAREHOUSE_SERVICE,'warehouse'];
+    if(current.includes('procurement')||current.includes('shipping_only'))return [...current.filter(k=>k!==BUYER_SERVICE),'warehouse'];
+    return ['warehouse'];
+  }
+  return [...current.filter(k=>![BUYER_SERVICE,WAREHOUSE_SERVICE].includes(k)&&!(k==='warehouse'&&!['procurement','shipping_only'].includes(key)&&!current.some(k=>['procurement','shipping_only'].includes(k)))),key];
 }
 /** Display only task instructions, never contact details embedded in free text. */
 export function buyerText(value: string | null | undefined) {

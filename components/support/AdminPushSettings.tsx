@@ -18,7 +18,7 @@ async function request(body?: unknown) {
     throw new Error(data.error || "Unable to update notifications.");
   return data;
 }
-function keyBytes(value: string): Uint8Array<ArrayBuffer> {
+function keyBytes(value: string): Uint8Array {
   const raw = atob(value.replace(/-/g, "+").replace(/_/g, "/"));
   const bytes = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);

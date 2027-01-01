@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
     const savedOrderCount = getCount('saved');
     const pendingOrderCount = getCount('pending');
     const approvedOrderCount = getCount('approved');
-    const payForShippingOrderCount = getCount('pay-for-shipping');
+    const payForShippingOrderCount = getCount('pay-for-shipping','warehouse-balance-due');
     const inTransitOrderCount = getCount('in-transit');
     const readyForPickupOrderCount = getCount('ready-for-pickup');
     const completedOrdersCount = getCount('completed');

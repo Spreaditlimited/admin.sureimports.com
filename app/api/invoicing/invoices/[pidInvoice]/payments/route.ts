@@ -1,3 +1,4 @@
+import {syncWarehouseInvoicePayment} from "@/lib/warehouse/payments";
 import { fulfilPaidInvoiceShopItems } from '@/lib/invoicing/shop-products';
 import { withAdminActivity } from '@/lib/activity/route';
 import { NextRequest, NextResponse } from 'next/server';
@@ -394,6 +395,7 @@ async function activityPOST(
       }
     }
 
+    await syncWarehouseInvoicePayment(prisma,pidInvoice).catch(()=>console.error('Warehouse invoice projection remains queued'));
     return NextResponse.json(
       { statusx: 'SUCCESS', data: result },
       { status: 201 },

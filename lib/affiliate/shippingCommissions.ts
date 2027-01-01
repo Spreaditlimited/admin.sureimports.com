@@ -12,6 +12,7 @@ export async function shippingCommissionQuote(tx: Prisma.TransactionClient, inpu
   pidShippingOnly: string;
   currency: string;
   eligibleQuantity: unknown;
+  shippingPlanId?: string;
 }) {
   const request = await tx.shipping_only.findUnique({
     where: { pidShippingOnly: input.pidShippingOnly },
@@ -26,12 +27,14 @@ export async function shippingCommissionQuote(tx: Prisma.TransactionClient, inpu
   });
   if (!service || service.commissionType !== 'PER_UNIT') throw new Error('Ship with Us affiliate commissions are not currently configured.');
 
-  const plan = request.shippingPlan ? await tx.shippingplan.findUnique({
-    where: { pidShippingPlan: request.shippingPlan },
+  const planId=input.shippingPlanId||request.shippingPlan;
+  const plan = planId ? await tx.shippingplan.findUnique({
+    where: { pidShippingPlan: planId },
     include: { country: { select: { countryName: true } } },
   }) : null;
   if (!plan) throw new Error('The linked shipping request does not have a valid shipping plan.');
 
+  if(input.shippingPlanId&&plan.countryId!==request.shippingTo&&normalized(plan.country.countryName)!==normalized(request.shippingTo))throw new Error('The dispatch route must match the shipping destination.');
   const destinationCountry = normalized(plan.country.countryName || request.shippingTo);
   const billingUnit = shippingBillingUnit(plan.country.countryName || request.shippingTo, plan.shippingPlanName, plan.shippingPlanUnit);
   const shippingMode = normalized(plan.shippingPlanName).includes('SEA') ? 'SEA' : 'AIR';
@@ -70,6 +73,7 @@ export async function createShippingCommissionSnapshot(tx: Prisma.TransactionCli
   pidShippingOnly: string;
   currency: string;
   eligibleQuantity: unknown;
+  shippingPlanId?: string;
 }) {
   const quote = await shippingCommissionQuote(tx, input);
   if (!quote) return null;

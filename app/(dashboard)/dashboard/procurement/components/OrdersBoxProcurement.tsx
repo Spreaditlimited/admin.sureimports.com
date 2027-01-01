@@ -682,6 +682,8 @@ export default function OrdersBoxProcurement() {
                   role="admin"
                   endpoint={`/api/procurement/${encodeURIComponent(selectedOrder.pidOrder)}/adjustments`}
                 />
+                {/* WarehouseBalanceLink */}
+                {selectedOrder.status==='warehouse-balance-due'?<section className="rounded-xl bg-muted/50 p-5"><h3 className="font-semibold">Agreed warehouse shipping balance</h3><p className="mt-2 text-sm text-muted-foreground">This order uses consignment invoices. Shipping may continue while its balance is outstanding; payment is required before collection or onward delivery.</p><a className="si-button si-button-primary mt-4 inline-flex px-4 py-2.5" href={`/dashboard/warehouse?originKind=PROCUREMENT&originId=${encodeURIComponent(selectedOrder.pidOrder)}`}>Open warehouse plans and invoices</a></section>:
                 <TableProcurementProducts
                   key={
                     selectedOrder.orderNumber
@@ -692,7 +694,7 @@ export default function OrdersBoxProcurement() {
                   pidUser={selectedOrder.pidUser}
                   orderName={selectedOrder.orderName}
                   shippingAddress={selectedOrder.shippingAddress}
-                />
+                />}
               </div>
             </div>
           </div>

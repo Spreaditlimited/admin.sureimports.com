@@ -1,4 +1,6 @@
 "use client";
+import {useAuth} from "@/lib/AuthContext";
+import {hasServiceAccess} from "@/lib/accessControl";
 
 import React, {
   useDeferredValue,
@@ -65,6 +67,8 @@ interface Order {
 }
 
 const OrdersBoxShippingOnly = () => {
+  const {user:warehouseAuthUser}=useAuth();
+  const canOpenWarehouse=hasServiceAccess("warehouse",warehouseAuthUser?.userStatus,warehouseAuthUser?.serviceKeys||[]);
   const [active, setActive] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [orderALL, setOrderALL] = useState<Order[]>([]);
@@ -399,7 +403,7 @@ const OrdersBoxShippingOnly = () => {
           : invoiceStatus === "DRAFT"
             ? "Issue Invoice"
             : "Manage Invoice";
-        const isCompleted = currentStatus === "product-delivered";
+        const isCompleted = currentStatus === "product-delivered" || currentStatus === "handed-to-shipper";
         const canCancel =
           currentStatus !== "request-cancelled" &&
           !hasProductShipped(currentStatus, isInternational);
@@ -601,6 +605,8 @@ const OrdersBoxShippingOnly = () => {
                     </div>
 
                     <div className="lg:col-span-4 space-y-3">
+                      {/* WarehouseAccessLinkMarker */}
+                      {canOpenWarehouse&&<a className="si-button si-button-default si-button-outline inline-flex w-full items-center justify-center gap-2 px-4 py-2.5" href={`/dashboard/warehouse?originKind=SHIPPING_ONLY&originId=${encodeURIComponent(order.pidShippingOnly)}`}>Warehouse photos & dispatches</a>}
                       {isCompleted ? (
                         <div className="w-full flex items-center justify-center py-2">
                           <div className="-rotate-2 rounded-md border-2 border-emerald-500/70 bg-emerald-500/10 px-6 py-3 text-center shadow-sm">

@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
     const orders = await prisma.orders.findMany({
       where: {
         pidUser: pidUser,
-        status: status,
+        status: status==='pay-for-shipping'?{in:['pay-for-shipping','warehouse-balance-due']}:status,
       },
       select: {
         id: true,

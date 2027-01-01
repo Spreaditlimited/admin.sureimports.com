@@ -1,5 +1,6 @@
 // Register each assignable service here. Manage Admin, API validation and landing routes share this definition.
 export const ADMIN_SERVICES = [
+  { key: "warehouse", label: "China warehouse · Receipts, inspections & dispatch", defaultRoute: "/dashboard/warehouse" },
   { key: "business_finance", label: "Business performance & cost records", defaultRoute: "/dashboard/business-performance" },
   {key: "group_buy", label: "Group Buy", defaultRoute: "/dashboard/group-buy"},
   { key: "website_faqs", label: "Website FAQs", defaultRoute: "/dashboard/website-faqs" },
@@ -158,6 +159,7 @@ export const DASHBOARD_ROUTE_SERVICE_MAP: Array<{
   prefix: string;
   serviceKey: ServiceKey;
 }> = [
+  { prefix: "/dashboard/warehouse", serviceKey: "warehouse" },
   { prefix: "/dashboard/business-performance", serviceKey: "business_finance" },
   { prefix: "/dashboard/group-buy", serviceKey: "group_buy" },
   { prefix: "/dashboard/website-faqs", serviceKey: "website_faqs" },
@@ -230,7 +232,7 @@ export function hasServiceAccess(
   if (isSuperAdminStatus(userStatus)) return true;
   if (isSuperAdminOnlyService(serviceKey)) return false;
   if (serviceKeys.includes("procurement_buying")) return serviceKey === "procurement" || serviceKey === "procurement_buying";
-  if (serviceKeys.includes("procurement_warehouse")) return serviceKey === "procurement" || serviceKey === "procurement_warehouse";
+  if (serviceKeys.includes("procurement_warehouse")) return serviceKey === "procurement" || serviceKey === "procurement_warehouse" || (serviceKey === "warehouse" && serviceKeys.includes("warehouse"));
   if (serviceKey === "procurement" && serviceKeys.includes("procurement_funding")) return true;
   if (
     serviceKeys.includes("system_settings") &&

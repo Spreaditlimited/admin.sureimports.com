@@ -1,3 +1,6 @@
+import {reconcileWarehousePayments} from "@/lib/warehouse/payments";
+import {dispatchWarehouseEmails} from "@/lib/warehouse/notifications";
+import {prisma} from "@/lib/prisma";
 import {
   queueFundingReminders,
   dispatchOperationsEmails,
@@ -9,6 +12,7 @@ export async function GET(request: Request) {
     request.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`
   )
     return Response.json({ message: "Unauthorized" }, { status: 401 });
+  await reconcileWarehousePayments(prisma);
   const reminders = await queueFundingReminders();
-  return Response.json({ reminders, ...(await dispatchOperationsEmails()) });
+  return Response.json({ reminders, ...(await dispatchOperationsEmails()), warehouse: await dispatchWarehouseEmails(prisma) });
 }

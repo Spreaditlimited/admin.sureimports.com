@@ -1,3 +1,5 @@
+import {assertLegacyWarehouseGate} from "@/lib/warehouse/legacy-gates";
+import {WarehouseError} from "@/lib/warehouse/policy";
 import { withAdminActivity } from '@/lib/activity/route';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
@@ -204,12 +206,16 @@ async function getLinkedShippingOnlyInvoice(pidShippingOnly: string) {
 
     const newStatus = expectedNextStatus;
 
-    await prisma.$transaction([
-      prisma.shipping_only.update({
+    await prisma.$transaction(async tx=>{
+      const [locked]=await tx.$queryRaw<Array<{status:string}>>`SELECT status FROM shipping_only WHERE pidShippingOnly=${pidOrder} FOR UPDATE`;
+      if(!locked||normalizeShippingOnlyStatus(locked.status)!==currentStatusFromRecord)throw new WarehouseError('This shipment changed. Refresh before saving.');
+      if(newStatus==='product-shipped')await assertLegacyWarehouseGate(tx,'SHIPPING_ONLY',pidOrder,'DISPATCH');else if(newStatus==='product-arrived')await assertLegacyWarehouseGate(tx,'SHIPPING_ONLY',pidOrder,'ARRIVAL');else if(newStatus==='product-delivered')await assertLegacyWarehouseGate(tx,'SHIPPING_ONLY',pidOrder,'COMPLETE');
+      await Promise.all([
+      tx.shipping_only.update({
         where: { pidShippingOnly: pidOrder },
         data: { status: newStatus, updatedAt: new Date() },
       }),
-      prisma.messages.create({
+      tx.messages.create({
         data: {
           pidMessage,
           pidOrder,
@@ -226,6 +232,7 @@ async function getLinkedShippingOnlyInvoice(pidShippingOnly: string) {
         },
       }),
     ]);
+    });
 
     await Promise.allSettled([
       xMail({
@@ -269,7 +276,7 @@ async function getLinkedShippingOnlyInvoice(pidShippingOnly: string) {
           message: error?.message || 'Action failed. Please try again.',
         },
       },
-      { status: 500 },
+      { status: error instanceof WarehouseError?error.status:500 },
     );
   }
 }

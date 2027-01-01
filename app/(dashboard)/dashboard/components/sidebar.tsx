@@ -67,6 +67,12 @@ const features: MenuItem[] = [
     serviceKey: "shipping_only",
   },
   {
+    title: "China warehouse",
+    icon: Package,
+    path: "/dashboard/warehouse",
+    serviceKey: "warehouse",
+  },
+  {
     title: "Corporate Sourcing",
     icon: Package,
     path: "/dashboard/corporate-sourcing",
@@ -294,7 +300,7 @@ export function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
     return hasServiceAccess(serviceKey, user?.userStatus, serviceKeys);
   };
   const buyerMode=!isSuperAdmin && serviceKeys.some(k=>['procurement_buying','procurement_warehouse','procurement_funding'].includes(k)) && !serviceKeys.includes('procurement');
-  const visibleFeatures = features.filter((item) => buyerMode ? item.serviceKey==='procurement' : canAccess(item.serviceKey));
+  const visibleFeatures = features.filter((item) => buyerMode ? item.serviceKey==='procurement' || (item.serviceKey==='warehouse' && canAccess('warehouse')) : canAccess(item.serviceKey));
   const visibleCustomerAccounts = customerAccounts.filter((item) =>
     canAccess(item.serviceKey),
   );

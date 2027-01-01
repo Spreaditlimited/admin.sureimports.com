@@ -1,3 +1,4 @@
+import {syncWarehouseInvoicePayment} from "@/lib/warehouse/payments";
 import { createHash, randomUUID } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { invoicePayPalEnvironment, invoicePayPalRequest } from './paypalClient';
@@ -86,7 +87,7 @@ export async function confirmInvoicePayPalCheckout(checkoutId: string, accessTok
   const captureReference = assertInvoicePayPalOrder(order, expected, true)!;
   if (checkout.environment !== 'live') return { status: 'SANDBOX_CONFIRMED', checkoutId };
   const receiptNumber = await createUniqueReceiptNumber();
-  return prisma.$transaction(async (tx) => {
+  const warehouseSettlementResult=await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM paypal_invoice_checkouts WHERE id = ${checkout.id} FOR UPDATE`;
     const state = await tx.$queryRaw<{ status: string }[]>`SELECT status FROM paypal_invoice_checkouts WHERE id = ${checkout.id}`;
     if (state[0].status !== 'PENDING') return { status: state[0].status, checkoutId };
@@ -128,4 +129,6 @@ export async function confirmInvoicePayPalCheckout(checkoutId: string, accessTok
       metadata: JSON.stringify({ checkoutId, captureReference, amount, currency: checkout.currency }) } });
     return { status, checkoutId };
   }, { timeout: 20000 });
+  await syncWarehouseInvoicePayment(prisma,checkout.pidInvoice).catch(()=>console.error('Warehouse invoice projection remains queued'));
+  return warehouseSettlementResult;
 }

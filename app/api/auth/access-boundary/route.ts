@@ -19,10 +19,12 @@ export async function GET(request: NextRequest) {
       userSession: string | null;
       canView: number | null;
       warehouseView: number | null;
+      receiptView: number | null;
+      reviewerView: number | null;
       fundingView: number | null;
       permissionCount: bigint;
     }>
-  >`SELECT a.userStatus,a.userSession,p.canView,w.canView warehouseView,f.canView fundingView,(SELECT COUNT(*) FROM admin_permissions ap WHERE ap.pidUser=a.pidUser AND ap.canView=1) permissionCount FROM admin a LEFT JOIN admin_permissions p ON p.pidUser=a.pidUser AND p.serviceKey='procurement_buying' LEFT JOIN admin_permissions w ON w.pidUser=a.pidUser AND w.serviceKey='procurement_warehouse' LEFT JOIN admin_permissions f ON f.pidUser=a.pidUser AND f.serviceKey='procurement_funding' WHERE a.pidUser=${payload.pidUser}`;
+  >`SELECT a.userStatus,a.userSession,p.canView,w.canView warehouseView,wr.canView receiptView,(SELECT COUNT(*) FROM admin_permissions rp WHERE rp.pidUser=a.pidUser AND rp.canView=1 AND rp.serviceKey IN ('procurement','shipping_only')) reviewerView,f.canView fundingView,(SELECT COUNT(*) FROM admin_permissions ap WHERE ap.pidUser=a.pidUser AND ap.canView=1) permissionCount FROM admin a LEFT JOIN admin_permissions p ON p.pidUser=a.pidUser AND p.serviceKey='procurement_buying' LEFT JOIN admin_permissions w ON w.pidUser=a.pidUser AND w.serviceKey='procurement_warehouse' LEFT JOIN admin_permissions wr ON wr.pidUser=a.pidUser AND wr.serviceKey='warehouse' LEFT JOIN admin_permissions f ON f.pidUser=a.pidUser AND f.serviceKey='procurement_funding' WHERE a.pidUser=${payload.pidUser}`;
   if (!admin || !adminSessionIsCurrent(admin.userSession, payload.sessionVersion))
     return NextResponse.json({ message: "Sign in again." }, { status: 401 });
   const restricted =
@@ -37,9 +39,9 @@ export async function GET(request: NextRequest) {
             : [],
     ) ||
     (!["L1", "superadmin"].includes(admin.userStatus || "") &&
-      Number(admin.permissionCount) === 0);
+      (Number(admin.permissionCount) === 0 || (!!admin.receiptView && !Number(admin.reviewerView))));
   return NextResponse.json(
-    { restricted },
+    { restricted, ...(admin.receiptView&&!admin.canView?{warehouse:true}:{}) },
     { headers: { "Cache-Control": "private, no-store" } },
   );
 }

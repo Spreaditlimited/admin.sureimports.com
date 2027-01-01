@@ -1,3 +1,4 @@
+import {dispatchWarehouseEmails} from "@/lib/warehouse/notifications";
 import { after } from "next/server";
 import { dispatchOperationsEmails } from "@/lib/procurement/operations-email";
 import { NextRequest, NextResponse } from "next/server";
@@ -221,7 +222,7 @@ async function activityPOST(request: NextRequest, ctx: Context) {
       body,
     );
     describeActivity({ pidOrder, action: body.action, ...result });
-    after(() => dispatchOperationsEmails(pidOrder));
+    after(async()=>{await Promise.allSettled([dispatchOperationsEmails(pidOrder),dispatchWarehouseEmails(prisma)]);});
     return NextResponse.json({
       message: result.orderReleased
         ? "All goods verified. The buyer’s slot has been released."

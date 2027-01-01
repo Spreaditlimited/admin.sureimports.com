@@ -290,6 +290,7 @@ export async function ensureReportCover(
         : "Revising the cover from the art director’s feedback",
     );
     buffer = await generateCoverBuffer(snapshot, revisionNotes);
+    if (!buffer) throw new Error("Cover generation returned no image. Please retry.");
     await onProgress?.(
       attempt === 1
         ? "Reviewing cover accuracy and composition"
