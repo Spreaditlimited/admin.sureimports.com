@@ -1,9 +1,12 @@
 'use client';
+import { useWarehouseConfirmation } from './useWarehouseConfirmation';
+import { warehouseConfirmationCopy } from '@/lib/warehouse/confirmation';
+import TrackingScanner from './TrackingScanner';
+import { trackingKey } from '@/lib/warehouse/parcels';
 import WarehouseDisclosure from './WarehouseDisclosure';
 import { useEffect, useState } from 'react';
 import { PackageCheck, ArrowLeft, ArrowUpRight, Search } from 'lucide-react';
 import WarehouseWorkspace from './WarehouseWorkspace';
-import WarehouseFeeSettings from './WarehouseFeeSettings';
 type Row = {
   id: string;
   originId: string;
@@ -11,6 +14,7 @@ type Row = {
   updatedAt: string;
   title?: string;
   status?: string;
+  supplierTracking?: string[];
 };
 const button =
   'si-button si-button-default si-button-primary inline-flex items-center justify-center gap-2 px-4 py-2.5';
@@ -19,13 +23,11 @@ export default function WarehouseBoard({
   initialRecord = '',
   initialOriginId = '',
   initialKind = 'SHIPPING_ONLY',
-  showFeeSettings = false,
 }: {
   admin?: boolean;
   initialRecord?: string;
   initialOriginId?: string;
   initialKind?: string;
-  showFeeSettings?: boolean;
 }) {
   const [rows, setRows] = useState<Row[]>([]),
     [selected, setSelected] = useState(initialRecord),
@@ -33,23 +35,42 @@ export default function WarehouseBoard({
     [error, setError] = useState(''),
     [loading, setLoading] = useState(true);
   const [canOpen, setCanOpen] = useState(false);
-  async function load() {
+  const { confirm, confirmationDialog } = useWarehouseConfirmation();
+  async function load(search = query, signal?: AbortSignal) {
     setError('');
+    setLoading(true);
     try {
-      const response = await fetch('/api/warehouse', { cache: 'no-store' });
+      const response = await fetch(
+        '/api/warehouse' +
+          (search.trim() ? '?q=' + encodeURIComponent(search.trim()) : ''),
+        { cache: 'no-store', signal },
+      );
       const body = await response.json();
-      if (!response.ok) throw Error(body.message);
-      setRows(body.records);
-      setCanOpen(body.canEdit !== false);
-    } catch (e) {
-      setError((e as Error).message);
+      if (!response.ok)
+        throw Error(body.message || 'Unable to search warehouse records.');
+      if (!signal?.aborted) {
+        setRows(body.records || []);
+        setCanOpen(body.canEdit !== false);
+      }
+    } catch (error) {
+      if (!signal?.aborted) setError((error as Error).message);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }
   useEffect(() => {
-    void load();
-  }, []);
+    const controller = new AbortController();
+    const timer = setTimeout(
+      () => {
+        void load(query, controller.signal);
+      },
+      query.trim() ? 300 : 0,
+    );
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
   useEffect(() => {
     if (!initialOriginId) return;
     fetch(
@@ -64,6 +85,15 @@ export default function WarehouseBoard({
   }, [initialOriginId, initialKind]);
   async function openOrigin(form: HTMLFormElement) {
     const f = new FormData(form);
+    if (
+      !(await confirm({
+        ...warehouseConfirmationCopy.open_record,
+        details: [
+          { label: 'Request', value: String(f.get('reference') || '') },
+        ],
+      }))
+    )
+      return;
     setError('');
     try {
       const response = await fetch('/api/warehouse', {
@@ -99,13 +129,10 @@ export default function WarehouseBoard({
         <WarehouseWorkspace id={selected} />
       </div>
     );
-  const visible = rows.filter((r) =>
-    (r.originId + ' ' + r.originKind + ' ' + (r.title || ''))
-      .toLowerCase()
-      .includes(query.trim().toLowerCase()),
-  );
+  const visible = rows;
   return (
     <div className="space-y-6">
+      {confirmationDialog}
       <header>
         <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-primary">
           China warehouse
@@ -179,10 +206,22 @@ export default function WarehouseBoard({
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search shipments or references"
+          maxLength={160}
+          placeholder={
+            admin
+              ? 'Search shipments, references or supplier tracking'
+              : 'Search shipments or references'
+          }
           className="w-full rounded-xl border border-input bg-background py-3 pl-12 pr-4"
         />
       </label>
+      {admin && (
+        <TrackingScanner
+          disabled={loading}
+          expected={rows.flatMap((row) => row.supplierTracking || [])}
+          onConfirm={(tracking) => setQuery(tracking)}
+        />
+      )}
       {loading ? (
         <p role="status">Loading warehouse records…</p>
       ) : !visible.length ? (
@@ -193,7 +232,7 @@ export default function WarehouseBoard({
           </h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
             {query
-              ? 'Try another shipment name or reference, or clear your search.'
+              ? 'Try another shipment name, reference or supplier tracking number, or clear your search.'
               : admin
                 ? 'Open an existing order to start recording its arrivals. Procurement receipt quantities continue to come from the existing supplier checks.'
                 : 'Your arrivals and inspection photos will appear here once our China team records them.'}
@@ -222,6 +261,20 @@ export default function WarehouseBoard({
                   {r.originId}
                 </p>
               )}
+              {admin &&
+                query.trim() &&
+                (r.supplierTracking || [])
+                  .filter((tracking) =>
+                    trackingKey(tracking).includes(trackingKey(query)),
+                  )
+                  .map((tracking) => (
+                    <p
+                      key={tracking}
+                      className="mt-2 break-all text-xs font-medium text-primary"
+                    >
+                      Supplier tracking: {tracking}
+                    </p>
+                  ))}
               <p className="mt-3 text-xs text-muted-foreground">
                 Updated{' '}
                 {new Date(r.updatedAt).toLocaleString('en-GB', {
@@ -235,7 +288,6 @@ export default function WarehouseBoard({
           ))}
         </div>
       )}
-      {admin && showFeeSettings && <WarehouseFeeSettings />}
     </div>
   );
 }

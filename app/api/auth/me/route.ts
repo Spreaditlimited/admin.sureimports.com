@@ -1,3 +1,4 @@
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/session-cookie';
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyToken } from "@/lib/jwt";
@@ -6,14 +7,14 @@ import { isSuperAdminStatus } from "@/lib/accessControl";
 
 export async function GET() {
   const cookieStore = await cookies();
-  const token = cookieStore.get("token")?.value;
+  const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
 
   const unauthorizedResponse = () => {
     const response = NextResponse.json(
       { message: "Unauthorized" },
       { status: 401 }
     );
-    response.cookies.set("token", "", {
+    response.cookies.set(ADMIN_SESSION_COOKIE, "", {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       expires: new Date(0),

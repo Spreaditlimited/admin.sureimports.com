@@ -1,3 +1,4 @@
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/session-cookie';
 import type { Metadata } from "next"
 import { Suspense, type ReactNode } from "react"
 import { AuthProvider } from "@/lib/AuthContext"
@@ -22,7 +23,7 @@ export default async function RootLayout({
   children: ReactNode
 }) {
   const cookieStore = await cookies()
-  const token = cookieStore.get("token")?.value
+  const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value
   if (!token) {
     redirect("/auth/login")
   }

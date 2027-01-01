@@ -1,3 +1,4 @@
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/session-cookie';
 import { cookies } from "next/headers"
 import Link from "next/link"
 import { redirect } from "next/navigation"
@@ -55,7 +56,7 @@ function shortUrl(value?: string | null) {
 
 async function requireSuperAdminPageAccess() {
   const cookieStore = await cookies()
-  const token = cookieStore.get("token")?.value
+  const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value
   if (!token) redirect("/auth/login")
 
   const payload = verifyToken(token) as { pidUser?: string } | null

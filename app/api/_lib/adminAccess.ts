@@ -1,3 +1,4 @@
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/session-cookie';
 import { isSuperAdminOnlyService } from '@/lib/accessControl';
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
@@ -34,7 +35,7 @@ function isSuperAdmin(status: string | null) {
 
 async function getAuthenticatedAdmin(): Promise<AuthenticatedAdmin | null> {
   const cookieStore = await cookies();
-  const token = cookieStore.get("token")?.value;
+  const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
   if (!token) return null;
 
   const payload = verifyToken(token) as { pidUser?: string } | null;

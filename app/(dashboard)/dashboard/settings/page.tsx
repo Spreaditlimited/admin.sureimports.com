@@ -1,3 +1,5 @@
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/session-cookie';
+import WarehouseFeeSettings from '@/components/warehouse/WarehouseFeeSettings';
 import BuyerCapacitySettings from "@/components/procurement/BuyerCapacitySettings";
 import NccLicenceSettings from '@/components/settings/NccLicenceSettings';
 import WebsiteVideoSettings from '@/components/settings/WebsiteVideoSettings';
@@ -12,7 +14,7 @@ import { prisma } from '@/lib/prisma';
 import { isSuperAdminStatus } from '@/lib/accessControl';
 
 export default async function SettingsPage() {
-  const token = (await cookies()).get('token')?.value;
+  const token = (await cookies()).get(ADMIN_SESSION_COOKIE)?.value;
   const payload = token ? verifyToken(token) as { pidUser?: string } | null : null;
   if (!payload?.pidUser) redirect('/auth/login');
   const admin = await prisma.admin.findUnique({
@@ -41,6 +43,7 @@ export default async function SettingsPage() {
       <DashboardFeatureSettings />
       <CancellationSettings />
       {isSuperAdminStatus(admin.userStatus) && <BuyerCapacitySettings />}
+      {isSuperAdminStatus(admin.userStatus) && <WarehouseFeeSettings />}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {sections.map((section) => (
           <Link key={section.title} href={section.href} className="rounded-xl border border-border bg-card p-5 shadow-soft transition-colors hover:border-primary/40">

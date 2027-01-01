@@ -1,3 +1,4 @@
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/session-cookie';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { Mail, ShieldCheck } from 'lucide-react';
@@ -15,7 +16,7 @@ import EmailOperations from './EmailOperations';
 import EmailRecords from './EmailRecords';
 
 async function requireAccess() {
-  const token = (await cookies()).get('token')?.value;
+  const token = (await cookies()).get(ADMIN_SESSION_COOKIE)?.value;
   if (!token) redirect('/auth/login');
   const payload = verifyToken(token) as { pidUser?: string } | null;
   if (!payload?.pidUser) redirect('/auth/login');

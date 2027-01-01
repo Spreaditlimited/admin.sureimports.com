@@ -56,55 +56,85 @@ export async function syncProcurementReceipts(
   let changed = false,
     customerUpdate = false;
   for (const arrival of arrivals) {
-    const old = doc.receipts.find((r) => r.sourceId === arrival.id);
-    const lines = Object.entries(arrival.receipts).map(
-      ([productId, receipt]) => ({
-        id:
-          old?.lines.find((l) => l.productId === productId)?.id || randomUUID(),
-        productId,
-        name:
-          source.source.find((p) => p.id === productId)?.name ||
-          'Ordered product',
-        received: receipt.received,
-        accepted: receipt.accepted,
-        note: [receipt.issue, receipt.resolved ? receipt.resolution : '']
-          .filter(Boolean)
-          .join('\n'),
-      }),
+    // Keep earlier grouped records intact: their photos/reviews cannot be guessed onto products.
+    // New receipts are independent product inspections even when the courier parcel is shared.
+    const existing = doc.receipts.filter((r) => r.sourceId === arrival.id);
+    const legacy = existing.filter((r) => r.lines.length > 1);
+    const groupedProducts = new Set(
+      legacy.flatMap((r) => r.lines.map((l) => l.productId)),
     );
-    const compare = (r: {
-      supplier: string;
-      tracking: string;
-      lines: unknown;
-    }) =>
-      JSON.stringify({
-        supplier: r.supplier,
-        tracking: r.tracking,
-        lines: r.lines,
-      });
-    const receipt: WarehouseReceipt = {
-      id: old?.id || randomUUID(),
-      supplier: arrival.supplier,
-      tracking: arrival.tracking,
-      sourceId: arrival.id,
-      receivedAt:
-        Object.values(arrival.receipts)
-          .map((r) => r.checkedAt)
-          .sort()
-          .at(-1) || new Date().toISOString(),
-      lines,
-      photoIds: old?.photoIds || [],
-      revision: old?.revision || 0,
-      published: old?.published || false,
-      review: old?.review || { state: 'PENDING', revision: 0 },
-    };
-    if (old && compare(old) === compare(receipt)) continue;
-    if (old) assertReceiptEditable(doc, old.id);
-    customerUpdate = customerUpdate || !!old?.published;
-    resetReceiptReview(receipt);
-    if (old) doc.receipts[doc.receipts.indexOf(old)] = receipt;
-    else doc.receipts.push(receipt);
-    changed = true;
+    const groups = [
+      ...legacy.map((old) => ({
+        old,
+        productIds: old.lines
+          .map((l) => l.productId)
+          .filter((id) => !!arrival.receipts[id]),
+      })),
+      ...Object.keys(arrival.receipts)
+        .filter((id) => !groupedProducts.has(id))
+        .map((productId) => ({
+          old: existing.find(
+            (r) => r.lines.length === 1 && r.lines[0].productId === productId,
+          ),
+          productIds: [productId],
+        })),
+    ];
+    for (const { old, productIds } of groups) {
+      if (!productIds.length) continue;
+      const lines = Object.entries(arrival.receipts)
+        .filter(([productId]) => productIds.includes(productId))
+        .map(([productId, receipt]) => ({
+          id:
+            old?.lines.find((l) => l.productId === productId)?.id ||
+            randomUUID(),
+          productId,
+          name:
+            source.source.find((p) => p.id === productId)?.name ||
+            'Ordered product',
+          received: receipt.received,
+          accepted: receipt.accepted,
+          note: [receipt.issue, receipt.resolved ? receipt.resolution : '']
+            .filter(Boolean)
+            .join('\n'),
+        }));
+      const compare = (r: {
+        supplier: string;
+        tracking: string;
+        lines: unknown;
+      }) =>
+        JSON.stringify({
+          supplier: r.supplier,
+          tracking: r.tracking,
+          lines: r.lines,
+        });
+      const receipt: WarehouseReceipt = {
+        ...(!old || old.lines.length === 1
+          ? { inspectionScope: 'PRODUCT' as const }
+          : {}),
+        id: old?.id || randomUUID(),
+        supplier: arrival.supplier,
+        tracking: arrival.tracking,
+        sourceId: arrival.id,
+        receivedAt:
+          Object.entries(arrival.receipts)
+            .filter(([productId]) => productIds.includes(productId))
+            .map(([, r]) => r.checkedAt)
+            .sort()
+            .at(-1) || new Date().toISOString(),
+        lines,
+        photoIds: old?.photoIds || [],
+        revision: old?.revision || 0,
+        published: old?.published || false,
+        review: old?.review || { state: 'PENDING', revision: 0 },
+      };
+      if (old && compare(old) === compare(receipt)) continue;
+      if (old) assertReceiptEditable(doc, old.id);
+      customerUpdate = customerUpdate || !!old?.published;
+      resetReceiptReview(receipt);
+      if (old) doc.receipts[doc.receipts.indexOf(old)] = receipt;
+      else doc.receipts.push(receipt);
+      changed = true;
+    }
   }
   if (!changed) return;
   const revision = Number(row.revision) + 1;

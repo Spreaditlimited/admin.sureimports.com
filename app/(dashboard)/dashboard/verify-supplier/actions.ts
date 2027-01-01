@@ -1,4 +1,5 @@
 "use server";
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/session-cookie';
 import { runAdminAction } from '@/lib/activity/action';
 
 
@@ -98,7 +99,7 @@ function travelOptionJsonSchema() {
 }
 
 async function currentAdmin() {
-  const token = (await cookies()).get("token")?.value;
+  const token = (await cookies()).get(ADMIN_SESSION_COOKIE)?.value;
   const payload = token
     ? (verifyToken(token) as { pidUser?: string } | null)
     : null;

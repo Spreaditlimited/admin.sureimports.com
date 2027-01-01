@@ -1,8 +1,33 @@
 'use client';
+import { useWarehouseConfirmation } from './useWarehouseConfirmation';
+import WarehouseDeliveryAddress from './WarehouseDeliveryAddress';
+import { warehouseConfirmationCopy } from '@/lib/warehouse/confirmation';
 import WarehouseDisclosure from './WarehouseDisclosure';
 import WarehouseCamera from './WarehouseCamera';
-import { availableWarehouseQuantity } from '@/lib/warehouse/policy';
-/* eslint-disable @next/next/no-img-element -- inspection images require the customer's session cookie */
+import ShipmentTrackingReference from './ShipmentTrackingReference';
+import SupplierParcels from './SupplierParcels';
+import ReceiptForm from './WarehouseArrivalForm';
+import {
+  saveArrivalWithPhotos,
+  type ArrivalSaveOptions,
+  type ArrivalSaveResult,
+} from '@/lib/warehouse/arrival';
+import {
+  expectedReceiptProgress,
+  assertExpectedGoodsReceived,
+} from '@/lib/warehouse/parcels';
+import {
+  availableWarehouseQuantity,
+  feeLines,
+  receiptApproved,
+  decimalUnits,
+} from '@/lib/warehouse/policy';
+import {
+  requestedShipmentDefaults,
+  shippingRouteLabel,
+  type RequestedShipping,
+  type ShipmentArrangement,
+} from '@/lib/warehouse/shipment';
 import {
   useCallback,
   useEffect,
@@ -44,6 +69,7 @@ type Snapshot = {
   originId: string;
   originStatus?: string;
   countryId?: string;
+  requestedShipping?: RequestedShipping;
   title?: string;
   source?: { description?: string | null; expectedShipments?: string | null };
   revision: number;
@@ -83,6 +109,38 @@ type Plan = {
   rate: string;
   currency: string;
 };
+function shipmentGoods(
+  dispatch: WarehouseDispatch,
+  receipts: WarehouseReceipt[],
+) {
+  const goods = new Map<string, { name: string; quantity: bigint }>();
+  for (const allocation of dispatch.allocations) {
+    const line = receipts
+      .find((receipt) => receipt.id === allocation.receiptId)
+      ?.lines.find((item) => item.id === allocation.lineId);
+    const key =
+      line?.productId || `${allocation.receiptId}:${allocation.lineId}`;
+    const existing = goods.get(key);
+    goods.set(key, {
+      name: line?.name || 'Received goods',
+      quantity:
+        (existing?.quantity || BigInt(0)) +
+        decimalUnits(allocation.quantity, 6),
+    });
+  }
+  return [...goods].map(([id, item]) => ({
+    id,
+    name: item.name,
+    quantity: `${item.quantity / BigInt(1000000)}${
+      item.quantity % BigInt(1000000)
+        ? '.' +
+          String(item.quantity % BigInt(1000000))
+            .padStart(6, '0')
+            .replace(/0+$/, '')
+        : ''
+    }`,
+  }));
+}
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="grid min-w-0 gap-2 text-sm font-medium">
@@ -138,16 +196,107 @@ async function smallerImage(file: File) {
 export default function WarehouseWorkspace({
   id,
   apiBase = '/api/warehouse',
+  accountCreated = false,
 }: {
   id: string;
   apiBase?: string;
+  accountCreated?: boolean;
 }) {
   const [data, setData] = useState<Snapshot | null>(null),
     [error, setError] = useState(''),
-    [busy, setBusy] = useState(false),
+    [working, setBusy] = useState(false),
     [plans, setPlans] = useState<Plan[]>([]),
+    [routesLoading, setRoutesLoading] = useState(true),
     [selectedImage, setSelectedImage] = useState<string | null>(null);
   const viewer = useRef<HTMLDialogElement>(null);
+  const { confirm, confirmationDialog, confirmationPending } =
+    useWarehouseConfirmation();
+  const busy = working || confirmationPending;
+  async function confirmAction(
+    action: string,
+    payload: Record<string, unknown> = {},
+  ) {
+    if (data?.originKind !== 'SHIPPING_ONLY') return true;
+    const copy = warehouseConfirmationCopy[action];
+    if (!copy) throw new Error('Confirmation for this action is unavailable.');
+    const details = [{ label: 'Shipment', value: data.originId }];
+    const receipt = data.document.receipts.find(
+      (item) => item.id === payload.receiptId,
+    );
+    const dispatch = data.document.dispatches.find(
+      (item) => item.id === payload.dispatchId,
+    );
+    const supplied = payload.receipt as WarehouseReceipt | undefined;
+    const arrival = receipt || supplied;
+    if (arrival?.lines?.length)
+      details.push({
+        label: 'Goods',
+        value: arrival.lines
+          .map(
+            (line) =>
+              `${line.name} · received ${line.received}, passed inspection ${line.accepted}`,
+          )
+          .join('\n'),
+      });
+    if (dispatch) {
+      details.push({
+        label: 'Shipment plan',
+        value: `${dispatch.method === 'EXTERNAL' ? 'Another agent in China' : dispatch.method === 'SEA' ? 'Sea shipping' : 'Air shipping'} · ${dispatch.measurement} ${dispatch.unit}\n${dispatch.destination}`,
+      });
+      if (dispatch.quote)
+        details.push({
+          label: 'Quoted total',
+          value: `₦${Number(dispatch.quote.totalNgn).toLocaleString('en-NG', { minimumFractionDigits: 2 })} · US$${dispatch.quote.totalUsd} · RMB ${dispatch.quote.totalRmb}`,
+        });
+    }
+    const parcel = payload.parcel as
+      | { supplier?: string; tracking?: string }
+      | undefined;
+    const savedParcel = data.document.supplierParcels?.find(
+      (item) => item.id === payload.parcelId,
+    );
+    if (parcel || savedParcel)
+      details.push({
+        label: 'Supplier parcel',
+        value: `${(parcel || savedParcel)?.supplier || ''} · ${(parcel || savedParcel)?.tracking || ''}`,
+      });
+    if (typeof payload.note === 'string' && payload.note.trim())
+      details.push({ label: 'Your note', value: payload.note });
+    if (typeof payload.photoCount === 'number')
+      details.push({
+        label: 'Selected photos',
+        value: String(payload.photoCount),
+      });
+    if (typeof payload.currency === 'string')
+      details.push({ label: 'Invoice currency', value: payload.currency });
+    const proposal = payload.dispatch as WarehouseDispatch | undefined;
+    if (proposal) {
+      details.push({
+        label: 'Billable measurement',
+        value: `${proposal.measurement} ${proposal.unit} · ${proposal.destination}`,
+      });
+      if (proposal.proposedCharges?.length)
+        details.push({
+          label: 'Extra charges',
+          value: proposal.proposedCharges
+            .map(
+              (line) => `${line.label}: RMB ${line.unitRmb} × ${line.quantity}`,
+            )
+            .join('\n'),
+        });
+    }
+    const products = payload.products as
+      | Array<{ name: string; quantity: string }>
+      | undefined;
+    if (products?.length)
+      details.push({
+        label: 'Expected products',
+        value: products
+          .map((product) => `${product.name} × ${product.quantity}`)
+          .join('\n'),
+      });
+    return confirm({ ...copy, details });
+  }
   const load = useCallback(async () => {
     const response = await fetch(`${apiBase}/${encodeURIComponent(id)}`, {
       cache: 'no-store',
@@ -156,6 +305,7 @@ export default function WarehouseWorkspace({
     if (!response.ok)
       throw Error(value.message || 'Unable to load warehouse updates.');
     setData(value);
+    setError('');
     return value as Snapshot;
   }, [apiBase, id]);
   useEffect(() => {
@@ -164,9 +314,22 @@ export default function WarehouseWorkspace({
       .then((value) => {
         if (active && value.role !== 'CUSTOMER')
           fetch(`${apiBase}/catalogue`, { cache: 'no-store' })
-            .then((r) => r.json())
+            .then(async (r) => {
+              const body = await r.json();
+              if (!r.ok)
+                throw Error(
+                  body.message || 'Shipping services could not be loaded.',
+                );
+              return body;
+            })
             .then((p) => {
               if (active && Array.isArray(p)) setPlans(p);
+            })
+            .catch((e) => {
+              if (active) setError(e.message);
+            })
+            .finally(() => {
+              if (active) setRoutesLoading(false);
             });
       })
       .catch((e) => {
@@ -177,7 +340,8 @@ export default function WarehouseWorkspace({
     };
   }, [load, apiBase]);
   async function act(action: string, payload: Record<string, unknown> = {}) {
-    if (!data || busy) return;
+    if (!data || busy) return false;
+    if (!(await confirmAction(action, payload))) return false;
     setBusy(true);
     setError('');
     try {
@@ -189,38 +353,6 @@ export default function WarehouseWorkspace({
       const result = await response.json();
       if (!response.ok) throw Error(result.message || 'Unable to save.');
       await load();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function photos(
-    receipt: WarehouseReceipt,
-    files: FileList | File[] | null,
-  ) {
-    if (!files?.length || busy) return false;
-    setBusy(true);
-    setError('');
-    try {
-      for (const file of Array.from(files)) {
-        const blob = await smallerImage(file),
-          current = await load();
-        const response = await fetch(
-          `${apiBase}/${id}/receipts/${receipt.id}/photos`,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'image/jpeg',
-              'X-Revision': String(current.revision),
-            },
-            body: blob,
-          },
-        );
-        const result = await response.json();
-        if (!response.ok) throw Error(result.message || 'Image upload failed.');
-      }
-      await load();
       return true;
     } catch (e) {
       setError((e as Error).message);
@@ -229,8 +361,114 @@ export default function WarehouseWorkspace({
       setBusy(false);
     }
   }
+  async function uploadPhoto(receiptId: string, file: File) {
+    const blob = await smallerImage(file),
+      current = await load();
+    const response = await fetch(
+      `${apiBase}/${id}/receipts/${receiptId}/photos`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'image/jpeg',
+          'X-Revision': String(current.revision),
+        },
+        body: blob,
+      },
+    );
+    const result = await response.json();
+    if (!response.ok) throw Error(result.message || 'Image upload failed.');
+  }
+  async function photos(
+    receipt: WarehouseReceipt,
+    files: FileList | File[] | null,
+  ) {
+    if (!files?.length || busy) return false;
+    if (
+      !(await confirmAction('upload_photos', {
+        receiptId: receipt.id,
+        photoCount: files.length,
+      }))
+    )
+      return false;
+    setBusy(true);
+    setError('');
+    try {
+      for (const file of Array.from(files)) await uploadPhoto(receipt.id, file);
+      await load();
+      return true;
+    } catch (error) {
+      setError((error as Error).message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function saveArrival(
+    receipt: unknown,
+    files: File[],
+    options: ArrivalSaveOptions,
+  ): Promise<ArrivalSaveResult> {
+    if (!data || busy)
+      return {
+        uploaded: 0,
+        error: 'Please wait for the current update to finish.',
+      };
+    if (
+      !(await confirmAction('save_receipt', {
+        receipt,
+        receiptId: options.receiptId,
+        photoCount: files.length,
+      }))
+    )
+      return { uploaded: 0, cancelled: true };
+    setBusy(true);
+    setError('');
+    try {
+      const result = await saveArrivalWithPhotos({
+        receiptId: options.receiptId,
+        resume: options.resume,
+        files,
+        uploadPhoto,
+        saveDetails: async () => {
+          const response = await fetch(`${apiBase}/${encodeURIComponent(id)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'save_receipt',
+              revision: data.revision,
+              receipt,
+              receiptId: options.receiptId,
+              overageConfirmation: options.overageConfirmation,
+              createKey: options.receiptId ? undefined : options.createKey,
+            }),
+          });
+          const body = await response.json();
+          if (!response.ok)
+            throw Error(body.message || 'Unable to save this arrival.');
+          if (typeof body.receiptId !== 'string')
+            throw Error(
+              'The arrival could not be identified. Refresh before retrying.',
+            );
+          return body.receiptId;
+        },
+      });
+      try {
+        const snapshot = await load();
+        result.receipt = snapshot.document.receipts.find(
+          (item) => item.id === result.receiptId,
+        );
+      } catch {
+        result.error ||= 'Refresh the warehouse record before continuing.';
+      }
+      return result;
+    } finally {
+      setBusy(false);
+    }
+  }
   async function createInvoice(dispatchId: string, currency: string) {
     if (!data || busy) return;
+    if (!(await confirmAction('create_invoice', { dispatchId, currency })))
+      return;
     setBusy(true);
     setError('');
     try {
@@ -287,8 +525,41 @@ export default function WarehouseWorkspace({
     warehouse = editable && (data.role === 'WAREHOUSE' || data.superadmin),
     reviewer = editable && data.role === 'REVIEWER',
     receipts = data.document.receipts;
+  const receiptProgress = expectedReceiptProgress(data.document);
+  const pendingReviews = receipts.filter(
+    (receipt) => !receiptApproved(receipt),
+  );
+  const customerReviewsDue = receipts.filter(
+    (receipt) => receipt.published && receipt.review.state === 'PENDING',
+  );
+  let receiptBlocker = '';
+  if (warehouse && data.originKind === 'SHIPPING_ONLY') {
+    try {
+      assertExpectedGoodsReceived(data.document);
+    } catch (error) {
+      receiptBlocker = (error as Error).message;
+    }
+    if (!receiptBlocker && pendingReviews.length)
+      receiptBlocker = `All expected quantities are received and have passed the warehouse check. ${pendingReviews.length} arrival ${pendingReviews.length === 1 ? 'record still needs' : 'records still need'} completed customer review.`;
+    if (
+      !receiptBlocker &&
+      data.document.requests.some((request) => !request.resolvedAt)
+    )
+      receiptBlocker =
+        'Resolve the open parcel issues and shipping requests before the final check.';
+    if (!receiptBlocker && !receipts.length)
+      receiptBlocker =
+        'Record the product arrivals before completing this check.';
+  }
   return (
-    <div className="space-y-6">
+    <div
+      className={
+        customer
+          ? 'mx-auto w-full max-w-6xl space-y-6 sm:space-y-8'
+          : 'space-y-6'
+      }
+    >
+      {confirmationDialog}
       {closed && (
         <p className="rounded-xl bg-muted/50 p-4 text-sm text-muted-foreground">
           This shipment is closed. Its receipt checks, photos and shipping
@@ -300,6 +571,15 @@ export default function WarehouseWorkspace({
           You have read-only access to these warehouse records.
         </p>
       )}
+      {customer && accountCreated && (
+        <aside className="rounded-2xl bg-primary/10 p-4 sm:p-5" role="status">
+          <h2 className="font-semibold">Your shipment and account are ready</h2>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">
+            Check your email to set a password for future sign-ins. You can
+            manage this shipment and record supplier parcels now.
+          </p>
+        </aside>
+      )}
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-primary">
@@ -307,12 +587,14 @@ export default function WarehouseWorkspace({
           </p>
           <h1 className="text-balance text-2xl font-semibold tracking-tight sm:text-3xl">
             {customer
-              ? 'Your goods, step by step'
+              ? 'Your shipment'
               : data.title || 'Receipt & dispatch details'}
           </h1>
-          <p className="mt-2 break-words text-xs font-medium text-muted-foreground">
-            {data.originId}
-          </p>
+          {(!customer || data.originKind !== 'SHIPPING_ONLY') && (
+            <p className="mt-2 break-words text-xs font-medium text-muted-foreground">
+              {data.originId}
+            </p>
+          )}
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
             {customer
               ? 'See what has arrived, check the photos and agree how your goods should ship.'
@@ -329,6 +611,14 @@ export default function WarehouseWorkspace({
           <span className="hidden sm:inline">Refresh</span>
         </button>
       </header>
+      {customer && data.originKind === 'SHIPPING_ONLY' && (
+        <ShipmentTrackingReference
+          reference={data.originId}
+          publicTracking={
+            data.requestedShipping?.country?.toLowerCase() === 'nigeria'
+          }
+        />
+      )}
       {error && (
         <div
           role="alert"
@@ -337,10 +627,44 @@ export default function WarehouseWorkspace({
           {error}
         </div>
       )}
+      {customer && data.originKind === 'SHIPPING_ONLY' && (
+        <WarehouseDeliveryAddress
+          reference={data.originId}
+          expanded={!data.document.supplierParcels?.length}
+        />
+      )}
+      {customer && editable && customerReviewsDue.length > 0 && (
+        <aside className="flex flex-col gap-4 rounded-2xl bg-primary/5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div className="flex items-start gap-3">
+            <span className="rounded-xl bg-primary/10 p-2.5 text-primary">
+              <PackageCheck size={22} />
+            </span>
+            <div>
+              <h2 className="font-semibold">
+                Your inspection photos are ready
+              </h2>
+              <p className="mt-1 max-w-xl text-sm leading-6 text-muted-foreground">
+                {customerReviewsDue.length}{' '}
+                {customerReviewsDue.length === 1
+                  ? 'arrival needs'
+                  : 'arrivals need'}{' '}
+                your review. Check the photos, then confirm the goods or tell us
+                what needs attention.
+              </p>
+            </div>
+          </div>
+          <a
+            href="#shipment-inspections"
+            className={`${primary} shrink-0 self-start sm:self-auto`}
+          >
+            Review arrivals <ArrowRight size={16} />
+          </a>
+        </aside>
+      )}
       <div className="grid grid-cols-3 gap-3">
         {[
           {
-            label: 'Arrivals',
+            label: customer ? 'Inspection reports' : 'Arrivals',
             value: receipts.length,
             icon: PackageCheck,
           },
@@ -363,25 +687,53 @@ export default function WarehouseWorkspace({
         ].map((s) => (
           <div
             key={s.label}
-            className="min-w-0 rounded-2xl bg-muted/50 p-3.5 sm:p-4"
+            className="flex min-w-0 flex-col rounded-2xl bg-muted/40 p-3.5 sm:flex-row sm:items-center sm:gap-3 sm:p-4"
           >
-            <s.icon size={18} className="mb-2 text-primary" />
-            <strong className="block text-2xl tabular-nums">{s.value}</strong>
-            <span className="mt-1 block text-xs text-muted-foreground">
-              {s.label}
-            </span>
+            <s.icon size={18} className="mb-2 shrink-0 text-primary sm:mb-0" />
+            <div>
+              <strong className="block text-2xl tabular-nums">{s.value}</strong>
+              <span className="mt-1 block text-xs text-muted-foreground">
+                {s.label}
+              </span>
+            </div>
           </div>
         ))}
       </div>
-      {(data.source?.description || data.source?.expectedShipments) && (
+      {(data.requestedShipping ||
+        data.source?.description ||
+        data.source?.expectedShipments) && (
         <details className={`group ${panel}`}>
           <WarehouseDisclosure>Original shipment details</WarehouseDisclosure>
-          {data.source.description && (
+          {data.requestedShipping && (
+            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-muted-foreground">Requested service</dt>
+                <dd className="mt-1 font-medium">
+                  {shippingRouteLabel(data.requestedShipping.planName)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Destination</dt>
+                <dd className="mt-1 font-medium">
+                  {data.requestedShipping.country || 'Needs review'}
+                </dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-muted-foreground">
+                  Arrival / collection point
+                </dt>
+                <dd className="mt-1">
+                  {data.requestedShipping.destination || 'Needs review'}
+                </dd>
+              </div>
+            </dl>
+          )}
+          {data.source?.description && (
             <p className="mt-3 whitespace-pre-line break-words text-sm leading-relaxed text-muted-foreground">
               {data.source.description}
             </p>
           )}
-          {data.source.expectedShipments && (
+          {data.source?.expectedShipments && (
             <p className="mt-3 text-sm">
               <span className="font-medium">Expected arrivals: </span>
               {data.source.expectedShipments}
@@ -402,6 +754,32 @@ export default function WarehouseWorkspace({
           </p>
         </aside>
       )}
+      {data.originKind === 'SHIPPING_ONLY' &&
+        (customer && !!data.document.supplierParcels?.length ? (
+          <details className={`group ${panel}`}>
+            <WarehouseDisclosure>
+              Supplier parcels{' '}
+              <span className="ml-2 text-sm font-normal text-muted-foreground">
+                {data.document.supplierParcels.length} recorded
+              </span>
+            </WarehouseDisclosure>
+            <div className="mt-5">
+              <SupplierParcels
+                doc={data.document}
+                canRecord={!closed && data.canEdit !== false}
+                busy={busy}
+                act={act}
+              />
+            </div>
+          </details>
+        ) : (
+          <SupplierParcels
+            doc={data.document}
+            canRecord={!closed && customer && data.canEdit !== false}
+            busy={busy}
+            act={act}
+          />
+        ))}
       {!customer && data.originKind === 'PROCUREMENT' && (
         <a
           className={secondary}
@@ -410,26 +788,92 @@ export default function WarehouseWorkspace({
           Open supplier receipt checks
         </a>
       )}
-      <section className="space-y-4">
+      <section id="shipment-inspections" className="scroll-mt-28 space-y-5">
         <div>
-          <h2 className="text-xl font-semibold">Received in China</h2>
+          <h2 className="text-xl font-semibold">
+            {customer ? 'Arrival inspections' : 'Received in China'}
+          </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Each supplier arrival is checked separately. A partial arrival does
-            not mean all your goods are here.
+            {customer ? (
+              'Review each arrival separately. Open a photo for a closer look, then confirm the goods or flag a problem.'
+            ) : (
+              <>
+                Each received product has its own inspection photos and
+                confirmation. Later quantities are recorded separately; a
+                partial arrival does not mean all your goods are here.
+              </>
+            )}
           </p>
         </div>
+        {!customer && receiptProgress.length > 0 && (
+          <section
+            className={`${panel} space-y-4`}
+            aria-label="Expected and received quantities"
+          >
+            <div>
+              <h3 className="font-semibold">What is still outstanding?</h3>
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                Expected is the full request. Supplier-dispatched is what the
+                customer has recorded in parcels; received is what the warehouse
+                has actually counted.
+              </p>
+            </div>
+            {receiptProgress.map((product) => (
+              <div key={product.id} className="border-t border-border pt-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-sm font-semibold">{product.name}</h4>
+                  <span
+                    className={`text-xs font-medium ${product.remaining === '0' ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-800 dark:text-amber-200'}`}
+                  >
+                    {product.remaining === '0'
+                      ? 'All expected units received'
+                      : `${product.remaining} still to arrive`}
+                  </span>
+                </div>
+                <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+                  {[
+                    ['Expected', product.expected],
+                    ['Supplier-dispatched', product.dispatched],
+                    ['Received', product.received],
+                    ['Passed inspection', product.passed],
+                  ].map(([label, value]) => (
+                    <div key={label}>
+                      <dt className="text-xs text-muted-foreground">{label}</dt>
+                      <dd className="mt-1 font-semibold tabular-nums">
+                        {value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                {product.notDispatched !== '0' && (
+                  <p className="mt-3 text-xs leading-5 text-muted-foreground">
+                    Supplier dispatch details have not yet been recorded for{' '}
+                    {product.notDispatched} expected units.
+                  </p>
+                )}
+              </div>
+            ))}
+          </section>
+        )}
         {!receipts.length && (
           <div className={`${panel} py-10 text-center`}>
             <PackageCheck className="mx-auto mb-3 text-primary" size={32} />
-            <h3 className="font-semibold">Waiting for the first arrival</h3>
+            <h3 className="font-semibold">
+              {customer &&
+              data.document.supplierParcels?.some((p) => p.warehouseReceived)
+                ? 'Inspection under way'
+                : 'Waiting for the first arrival'}
+            </h3>
             <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-              Your warehouse checks and inspection photos will appear here as
-              goods arrive.
+              {customer &&
+              data.document.supplierParcels?.some((p) => p.warehouseReceived)
+                ? 'A supplier parcel has arrived. We will notify you when its inspection photos are ready for your review.'
+                : 'Your warehouse checks and inspection photos will appear here as goods arrive.'}
             </p>
           </div>
         )}
         {receipts.map((r, index) => (
-          <article key={r.id} className={panel}>
+          <article key={r.id} className={`${panel} overflow-hidden`}>
             <header className="mb-5 flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-medium text-muted-foreground">
@@ -438,7 +882,14 @@ export default function WarehouseWorkspace({
                     timeZone: 'Africa/Lagos',
                   })}
                 </p>
-                <h3 className="mt-1 font-semibold">{r.supplier}</h3>
+                <h3 className="mt-1 text-lg font-semibold tracking-tight">
+                  {r.lines.length === 1 ? r.lines[0].name : r.supplier}
+                </h3>
+                {r.lines.length === 1 && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {r.supplier}
+                  </p>
+                )}
                 <p className="mt-1 text-xs text-muted-foreground">
                   Supplier tracking: {r.tracking || 'Recorded by the warehouse'}
                 </p>
@@ -454,12 +905,33 @@ export default function WarehouseWorkspace({
             <div className="space-y-3">
               {r.lines.map((line) => (
                 <div key={line.id} className="rounded-xl bg-muted/40 p-4">
-                  <div className="flex flex-wrap justify-between gap-2">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <h4 className="font-medium">{line.name}</h4>
-                    <span className="text-sm tabular-nums">
-                      Received {line.received} · Accepted {line.accepted}
-                    </span>
+                    <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+                      <div>
+                        <dt className="text-xs text-muted-foreground">
+                          Received
+                        </dt>
+                        <dd className="mt-1 font-semibold tabular-nums">
+                          {line.received}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground">
+                          Passed inspection
+                        </dt>
+                        <dd className="mt-1 font-semibold tabular-nums">
+                          {line.accepted}
+                        </dd>
+                      </div>
+                    </dl>
                   </div>
+                  {line.overage && (
+                    <p className="mt-2 rounded-lg bg-amber-50 p-3 text-sm leading-6 text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
+                      Supplier overdelivery: {line.overage.quantity} extra
+                      units. {line.overage.reason}
+                    </p>
+                  )}
                   {line.note && (
                     <p className="mt-2 whitespace-pre-line text-sm text-muted-foreground">
                       {line.note}
@@ -468,24 +940,47 @@ export default function WarehouseWorkspace({
                 </div>
               ))}
             </div>
+            {r.lines.length > 1 && (
+              <p className="mt-4 text-xs text-muted-foreground">
+                Earlier arrival record: these existing photos cover the products
+                listed together above.
+              </p>
+            )}
             {!!r.photoIds.length && (
-              <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4">
-                {r.photoIds.map((photoId) => (
-                  <button
-                    type="button"
-                    key={photoId}
-                    onClick={() => openImage(photoId)}
-                    className="aspect-square overflow-hidden rounded-xl bg-muted"
-                    aria-label="Open inspection photo"
-                  >
-                    <img
-                      className="h-full w-full object-cover"
-                      src={`${apiBase}/${id}/photos/${photoId}`}
-                      alt="Goods received at the Sure Imports China warehouse"
-                      loading="lazy"
-                    />
-                  </button>
-                ))}
+              <div className="mt-5">
+                <p className="text-xs font-medium text-muted-foreground">
+                  Inspection photos · {r.photoIds.length}{' '}
+                  <span className="font-normal">· Select to enlarge</span>
+                </p>
+                <div
+                  className="mt-3 flex flex-wrap gap-3"
+                  aria-label={
+                    r.lines.length === 1
+                      ? `Inspection photos: ${r.lines[0].name}`
+                      : 'Photos for the earlier grouped arrival'
+                  }
+                >
+                  {r.photoIds.map((photoId) => (
+                    <button
+                      type="button"
+                      key={photoId}
+                      onClick={() => openImage(photoId)}
+                      className="w-36 max-w-full shrink-0 self-start overflow-hidden rounded-xl transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:w-44"
+                      aria-label="Open inspection photo"
+                    >
+                      <img
+                        className="block h-auto w-full"
+                        src={`${apiBase}/${id}/photos/${photoId}`}
+                        alt={
+                          r.lines.length === 1
+                            ? `${r.lines[0].name}: warehouse inspection`
+                            : 'Earlier warehouse arrival inspection'
+                        }
+                        loading="lazy"
+                      />
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
             {r.review.note && (
@@ -514,12 +1009,12 @@ export default function WarehouseWorkspace({
               ['PENDING', 'CONFIRMED', 'OVERRIDDEN'].includes(
                 r.review.state,
               ) && (
-                <div className="mt-5 space-y-3">
+                <div className="mt-5 space-y-4 rounded-xl bg-muted/30 p-4 sm:p-5">
                   <p className="text-sm text-muted-foreground">
                     Review the product details and photos. Flag anything
                     incorrect before we dispatch.
                   </p>
-                  <div className="flex flex-wrap gap-3">
+                  <div className="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap">
                     <button
                       className={primary}
                       disabled={busy || r.review.state === 'CONFIRMED'}
@@ -532,10 +1027,14 @@ export default function WarehouseWorkspace({
                     >
                       <Check size={17} />
                       {r.review.state === 'CONFIRMED'
-                        ? 'Goods confirmed'
-                        : 'Confirm these goods'}
+                        ? r.lines.length === 1
+                          ? 'Product confirmed'
+                          : 'Goods confirmed'
+                        : r.lines.length === 1
+                          ? 'Confirm this product'
+                          : 'Confirm these goods'}
                     </button>
-                    <details className="group">
+                    <details className="group w-full min-w-0 sm:w-auto sm:max-w-md">
                       <WarehouseDisclosure
                         className={`${secondary} cursor-pointer`}
                       >
@@ -543,7 +1042,7 @@ export default function WarehouseWorkspace({
                         Flag a problem
                       </WarehouseDisclosure>
                       <form
-                        className="mt-3 grid gap-3"
+                        className="mt-3 grid w-full gap-3 sm:w-80 sm:max-w-full"
                         onSubmit={(e) => {
                           e.preventDefault();
                           void act('flag_receipt', {
@@ -556,11 +1055,15 @@ export default function WarehouseWorkspace({
                         <textarea
                           className={field}
                           name="note"
+                          aria-label="Describe the problem with this product"
                           required
                           maxLength={2000}
                           placeholder="Tell us what needs checking"
                         />
-                        <button className={secondary} disabled={busy}>
+                        <button
+                          className={`${secondary} justify-self-start`}
+                          disabled={busy}
+                        >
                           Report problem
                         </button>
                       </form>
@@ -626,10 +1129,9 @@ export default function WarehouseWorkspace({
               ) && (
                 <ReceiptForm
                   initial={r}
+                  document={data.document}
                   busy={busy}
-                  save={(receipt) =>
-                    act('save_receipt', { receiptId: r.id, receipt })
-                  }
+                  save={saveArrival}
                 />
               )}
             {reviewer &&
@@ -684,9 +1186,54 @@ export default function WarehouseWorkspace({
         ))}
         {warehouse && data.originKind === 'SHIPPING_ONLY' && (
           <ReceiptForm
+            document={data.document}
             busy={busy}
-            save={(receipt) => act('save_receipt', { receipt })}
+            save={saveArrival}
           />
+        )}
+        {warehouse && (
+          <details className={`group ${panel}`}>
+            <WarehouseDisclosure>
+              Report an unrecognised parcel or incorrect contents
+            </WarehouseDisclosure>
+            <form
+              className="mt-4 space-y-4"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const form = e.currentTarget;
+                const fields = new FormData(form);
+                if (
+                  await act('report_parcel_issue', {
+                    tracking: fields.get('tracking'),
+                    note: fields.get('note'),
+                  })
+                )
+                  form.reset();
+              }}
+            >
+              <p className="text-sm leading-6 text-muted-foreground">
+                If tracking does not match, goods are missing, or a supplier
+                sent unexpected items, record the issue here. A reviewer must
+                resolve it before dispatch. Keep the goods separate; do not
+                substitute another product.
+              </p>
+              <Field label="Number on the parcel (if legible)">
+                <input name="tracking" className={field} maxLength={160} />
+              </Field>
+              <Field label="What needs to be checked?">
+                <textarea
+                  name="note"
+                  className={field}
+                  rows={3}
+                  required
+                  maxLength={2000}
+                />
+              </Field>
+              <button className={secondary} disabled={busy}>
+                Send issue for review
+              </button>
+            </form>
+          </details>
         )}
         {warehouse && data.originKind === 'PROCUREMENT' && (
           <p className="text-sm text-muted-foreground">
@@ -694,8 +1241,21 @@ export default function WarehouseWorkspace({
             checks feed this screen automatically.
           </p>
         )}
-        {warehouse && (
+        {warehouse && data.originKind === 'SHIPPING_ONLY' && (
+          <div
+            className="rounded-xl bg-muted/40 p-4 text-sm leading-6"
+            role="status"
+          >
+            <p className="font-semibold">Dispatch readiness</p>
+            <p className="mt-1 text-muted-foreground">
+              {receiptBlocker ||
+                'All expected goods are received, have passed inspection and have completed customer review. Record dispatch below when the goods leave the warehouse; the final warehouse confirmation is saved automatically.'}
+            </p>
+          </div>
+        )}
+        {warehouse && data.originKind !== 'SHIPPING_ONLY' && (
           <form
+            key={`final-receipt-${data.revision}`}
             className={panel}
             onSubmit={(e) => {
               e.preventDefault();
@@ -711,15 +1271,33 @@ export default function WarehouseWorkspace({
               {data.originKind === 'PROCUREMENT' &&
                 'Finish the existing purchasing warehouse verification too.'}
             </p>
-            <textarea
-              name="note"
-              className={`${field} mt-4`}
-              required
-              maxLength={2000}
-              aria-label="Final receipt confirmation"
-              placeholder="Confirm all expected goods are received and checked"
-            />
-            <button className={`${primary} mt-3`} disabled={busy}>
+            {receiptBlocker && (
+              <p
+                role="status"
+                className="mt-4 rounded-xl bg-muted p-3 text-sm leading-6"
+              >
+                {receiptBlocker}
+              </p>
+            )}
+            <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm leading-6">
+              <input
+                type="checkbox"
+                name="note"
+                value="All expected goods have been received and checked, and every arrival has completed customer review."
+                required
+                defaultChecked={!!data.document.completedReceiptCheck}
+                disabled={busy || !!receiptBlocker}
+                className="mt-1 h-4 w-4 shrink-0 accent-primary"
+              />
+              <span>
+                All expected goods have been received and checked, and every
+                arrival has completed customer review.
+              </span>
+            </label>
+            <button
+              className={`${primary} mt-3`}
+              disabled={busy || !!receiptBlocker}
+            >
               Confirm all goods received
             </button>
           </form>
@@ -731,16 +1309,20 @@ export default function WarehouseWorkspace({
               'en-GB',
               { timeZone: 'Africa/Lagos' },
             )}
-            . New or changed arrivals require this check again.
+            .{' '}
+            {data.originKind === 'SHIPPING_ONLY'
+              ? 'Quantities and customer reviews are checked again when dispatch is recorded.'
+              : 'New or changed arrivals require this check again.'}
           </p>
         )}
       </section>
       <section className="space-y-4">
         <div>
-          <h2 className="text-xl font-semibold">Shipping plans</h2>
+          <h2 className="text-xl font-semibold">Ship from China</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Different goods can travel by air or sea. Each dispatch has its own
-            contents, measurement, charges and tracking.
+            Sure Imports ships the goods using the method requested on this
+            order. Standard consolidation and checking are free. Split shipments
+            and forwarding to another agent are handled only when requested.
           </p>
         </div>
         {data.document.dispatches.map((d) => (
@@ -755,10 +1337,10 @@ export default function WarehouseWorkspace({
                   <Truck size={19} />
                 )}{' '}
                 {d.method === 'EXTERNAL'
-                  ? 'Your nominated shipper'
+                  ? 'Forward to another agent in China'
                   : d.method === 'SEA'
-                    ? 'Sea shipping'
-                    : 'Air shipping'}
+                    ? 'Sea shipping with Sure Imports'
+                    : 'Air shipping with Sure Imports'}
               </h3>
               <span className="text-xs font-medium text-primary">
                 {statusLabel(d.state, customer)}
@@ -768,16 +1350,61 @@ export default function WarehouseWorkspace({
               {d.measurement} {d.unit} · {d.destination}
             </p>
             <ul className="mt-3 space-y-1 text-sm">
-              {d.allocations.map((a) => (
-                <li key={a.receiptId + a.lineId}>
-                  {receipts
-                    .find((r) => r.id === a.receiptId)
-                    ?.lines.find((l) => l.id === a.lineId)?.name ||
-                    'Received goods'}{' '}
-                  × {a.quantity}
+              {shipmentGoods(d, receipts).map((product) => (
+                <li key={product.id}>
+                  {product.name} × {product.quantity}
                 </li>
               ))}
             </ul>
+            {!customer && d.method === 'EXTERNAL' && (
+              <div className="mt-5 rounded-xl bg-muted/40 p-4">
+                <h4 className="text-sm font-semibold">
+                  Forwarding for this order
+                </h4>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {d.forwardingRmb != null
+                    ? `Actual cost: RMB ${d.forwardingRmb}`
+                    : 'Awaiting the warehouse manager’s actual forwarding cost.'}
+                </p>
+                {warehouse && d.state === 'DRAFT' && (
+                  <form
+                    key={`${d.id}:${d.forwardingRmb ?? ''}`}
+                    className="mt-4 grid max-w-xl gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void act('set_forwarding_cost', {
+                        dispatchId: d.id,
+                        forwardingRmb: new FormData(e.currentTarget).get(
+                          'forwardingRmb',
+                        ),
+                      });
+                    }}
+                  >
+                    <Field label="Actual forwarding cost (RMB)">
+                      <input
+                        className={field}
+                        name="forwardingRmb"
+                        inputMode="decimal"
+                        required
+                        maxLength={30}
+                        defaultValue={d.forwardingRmb ?? ''}
+                        placeholder="Enter 0 only if forwarding is free"
+                      />
+                    </Field>
+                    <button className={secondary} disabled={busy}>
+                      Save forwarding cost
+                    </button>
+                  </form>
+                )}
+                <p className="mt-3 text-xs leading-5 text-muted-foreground">
+                  Applies only to these goods and this handover. Consolidation
+                  and checking fees come from Settings.{' '}
+                  {data.originKind === 'SHIPPING_ONLY'
+                    ? 'The warehouse manager issues the complete quote directly for customer approval.'
+                    : 'The reviewer issues the complete quote for customer agreement.'}
+                </p>
+              </div>
+            )}
             {d.quote && (
               <div className="mt-5 rounded-xl bg-muted/50 p-4">
                 <h4 className="font-medium">Itemised charges</h4>
@@ -944,20 +1571,44 @@ export default function WarehouseWorkspace({
                 Agree to this plan and charges <Check size={16} />
               </button>
             )}
-            {reviewer && d.state === 'DRAFT' && (
-              <QuoteForm
-                dispatch={d}
-                apiBase={apiBase}
-                busy={busy}
-                save={(lines) =>
-                  act('quote_dispatch', {
-                    dispatchId: d.id,
-                    lines,
-                    eligibilityConfirmed: true,
-                  })
-                }
-              />
-            )}
+            {warehouse &&
+              data.originKind === 'SHIPPING_ONLY' &&
+              d.state === 'DRAFT' && (
+                <div className="mt-5 space-y-3 rounded-xl bg-muted/40 p-4">
+                  <p className="text-sm leading-6 text-muted-foreground">
+                    Shipping is calculated from the configured rate and this
+                    shipment’s billable measurement. Recorded extra charges are
+                    included with their reasons. Send the quote directly to the
+                    customer for approval.
+                  </p>
+                  <button
+                    className={primary}
+                    disabled={busy}
+                    onClick={() =>
+                      void act('issue_dispatch', { dispatchId: d.id })
+                    }
+                  >
+                    Issue shipping quote <ArrowRight size={16} />
+                  </button>
+                </div>
+              )}
+            {reviewer &&
+              data.originKind !== 'SHIPPING_ONLY' &&
+              d.state === 'DRAFT' && (
+                <QuoteForm
+                  dispatch={d}
+                  apiBase={apiBase}
+                  busy={busy}
+                  save={(lines, feeSettingsRevision) =>
+                    act('quote_dispatch', {
+                      feeSettingsRevision,
+                      dispatchId: d.id,
+                      lines,
+                      eligibilityConfirmed: true,
+                    })
+                  }
+                />
+              )}
             {reviewer &&
               ['ACCEPTED', 'DISPATCHED'].includes(d.state) &&
               d.quote &&
@@ -1071,21 +1722,28 @@ export default function WarehouseWorkspace({
                   });
                 }}
               >
-                <Field
-                  label={
-                    d.method === 'EXTERNAL'
-                      ? 'Handover reference'
-                      : 'Shipping tracking reference'
-                  }
-                >
-                  <input
-                    className={field}
-                    name="tracking"
-                    required
-                    maxLength={240}
-                    defaultValue={d.tracking}
-                  />
-                </Field>
+                {d.method === 'EXTERNAL' ? (
+                  <Field label="Handover reference">
+                    <input
+                      className={field}
+                      name="tracking"
+                      required
+                      maxLength={240}
+                      defaultValue={d.tracking}
+                    />
+                  </Field>
+                ) : (
+                  <p className="text-sm leading-6 text-muted-foreground">
+                    The customer’s Sure Imports tracking number stays the same:{' '}
+                    <strong className="break-all font-mono text-foreground">
+                      {data.originId}
+                    </strong>
+                    . Recording dispatch verifies the received goods and
+                    customer reviews, saves your final warehouse confirmation,
+                    updates the customer’s dashboard and queues an email
+                    notification.
+                  </p>
+                )}
                 <button className={primary} disabled={busy}>
                   <Truck size={17} />
                   Record dispatch
@@ -1097,7 +1755,7 @@ export default function WarehouseWorkspace({
               !d.quote?.invoiceId && (
                 <details className="group mt-4">
                   <WarehouseDisclosure className="cursor-pointer text-sm text-muted-foreground">
-                    Cancel this undispatched plan
+                    Cancel this unshipped shipment
                   </WarehouseDisclosure>
                   <form
                     className="mt-3 grid gap-3"
@@ -1117,35 +1775,49 @@ export default function WarehouseWorkspace({
                       maxLength={400}
                     />
                     <button className={secondary} disabled={busy}>
-                      Cancel plan
+                      Cancel shipment
                     </button>
                   </form>
                 </details>
               )}
           </article>
         ))}
-        {!data.document.dispatches.length && (
+        {customer && !data.document.dispatches.length && (
           <div className={panel}>
             <p className="text-sm text-muted-foreground">
-              Your shipping plan will appear once the warehouse has checked the
-              goods.
+              Your shipment details will appear once the warehouse has checked
+              the goods and recorded the final billable weight or volume.
             </p>
           </div>
         )}
-        {!customer && editable && (
-          <DispatchForm
-            receipts={receipts}
-            dispatches={data.document.dispatches}
-            plans={plans.filter(
-              (p) =>
-                !data.countryId ||
-                p.countryId === data.countryId ||
-                p.country === data.countryId,
-            )}
-            busy={busy}
-            save={(dispatch) => act('save_dispatch', { dispatch })}
-          />
-        )}
+        {!customer &&
+          editable &&
+          (data.originKind !== 'SHIPPING_ONLY' || warehouse) && (
+            <DispatchForm
+              issueDirectly={data.originKind === 'SHIPPING_ONLY'}
+              routesLoading={routesLoading}
+              request={data.requestedShipping}
+              preference={data.document.intake?.preference}
+              requestNote={data.document.intake?.note}
+              receipts={receipts}
+              dispatches={data.document.dispatches}
+              plans={plans.filter(
+                (p) =>
+                  !data.countryId ||
+                  p.countryId === data.countryId ||
+                  p.country.toLowerCase() === data.countryId.toLowerCase(),
+              )}
+              busy={busy}
+              save={(dispatch) =>
+                act(
+                  data.originKind === 'SHIPPING_ONLY'
+                    ? 'issue_dispatch'
+                    : 'save_dispatch',
+                  { dispatch },
+                )
+              }
+            />
+          )}
       </section>
       {customer && editable && (
         <section className={panel}>
@@ -1181,10 +1853,20 @@ export default function WarehouseWorkspace({
       )}
       {!!data.document.requests.length && (
         <section className={panel}>
-          <h2 className="mb-4 font-semibold">Shipping change requests</h2>
+          <h2 className="mb-4 font-semibold">Requests and parcel issues</h2>
           {data.document.requests.map((r) => (
             <div key={r.id} className="mb-4 rounded-xl bg-muted/40 p-4">
+              <p className="mb-2 text-xs font-semibold text-primary">
+                {r.kind === 'PARCEL_ISSUE' ? 'Parcel issue' : 'Shipping change'}
+                {r.tracking ? ' · ' + r.tracking : ''}
+              </p>
               <p className="whitespace-pre-line text-sm">{r.text}</p>
+              {r.resolutionNote && (
+                <p className="mt-2 whitespace-pre-line text-sm">
+                  <strong>Resolution: </strong>
+                  {r.resolutionNote}
+                </p>
+              )}
               <p className="mt-2 text-xs text-muted-foreground">
                 {r.resolvedAt ? 'Resolved' : 'Awaiting review'} ·{' '}
                 {new Date(r.at).toLocaleString('en-GB', {
@@ -1233,8 +1915,11 @@ export default function WarehouseWorkspace({
         ) : (
           <ol className="max-h-[30rem] space-y-5 overflow-y-auto pr-2">
             {data.events.map((event) => (
-              <li key={event.id}>
-                <p className="text-sm">{event.summary}</p>
+              <li
+                key={event.id}
+                className="relative border-l border-border pl-5 before:absolute before:-left-1 before:top-1.5 before:h-2 before:w-2 before:rounded-full before:bg-primary/60"
+              >
+                <p className="text-sm leading-6">{event.summary}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {new Date(event.createdAt).toLocaleString('en-GB', {
                     timeZone: 'Africa/Lagos',
@@ -1333,148 +2018,78 @@ export default function WarehouseWorkspace({
     </div>
   );
 }
-function ReceiptForm({
-  busy,
-  save,
-  initial,
-}: {
-  busy: boolean;
-  save: (r: unknown) => Promise<void>;
-  initial?: WarehouseReceipt;
-}) {
-  const [lines, setLines] = useState(
-    initial?.lines.map((l) => ({
-      name: l.name,
-      received: l.received,
-      accepted: l.accepted,
-      note: l.note,
-    })) || [{ name: '', received: '', accepted: '', note: '' }],
-  );
-  return (
-    <details className={`group ${panel}`}>
-      <WarehouseDisclosure className="flex cursor-pointer items-center gap-2 font-semibold">
-        {initial ? 'Update this receipt' : 'Record an arrival'}
-      </WarehouseDisclosure>
-      <form
-        className="mt-5 grid gap-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const f = new FormData(e.currentTarget);
-          void save({
-            supplier: f.get('supplier'),
-            tracking: f.get('tracking'),
-            lines,
-          });
-        }}
-      >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Supplier or parcel label">
-            <input
-              name="supplier"
-              className={field}
-              required
-              maxLength={240}
-              defaultValue={initial?.supplier}
-            />
-          </Field>
-          <Field label="Supplier tracking / arrival reference">
-            <input
-              name="tracking"
-              className={field}
-              required
-              maxLength={240}
-              defaultValue={initial?.tracking}
-            />
-          </Field>
-        </div>
-        {lines.map((line, index) => (
-          <div
-            key={index}
-            className="grid gap-3 rounded-xl bg-muted/40 p-4 sm:grid-cols-2"
-          >
-            {(['name', 'received', 'accepted', 'note'] as const).map((key) => (
-              <Field
-                key={key}
-                label={
-                  {
-                    name: 'Product',
-                    received: 'Quantity received',
-                    accepted: 'Quantity accepted',
-                    note: 'Inspection notes',
-                  }[key]
-                }
-              >
-                <input
-                  className={field}
-                  required={key !== 'note'}
-                  inputMode={
-                    key === 'received' || key === 'accepted'
-                      ? 'decimal'
-                      : undefined
-                  }
-                  value={line[key]}
-                  onChange={(e) =>
-                    setLines((old) =>
-                      old.map((l, i) =>
-                        i === index ? { ...l, [key]: e.target.value } : l,
-                      ),
-                    )
-                  }
-                />
-              </Field>
-            ))}
-          </div>
-        ))}
-        <button
-          className={secondary}
-          type="button"
-          disabled={busy || lines.length >= 100}
-          onClick={() =>
-            setLines((l) => [
-              ...l,
-              { name: '', received: '', accepted: '', note: '' },
-            ])
-          }
-        >
-          <Plus size={16} />
-          Add another product
-        </button>
-        <button className={primary} disabled={busy}>
-          Save receipt checks
-        </button>
-      </form>
-    </details>
-  );
-}
 function DispatchForm({
+  issueDirectly = false,
+  routesLoading,
+  request,
+  preference,
+  requestNote,
   receipts,
   dispatches,
   plans,
   busy,
   save,
 }: {
+  issueDirectly?: boolean;
+  routesLoading: boolean;
+  request?: RequestedShipping;
+  preference?: 'MIXED' | 'EXTERNAL';
+  requestNote?: string;
   receipts: WarehouseReceipt[];
   dispatches: WarehouseDispatch[];
   plans: Plan[];
   busy: boolean;
-  save: (d: unknown) => Promise<void>;
+  save: (d: unknown) => Promise<void | boolean>;
 }) {
-  const [method, setMethod] = useState('AIR'),
-    [planId, setPlan] = useState(''),
-    [unit, setUnit] = useState('KG');
+  const inherited = requestedShipmentDefaults(request, plans);
+  const [arrangement, setArrangement] = useState<ShipmentArrangement>(
+    preference === 'EXTERNAL'
+      ? 'EXTERNAL'
+      : preference === 'MIXED'
+        ? 'SPLIT'
+        : 'REQUESTED',
+  );
+  const [changedMethod, setChangedMethod] = useState<'AIR' | 'SEA'>(
+    inherited.method,
+  );
+  const [changedPlan, setChangedPlan] = useState('');
+  const [externalUnit, setExternalUnit] = useState<'KG' | 'CBM'>('KG');
+  const [destination, setDestination] = useState<string | null>(null);
+  const [agentAddress, setAgentAddress] = useState('');
+  const [measurement, setMeasurement] = useState('');
+  const [extras, setExtras] = useState<WarehouseCharge[]>([]);
+  const method =
+    arrangement === 'EXTERNAL'
+      ? 'EXTERNAL'
+      : arrangement === 'REQUESTED'
+        ? inherited.method
+        : changedMethod;
+  const planId =
+    arrangement === 'REQUESTED'
+      ? inherited.planId
+      : changedPlan ||
+        (changedMethod === inherited.method ? inherited.planId : '');
+  const selectedRoute = plans.find((p) => p.id === planId);
+  const unit =
+    method === 'EXTERNAL'
+      ? externalUnit
+      : selectedRoute?.unit ||
+        (method === 'SEA' && /nigeria|ghana/i.test(request?.country || '')
+          ? 'CBM'
+          : inherited.unit);
   const available = plans.filter(
     (p) => (method === 'SEA') === /SEA/i.test(p.name),
   );
   const remaining = receipts
-    .flatMap((r) =>
-      r.lines.map((l) => ({
-        receipt: r,
-        line: l,
+    .flatMap((receipt) =>
+      receipt.lines.map((line) => ({
+        receipt,
+        line,
         quantity: availableWarehouseQuantity(
           dispatches,
-          r.id,
-          l.id,
-          l.accepted,
+          receipt.id,
+          line.id,
+          line.accepted,
         ),
       })),
     )
@@ -1483,158 +2098,330 @@ function DispatchForm({
     return (
       <p className="rounded-xl bg-muted/40 p-4 text-sm text-muted-foreground">
         {receipts.length
-          ? 'All accepted goods are assigned to shipping plans. To change an undispatched allocation, cancel or replace that plan first.'
-          : 'Record received goods before preparing a dispatch.'}
+          ? 'All accepted goods are included in the shipments above. To change unshipped goods, cancel or replace the relevant shipment first.'
+          : 'Record and check the supplier arrivals before preparing this shipment.'}
       </p>
     );
+  const routeMissing =
+    method !== 'EXTERNAL' && !selectedRoute && !routesLoading;
+  const routePending = method !== 'EXTERNAL' && routesLoading;
   return (
-    <details className={`group ${panel}`}>
-      <WarehouseDisclosure className="flex cursor-pointer items-center gap-2 font-semibold">
-        Prepare a dispatch
-      </WarehouseDisclosure>
+    <section className={panel} aria-label="Prepare shipment">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="text-lg font-semibold">Prepare shipment</h3>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">
+            {issueDirectly
+              ? 'Enter the final billable measurement and any extra charges. We calculate shipping from the configured rate and send the quote directly to the customer for approval.'
+              : 'Start with the customer’s request. Record the final measurement and any additional costs before reviewer approval.'}
+          </p>
+        </div>
+        <span className="rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">
+          {arrangement === 'EXTERNAL'
+            ? 'Customer requested another agent'
+            : 'Shipped by Sure Imports'}
+        </span>
+      </div>
       <form
-        className="mt-5 grid gap-4"
+        key={arrangement}
+        className="mt-5 space-y-5"
         onSubmit={(e) => {
           e.preventDefault();
-          const f = new FormData(e.currentTarget),
-            allocations = receipts.flatMap((r) =>
-              r.lines.flatMap((l) => {
-                const value = String(f.get(r.id + ':' + l.id) || '').trim();
-                return value && Number(value) > 0
-                  ? [{ receiptId: r.id, lineId: l.id, quantity: value }]
-                  : [];
-              }),
-            );
+          if (routeMissing || routePending) return;
+          const f = new FormData(e.currentTarget);
+          const allocations =
+            arrangement === 'REQUESTED'
+              ? remaining.map(({ receipt, line, quantity }) => ({
+                  receiptId: receipt.id,
+                  lineId: line.id,
+                  quantity,
+                }))
+              : remaining.flatMap(({ receipt, line }) => {
+                  const quantity = String(
+                    f.get(receipt.id + ':' + line.id) || '',
+                  ).trim();
+                  return quantity && Number(quantity) > 0
+                    ? [{ receiptId: receipt.id, lineId: line.id, quantity }]
+                    : [];
+                });
           void save({
             method,
-            planId,
+            planId: method === 'EXTERNAL' ? null : planId,
             unit,
             allocations,
+            arrangement,
+            arrangementNote:
+              arrangement !== 'REQUESTED'
+                ? f.get('arrangementNote')
+                : undefined,
             measurement: f.get('measurement'),
             shipper: f.get('shipper') || '',
-            destination: f.get('destination'),
+            destination:
+              method === 'EXTERNAL'
+                ? agentAddress
+                : (destination ?? inherited.destination),
             tracking: '',
-            proposedCharges: String(f.get('extraRmb') || '').trim()
-              ? [
-                  {
-                    label: String(f.get('extraLabel') || ''),
-                    quantity: '1',
-                    unitRmb: String(f.get('extraRmb')),
-                  },
-                ]
-              : [],
+            forwardingRmb:
+              method === 'EXTERNAL'
+                ? String(f.get('forwardingRmb') || '').trim() || null
+                : undefined,
+            proposedCharges: issueDirectly
+              ? extras
+              : String(f.get('extraRmb') || '').trim()
+                ? [
+                    {
+                      label: String(f.get('extraLabel') || ''),
+                      quantity: '1',
+                      unitRmb: String(f.get('extraRmb')),
+                    },
+                  ]
+                : [],
             note: f.get('note') || '',
           });
         }}
       >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="How will these goods ship?">
-            <select
-              className={field}
-              value={method}
-              onChange={(e) => {
-                setMethod(e.target.value);
-                setPlan('');
-                setUnit(e.target.value === 'SEA' ? 'CBM' : 'KG');
-              }}
-            >
-              <option value="AIR">Air shipping</option>
-              <option value="SEA">Sea shipping</option>
-              <option value="EXTERNAL">Customer’s nominated shipper</option>
-            </select>
-          </Field>
-          {method !== 'EXTERNAL' ? (
-            <Field label="Configured shipping route">
+        {arrangement !== 'EXTERNAL' && (
+          <div className="rounded-xl bg-muted/40 p-4">
+            <div className="flex items-start gap-3">
+              {method === 'SEA' ? (
+                <Ship className="mt-0.5 shrink-0 text-primary" size={20} />
+              ) : (
+                <Plane className="mt-0.5 shrink-0 text-primary" size={20} />
+              )}
+              <div>
+                <p className="font-semibold">
+                  {shippingRouteLabel(selectedRoute?.name || request?.planName)}
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  China → {request?.country || 'Destination needs review'}
+                </p>
+                {issueDirectly && selectedRoute && (
+                  <p className="mt-2 text-sm font-medium">
+                    Configured rate: {selectedRoute.currency}{' '}
+                    {Number(selectedRoute.rate).toLocaleString('en-NG')} /{' '}
+                    {selectedRoute.unit}
+                  </p>
+                )}
+              </div>
+            </div>
+            <p className="mt-3 text-sm">
+              <span className="font-medium">Arrival / collection point: </span>
+              {(destination ?? inherited.destination) || 'Not recorded'}
+            </p>
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">
+              {arrangement === 'REQUESTED'
+                ? 'Inherited from the original request. All remaining accepted goods are included below.'
+                : 'A customer-requested change or split. Include only the goods travelling in this shipment.'}
+            </p>
+            <p className="mt-2 text-xs font-medium text-primary">
+              Standard consolidation and checking: free
+            </p>
+          </div>
+        )}
+        <details
+          className="group rounded-xl border border-border p-4"
+          open={arrangement !== 'REQUESTED'}
+        >
+          <WarehouseDisclosure className="cursor-pointer text-sm font-semibold">
+            Change method, split goods or use another agent
+          </WarehouseDisclosure>
+          <div className="mt-4 space-y-4">
+            <Field label="Shipping arrangement">
               <select
                 className={field}
-                value={planId}
-                required
-                onChange={(e) => {
-                  setPlan(e.target.value);
-                  setUnit(
-                    plans.find((p) => p.id === e.target.value)?.unit || 'KG',
-                  );
-                }}
+                value={arrangement}
+                onChange={(e) =>
+                  setArrangement(e.target.value as ShipmentArrangement)
+                }
               >
-                <option value="">Choose a route</option>
-                {available.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.country} · {p.name.replaceAll('_', ' ').toLowerCase()} ·{' '}
-                    {p.currency} {p.rate}/{p.unit}
-                  </option>
-                ))}
+                <option value="REQUESTED">
+                  Sure Imports · as originally requested
+                </option>
+                <option value="SPLIT">
+                  Sure Imports · change method or split goods
+                </option>
+                <option value="EXTERNAL">
+                  Forward to another agent in China
+                </option>
               </select>
             </Field>
-          ) : (
-            <Field label="Nominated shipper">
-              <input
-                className={field}
-                name="shipper"
-                required
-                maxLength={240}
-              />
-            </Field>
-          )}
-        </div>
-        <Field
-          label={
-            method === 'EXTERNAL'
-              ? 'Shipper handover address'
-              : 'Destination / collection point'
-          }
-        >
-          <input
-            className={field}
-            name="destination"
-            required
-            maxLength={1000}
-          />
-        </Field>
-        <div className="space-y-3">
-          <p className="text-sm font-medium">Allocate the accepted goods</p>
-          {remaining.map(({ receipt: r, line: l, quantity }) => (
-            <div
-              key={r.id + l.id}
-              className="flex flex-wrap items-center gap-3 rounded-xl bg-muted/40 p-3"
-            >
-              <span className="min-w-0 flex-1 text-sm">
-                {l.name}
-                <span className="mt-1 block text-xs text-muted-foreground">
-                  Available: {quantity} of {l.accepted} · {r.supplier}
-                </span>
-              </span>
-              <Field label="Quantity in this dispatch">
-                <input
-                  className={`${field} max-w-36`}
-                  name={r.id + ':' + l.id}
-                  inputMode="decimal"
-                  type="number"
-                  min="0"
-                  max={quantity}
-                  step="any"
-                  placeholder="0"
+            {arrangement === 'REQUESTED' && (
+              <p className="text-xs leading-5 text-muted-foreground">
+                Keep the customer’s selected shipping method for normal Sure
+                Imports shipments. Use the other options only for an agreed
+                change.
+              </p>
+            )}
+            {arrangement === 'SPLIT' && (
+              <>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Method for these goods">
+                    <select
+                      className={field}
+                      value={changedMethod}
+                      onChange={(e) => {
+                        setChangedMethod(e.target.value as 'AIR' | 'SEA');
+                        setChangedPlan('');
+                      }}
+                    >
+                      <option value="AIR">
+                        Air shipping with Sure Imports
+                      </option>
+                      <option value="SEA">
+                        Sea shipping with Sure Imports
+                      </option>
+                    </select>
+                  </Field>
+                  <Field label="Shipping service">
+                    <select
+                      className={field}
+                      value={planId}
+                      required
+                      onChange={(e) => setChangedPlan(e.target.value)}
+                    >
+                      <option value="">Choose an available service</option>
+                      {available.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {shippingRouteLabel(p.name)} · {p.currency} {p.rate}/
+                          {p.unit}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                </div>
+                <Field label="Arrival / collection point">
+                  <input
+                    className={field}
+                    value={destination ?? inherited.destination}
+                    onChange={(e) => setDestination(e.target.value)}
+                    required
+                    maxLength={1000}
+                  />
+                </Field>
+              </>
+            )}
+            {arrangement === 'EXTERNAL' && (
+              <>
+                <p className="rounded-xl bg-amber-50 p-3 text-sm leading-6 text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
+                  Use only when the customer asks Sure Imports to hand the goods
+                  to another agent in China. Consolidation, checking and this
+                  order’s actual forwarding cost apply. Payment is required
+                  before handover.
+                </p>
+                <Field label="Receiving agent / shipping company">
+                  <input
+                    className={field}
+                    name="shipper"
+                    required
+                    maxLength={240}
+                  />
+                </Field>
+                <Field label="Agent’s handover address in China">
+                  <input
+                    className={field}
+                    value={agentAddress}
+                    onChange={(e) => setAgentAddress(e.target.value)}
+                    required
+                    maxLength={1000}
+                  />
+                </Field>
+              </>
+            )}
+            {arrangement !== 'REQUESTED' && (
+              <Field label="Customer request or agreement">
+                <textarea
+                  className={field}
+                  name="arrangementNote"
+                  defaultValue={requestNote || ''}
+                  required
+                  maxLength={2000}
+                  placeholder="Record which goods should change, the requested arrangement and where the customer agreed."
                 />
               </Field>
+            )}
+          </div>
+        </details>
+        {routePending && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Loading the requested shipping service…
+          </p>
+        )}
+        {routeMissing && (
+          <div
+            role="status"
+            className="rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-900 dark:bg-amber-950/30 dark:text-amber-100"
+          >
+            The original shipping service is unavailable or could not be
+            matched. Choose an available service under “Change method, split
+            goods or use another agent”.
+          </div>
+        )}
+        <div className="space-y-3">
+          <h4 className="text-sm font-semibold">
+            {arrangement === 'REQUESTED'
+              ? 'Goods in this shipment'
+              : 'Choose goods for this shipment'}
+          </h4>
+          {remaining.map(({ receipt, line, quantity }) => (
+            <div
+              key={receipt.id + line.id}
+              className="flex flex-wrap items-center gap-3 rounded-xl bg-muted/40 p-3"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium">{line.name}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {receipt.supplier} · {quantity} available
+                </p>
+              </div>
+              {arrangement === 'REQUESTED' ? (
+                <span className="text-sm font-semibold tabular-nums">
+                  × {quantity}
+                </span>
+              ) : (
+                <Field label="Quantity in this shipment">
+                  <input
+                    className={`${field} max-w-36`}
+                    name={receipt.id + ':' + line.id}
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    max={quantity}
+                    step="any"
+                    defaultValue={quantity}
+                  />
+                </Field>
+              )}
             </div>
           ))}
+          {arrangement === 'SPLIT' && (
+            <p className="text-xs leading-5 text-muted-foreground">
+              Set 0 for goods travelling separately. Once saved, prepare another
+              shipment for the remaining air or sea goods.
+            </p>
+          )}
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
           <Field
             label={`Final billable ${unit === 'CBM' ? 'volume' : 'weight'} (${unit})`}
           >
             <input
               className={field}
-              inputMode="decimal"
               name="measurement"
+              value={measurement}
+              onChange={(event) => setMeasurement(event.target.value)}
+              inputMode="decimal"
               required
+              maxLength={30}
             />
           </Field>
           {method === 'EXTERNAL' && (
             <Field label="Measurement unit">
               <select
                 className={field}
-                value={unit}
-                onChange={(e) => setUnit(e.target.value)}
+                value={externalUnit}
+                onChange={(e) =>
+                  setExternalUnit(e.target.value as 'KG' | 'CBM')
+                }
               >
                 <option>KG</option>
                 <option>CBM</option>
@@ -1642,32 +2429,176 @@ function DispatchForm({
             </Field>
           )}
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Proposed extra charge (optional)">
-            <input
-              className={field}
-              name="extraLabel"
-              maxLength={240}
-              placeholder="For example, extra packing"
-            />
-          </Field>
-          <Field label="Actual extra cost (RMB)">
-            <input
-              className={field}
-              name="extraRmb"
-              inputMode="decimal"
-              placeholder="Leave blank if none"
-            />
-          </Field>
-        </div>
-        <Field label="Packing / dispatch note">
-          <textarea className={field} name="note" maxLength={2000} />
-        </Field>
-        <button className={primary} disabled={busy}>
-          Save dispatch plan
+        {method === 'EXTERNAL' && (
+          <div className="max-w-2xl rounded-xl bg-muted/40 p-4">
+            <Field label="Actual forwarding cost for this order (RMB)">
+              <input
+                className={field}
+                name="forwardingRmb"
+                inputMode="decimal"
+                maxLength={30}
+                placeholder="Not confirmed yet"
+              />
+            </Field>
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">
+              {issueDirectly
+                ? 'Enter the actual forwarding cost before issuing the quote. Use 0 only if forwarding is free. Configured consolidation and checking fees are added automatically.'
+                : 'Use 0 only if forwarding is free. You can save the preparation first and enter the actual cost before the reviewer issues the quote.'}
+            </p>
+          </div>
+        )}
+        {issueDirectly &&
+          method !== 'EXTERNAL' &&
+          selectedRoute &&
+          Number(measurement) > 0 &&
+          Number.isFinite(Number(measurement)) && (
+            <div className="rounded-xl bg-primary/5 p-4 text-sm">
+              <p className="font-semibold">
+                Shipping: {measurement} {unit} × {selectedRoute.currency}{' '}
+                {Number(selectedRoute.rate).toLocaleString('en-NG')} ={' '}
+                {selectedRoute.currency}{' '}
+                {(
+                  Number(measurement) * Number(selectedRoute.rate)
+                ).toLocaleString('en-NG', { maximumFractionDigits: 2 })}
+              </p>
+              <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                The issued quote includes the extra charges below and shows
+                naira, USD and RMB totals using the current system exchange
+                rates.
+              </p>
+            </div>
+          )}
+        {issueDirectly && (
+          <section className="space-y-3 rounded-xl bg-muted/40 p-4">
+            <h4 className="text-sm font-semibold">
+              Extra charges{' '}
+              <span className="font-normal text-muted-foreground">
+                (only if needed)
+              </span>
+            </h4>
+            <p className="text-xs leading-5 text-muted-foreground">
+              Standard consolidation and checking are free when Sure Imports
+              ships the goods. Give a clear reason for every additional cost.
+            </p>
+            {extras.map((line, index) => (
+              <div
+                key={index}
+                className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_160px_auto] sm:items-end"
+              >
+                <Field label="Reason for this charge">
+                  <input
+                    className={field}
+                    value={line.label}
+                    required
+                    maxLength={240}
+                    onChange={(e) =>
+                      setExtras((items) =>
+                        items.map((item, i) =>
+                          i === index
+                            ? { ...item, label: e.target.value }
+                            : item,
+                        ),
+                      )
+                    }
+                  />
+                </Field>
+                <Field label="Amount (RMB)">
+                  <input
+                    className={field}
+                    value={line.unitRmb}
+                    required
+                    inputMode="decimal"
+                    maxLength={30}
+                    onChange={(e) =>
+                      setExtras((items) =>
+                        items.map((item, i) =>
+                          i === index
+                            ? { ...item, unitRmb: e.target.value }
+                            : item,
+                        ),
+                      )
+                    }
+                  />
+                </Field>
+                <button
+                  className={`${secondary} justify-self-start`}
+                  type="button"
+                  aria-label={`Remove extra charge ${index + 1}`}
+                  onClick={() =>
+                    setExtras((items) => items.filter((_, i) => i !== index))
+                  }
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              className={secondary}
+              disabled={busy || extras.length >= 25}
+              onClick={() =>
+                setExtras((items) => [
+                  ...items,
+                  { label: '', quantity: '1', unitRmb: '' },
+                ])
+              }
+            >
+              <Plus size={16} />
+              Add extra charge
+            </button>
+            <Field label="Packing or shipment notes (optional)">
+              <textarea className={field} name="note" maxLength={2000} />
+            </Field>
+          </section>
+        )}
+        {!issueDirectly && (
+          <details className="group">
+            <WarehouseDisclosure className="cursor-pointer text-sm font-semibold">
+              Extra costs or packing notes (optional)
+            </WarehouseDisclosure>
+            <div className="mt-4 space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Additional cost description">
+                  <input
+                    className={field}
+                    name="extraLabel"
+                    maxLength={240}
+                    placeholder="For example, extra protective packing"
+                  />
+                </Field>
+                <Field label="Actual additional cost (RMB)">
+                  <input
+                    className={field}
+                    name="extraRmb"
+                    inputMode="decimal"
+                    placeholder="Leave blank if none"
+                  />
+                </Field>
+              </div>
+              <Field label="Packing / shipment note">
+                <textarea className={field} name="note" maxLength={2000} />
+              </Field>
+            </div>
+          </details>
+        )}
+        {method !== 'EXTERNAL' &&
+          request?.country?.toLowerCase() === 'nigeria' && (
+            <p className="text-xs leading-5 text-muted-foreground">
+              The goods arrive at Sure Imports’ Lagos office. Collection or
+              onward delivery is handled separately. Any balance must be settled
+              before release; it does not stop the shipment moving to Lagos.
+            </p>
+          )}
+        <button
+          className={primary}
+          disabled={busy || routeMissing || routePending}
+        >
+          {issueDirectly
+            ? 'Issue shipping quote for customer approval'
+            : 'Save shipment for review'}
         </button>
       </form>
-    </details>
+    </section>
   );
 }
 function QuoteForm({
@@ -1679,50 +2610,52 @@ function QuoteForm({
   dispatch: WarehouseDispatch;
   apiBase: string;
   busy: boolean;
-  save: (lines: WarehouseCharge[]) => Promise<void>;
+  save: (
+    lines: WarehouseCharge[],
+    feeSettingsRevision?: number,
+  ) => Promise<void | boolean>;
 }) {
+  const external = dispatch.method === 'EXTERNAL';
+  const [fees, setFees] = useState<FeeSettings | null>(null);
+  const [feeError, setFeeError] = useState('');
   const [lines, setLines] = useState<WarehouseCharge[]>([
-    {
-      label:
-        dispatch.method === 'EXTERNAL'
-          ? 'Consolidation and checks'
-          : 'International shipping',
-      quantity: '1',
-      unitRmb: '',
-    },
+    ...(!external
+      ? [{ label: 'International shipping', quantity: '1', unitRmb: '' }]
+      : []),
     ...(dispatch.proposedCharges || []),
   ]);
   useEffect(() => {
-    if (dispatch.method === 'EXTERNAL')
-      fetch(apiBase + '/fees', { cache: 'no-store' })
-        .then((r) => r.json())
-        .then((fees: FeeSettings) => {
-          if (
-            fees.consolidationRmb !== null &&
-            fees.checkingRmb !== null &&
-            fees.forwardingRmb !== null &&
-            fees.consolidationRmb !== undefined
-          )
-            setLines([
-              {
-                label: 'Consolidation for nominated shipper',
-                quantity: '1',
-                unitRmb: fees.consolidationRmb,
-              },
-              {
-                label: 'Goods checks',
-                quantity: '1',
-                unitRmb: fees.checkingRmb,
-              },
-              {
-                label: 'Forwarding to nominated shipper',
-                quantity: '1',
-                unitRmb: fees.forwardingRmb,
-              },
-            ]);
-        })
-        .catch(() => {});
-  }, [apiBase, dispatch.method]);
+    if (!external) return;
+    let cancelled = false;
+    fetch(apiBase + '/fees', { cache: 'no-store' })
+      .then(async (response) => {
+        const body = await response.json();
+        if (!response.ok)
+          throw Error(
+            body.message || 'Unable to load outside-shipper settings.',
+          );
+        if (!cancelled) setFees(body);
+      })
+      .catch((error) => {
+        if (!cancelled) setFeeError(error.message);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [apiBase, external]);
+  let standardLines: WarehouseCharge[] = [],
+    blocked = '';
+  if (external) {
+    if (feeError) blocked = feeError;
+    else if (!fees) blocked = 'Loading consolidation and checking fees…';
+    else if (fees.consolidationRmb == null || fees.checkingRmb == null)
+      blocked =
+        'Ask the Super Admin to configure consolidation and checking fees in Settings.';
+    else if (dispatch.forwardingRmb == null)
+      blocked =
+        'The warehouse manager must record the actual forwarding cost for this order before you issue its quote.';
+    else standardLines = feeLines(fees, dispatch.forwardingRmb);
+  }
   return (
     <details className="group mt-5">
       <WarehouseDisclosure className="cursor-pointer text-sm font-semibold text-primary">
@@ -1732,17 +2665,45 @@ function QuoteForm({
         className="mt-4 grid gap-4"
         onSubmit={(e) => {
           e.preventDefault();
-          void save(lines);
+          if (!blocked) void save(lines, external ? fees?.revision : undefined);
         }}
       >
-        <p className="text-xs text-muted-foreground">
-          Enter complete charges in RMB. Use the configured shipping rate and
-          account for amounts already paid; do not charge prepaid shipping a
-          second time. Naira and USD totals use the current system rates and are
-          fixed when issued.
+        <p className="text-xs leading-5 text-muted-foreground">
+          {external
+            ? 'The quote combines the configured consolidation and checking fees with this order’s actual forwarding cost. Add only any other agreed charges below.'
+            : 'Enter complete charges in RMB. Use the configured shipping rate and account for amounts already paid; do not charge prepaid shipping a second time.'}{' '}
+          Naira and USD totals use the current system rates and are fixed when
+          issued.
         </p>
+        {blocked && (
+          <p role="status" className="rounded-xl bg-muted/50 p-4 text-sm">
+            {blocked}
+          </p>
+        )}
+        {!!standardLines.length && (
+          <div className="space-y-3 rounded-xl bg-muted/40 p-4">
+            <p className="text-sm font-semibold">Included charges</p>
+            {standardLines.map((line) => (
+              <div
+                key={line.label}
+                className="flex items-start justify-between gap-4 text-sm"
+              >
+                <span>{line.label}</span>
+                <span className="shrink-0 font-medium tabular-nums">
+                  RMB{' '}
+                  {Number(line.unitRmb).toLocaleString('en-NG', {
+                    maximumFractionDigits: 4,
+                  })}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
         {lines.map((line, index) => (
-          <div key={index} className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
+          <div
+            key={index}
+            className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end"
+          >
             {(['label', 'quantity', 'unitRmb'] as const).map((key) => (
               <Field
                 key={key}
@@ -1761,22 +2722,35 @@ function QuoteForm({
                   inputMode={key === 'label' ? undefined : 'decimal'}
                   onChange={(e) =>
                     setLines((old) =>
-                      old.map((l, i) =>
-                        i === index ? { ...l, [key]: e.target.value } : l,
+                      old.map((item, i) =>
+                        i === index ? { ...item, [key]: e.target.value } : item,
                       ),
                     )
                   }
                 />
               </Field>
             ))}
+            <button
+              type="button"
+              className={secondary}
+              onClick={() =>
+                setLines((old) => old.filter((_, i) => i !== index))
+              }
+              aria-label={`Remove charge ${index + 1}`}
+            >
+              <X size={16} />
+            </button>
           </div>
         ))}
         <button
           type="button"
           className={secondary}
-          disabled={lines.length >= 30}
+          disabled={lines.length >= (external ? 27 : 30)}
           onClick={() =>
-            setLines((l) => [...l, { label: '', quantity: '1', unitRmb: '' }])
+            setLines((old) => [
+              ...old,
+              { label: '', quantity: '1', unitRmb: '' },
+            ])
           }
         >
           <Plus size={16} />
@@ -1789,7 +2763,7 @@ function QuoteForm({
             including any prepaid amounts.
           </span>
         </label>
-        <button className={primary} disabled={busy}>
+        <button className={primary} disabled={busy || !!blocked}>
           Issue quote for customer agreement
         </button>
       </form>

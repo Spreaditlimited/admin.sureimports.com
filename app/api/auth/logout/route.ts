@@ -1,3 +1,4 @@
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/session-cookie';
 import { withAdminActivity } from '@/lib/activity/route';
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
@@ -10,7 +11,7 @@ import { NextResponse } from "next/server";
     try {
       const jar = await cookies();
       const device = jar.get(pushCookie)?.value;
-      const token = jar.get("token")?.value;
+      const token = jar.get(ADMIN_SESSION_COOKIE)?.value;
       const identity = token ? verifyToken(token) as {pidUser?: string} | null : null;
       if (device && /^[a-f0-9]{32}$/.test(device) && identity?.pidUser) {
         await prisma.$executeRaw`DELETE FROM support_push_subscriptions WHERE id=${device} AND adminId=${identity.pidUser}`;
@@ -18,7 +19,7 @@ import { NextResponse } from "next/server";
     } catch { /* Logging out must still succeed if notification storage is unavailable. */ }
   }
   const response = NextResponse.json({ message: "Logged out successfully" });
-  response.cookies.set("token", "", {
+  response.cookies.set(ADMIN_SESSION_COOKIE, "", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     expires: new Date(0),

@@ -1,3 +1,8 @@
+import {
+  warehouseSearchTerm,
+  warehouseSearchFilter,
+  warehouseTrackingValues,
+} from './search';
 import { Prisma } from '@prisma/client';
 import type { PrismaClient } from '@prisma/client';
 import { warehouseRun, warehouseBody, type WarehouseResolver } from './http';
@@ -15,6 +20,7 @@ export function warehouseHandlers(
         const url = new URL(request.url),
           kind = url.searchParams.get('originKind') as WarehouseKind | null,
           reference = url.searchParams.get('originId');
+        const search = warehouseSearchTerm(url.searchParams.get('q'));
         if (kind && reference) {
           const rows = await db.$queryRaw<
             Array<{ id: string }>
@@ -31,18 +37,45 @@ export function warehouseHandlers(
             updatedAt: Date;
             title: string | null;
             status: string | null;
+            supplierTracking: unknown;
+            receivedTracking: unknown;
+            procurementTracking: unknown;
           }>
         >`
           SELECT w.id,w.originKind,w.originId,w.revision,w.updatedAt,
+          JSON_EXTRACT(w.data,'$.supplierParcels[*].tracking') supplierTracking,
+          JSON_EXTRACT(w.data,'$.receipts[*].tracking') receivedTracking,
+          JSON_EXTRACT(po.data,'$.shipments[*].tracking') procurementTracking,
           CASE WHEN w.originKind='SHIPPING_ONLY' THEN s.shippingName ELSE o.orderName END title,
           CASE WHEN w.originKind='SHIPPING_ONLY' THEN s.status ELSE o.status END status
           FROM warehouse_workspaces w
           LEFT JOIN shipping_only s ON w.originKind='SHIPPING_ONLY' AND s.pidShippingOnly=w.originId AND s.pidUser=w.pidUser
           LEFT JOIN orders o ON w.originKind='PROCUREMENT' AND o.pidOrder=w.originId AND o.pidUser=w.pidUser
+          LEFT JOIN procurement_operations po ON w.originKind='PROCUREMENT' AND po.pidOrder=w.originId
           WHERE ${actor.kind === 'CUSTOMER' ? Prisma.sql`w.pidUser=${actor.id}` : Prisma.sql`((${actor.scopes?.includes('PROCUREMENT') ?? true} AND w.originKind='PROCUREMENT') OR (${actor.scopes?.includes('SHIPPING_ONLY') ?? true} AND w.originKind='SHIPPING_ONLY'))`}
+          ${warehouseSearchFilter(search, actor.kind !== 'CUSTOMER')}
           ORDER BY w.updatedAt DESC LIMIT 100`;
         return {
-          records: rows.map((r) => ({ ...r, revision: Number(r.revision) })),
+          records: rows.map(
+            ({
+              supplierTracking,
+              receivedTracking,
+              procurementTracking,
+              ...r
+            }) => ({
+              ...r,
+              revision: Number(r.revision),
+              ...(actor.kind !== 'CUSTOMER'
+                ? {
+                    supplierTracking: warehouseTrackingValues(
+                      supplierTracking,
+                      receivedTracking,
+                      procurementTracking,
+                    ),
+                  }
+                : {}),
+            }),
+          ),
           role: actor.kind,
           superadmin: !!actor.superadmin,
           canEdit: actor.canEdit !== false,

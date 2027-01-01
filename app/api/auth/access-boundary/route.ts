@@ -1,3 +1,4 @@
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/session-cookie';
 import { adminSessionIsCurrent } from "@/lib/admin-password";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -7,7 +8,7 @@ import { isBuyerOnly } from "@/lib/procurement/buyer-policy";
 // A normal Node route keeps the trusted CA/native database engine in the
 // established API bundle. Never trust role claims supplied by the browser.
 export async function GET(request: NextRequest) {
-  const token = request.cookies.get("token")?.value;
+  const token = request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
   const payload = token
     ? (verifyToken(token) as { pidUser?: string; sessionVersion?: string } | null)
     : null;

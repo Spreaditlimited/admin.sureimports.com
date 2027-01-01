@@ -1,4 +1,5 @@
-import {syncProcurementReceipts} from "../warehouse/procurement";
+import { checkedTracking, trackingKey } from "../warehouse/parcels";
+import { syncProcurementReceipts } from "../warehouse/procurement";
 import { queueOperationsNotice } from "./operations-notifications";
 import { createHash, randomUUID } from "node:crypto";
 import type { Prisma, PrismaClient } from "@prisma/client";
@@ -468,8 +469,13 @@ export function operationsStore(db: Pick<PrismaClient, "$transaction">) {
               throw new OperationsError(
                 "A received shipment is locked. Add a replacement shipment instead.",
               );
-            const tracking = text(raw.tracking || "", 160),
-              reason = text(raw.noTrackingReason || "", 500);
+            let tracking: string;
+            try {
+              tracking = checkedTracking(raw.tracking);
+            } catch (error) {
+              throw new OperationsError((error as Error).message, 400);
+            }
+            const reason = text(raw.noTrackingReason || "", 500);
             const shipment: SupplierShipment = {
               id: existing?.id || randomUUID(),
               supplier: text(raw.supplier, 160, true),
@@ -502,8 +508,7 @@ export function operationsStore(db: Pick<PrismaClient, "$transaction">) {
               doc.shipments.some(
                 (s) =>
                   s.id !== shipment.id &&
-                  s.courier.toLowerCase() === shipment.courier.toLowerCase() &&
-                  s.tracking.toLowerCase() === tracking.toLowerCase(),
+                  trackingKey(s.tracking) === trackingKey(tracking),
               )
             )
               throw new OperationsError(
@@ -673,7 +678,15 @@ export function operationsStore(db: Pick<PrismaClient, "$transaction">) {
               measurements: doc.measurements,
             };
           }
-          await syncProcurementReceipts(tx,{id:actor.pidUser,kind:actor.warehouse?"WAREHOUSE":"REVIEWER"},pidOrder,doc);
+          await syncProcurementReceipts(
+            tx,
+            {
+              id: actor.pidUser,
+              kind: actor.warehouse ? "WAREHOUSE" : "REVIEWER",
+            },
+            pidOrder,
+            doc,
+          );
           const net = (await buyerFundingNet(tx, pidOrder)).net,
             state = fundingState(doc, net),
             warehouseState = doc.warehouseVerified

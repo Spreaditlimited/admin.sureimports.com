@@ -1,3 +1,4 @@
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/session-cookie';
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { verifyToken } from "@/lib/jwt";
@@ -6,7 +7,7 @@ import type { OperationsActor } from "./operations-store";
 export async function requireOperationsAccess(
   action: "view" | "edit" = "view",
 ) {
-  const token = (await cookies()).get("token")?.value,
+  const token = (await cookies()).get(ADMIN_SESSION_COOKIE)?.value,
     payload = token
       ? (verifyToken(token) as { pidUser?: string } | null)
       : null;

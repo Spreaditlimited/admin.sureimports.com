@@ -1,3 +1,4 @@
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/session-cookie';
 import { NextRequest, NextResponse } from "next/server";
 import { verifyToken } from "@/lib/jwt";
 import { buyerRequestAllowed } from "@/lib/procurement/buyer-policy";
@@ -10,7 +11,7 @@ export async function proxy(request: NextRequest) {
     request.nextUrl.pathname === boundaryPath ||
     request.nextUrl.pathname === "/api/auth/login"
   ) return NextResponse.next();
-  const token = request.cookies.get("token")?.value;
+  const token = request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
   if (!token) return NextResponse.next();
   const payload = verifyToken(token) as { pidUser?: string } | null;
   if (!payload?.pidUser) return NextResponse.next();
@@ -20,7 +21,7 @@ export async function proxy(request: NextRequest) {
       : process.env.VERCEL_ENV === "preview" && process.env.VERCEL_URL
         ? `https://${process.env.VERCEL_URL}`
         : "https://admin.sureimports.com";
-    const headers: Record<string, string> = { cookie: `token=${token}` };
+    const headers: Record<string, string> = { cookie: `${ADMIN_SESSION_COOKIE}=${token}` };
     if (process.env.VERCEL_AUTOMATION_BYPASS_SECRET)
       headers["x-vercel-protection-bypass"] =
         process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
@@ -34,7 +35,7 @@ export async function proxy(request: NextRequest) {
       const expired = request.nextUrl.pathname.startsWith("/dashboard")
         ? NextResponse.redirect(new URL("/auth/login", request.url))
         : NextResponse.json({ message: "Please sign in again." }, { status: 401 });
-      expired.cookies.set("token", "", {
+      expired.cookies.set(ADMIN_SESSION_COOKIE, "", {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
         sameSite: "strict",

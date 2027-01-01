@@ -1,3 +1,4 @@
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/session-cookie';
 import { cookies } from 'next/headers';
 
 import { isSuperAdminStatus } from '@/lib/accessControl';
@@ -5,7 +6,7 @@ import { verifyToken } from '@/lib/jwt';
 import { prisma } from '@/lib/prisma';
 
 export async function getBodyCameraAdminAccess() {
-  const token = (await cookies()).get('token')?.value;
+  const token = (await cookies()).get(ADMIN_SESSION_COOKIE)?.value;
   if (!token) return null;
 
   const payload = verifyToken(token) as { pidUser?: string } | null;

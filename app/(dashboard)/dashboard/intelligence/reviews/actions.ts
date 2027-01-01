@@ -1,4 +1,5 @@
 'use server';
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/session-cookie';
 import { runAdminAction } from '@/lib/activity/action';
 
 
@@ -11,7 +12,7 @@ import { prisma } from '@/lib/prisma';
 
 async function getCurrentAdmin() {
   const cookieStore = await cookies();
-  const token = cookieStore.get('token')?.value;
+  const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
   if (!token) return null;
 
   const payload = verifyToken(token) as { pidUser?: string } | null;

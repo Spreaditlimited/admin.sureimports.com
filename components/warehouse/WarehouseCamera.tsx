@@ -10,9 +10,11 @@ const primary =
 export default function WarehouseCamera({
   disabled,
   onCapture,
+  deferUpload = false,
 }: {
   disabled: boolean;
   onCapture: (file: File) => Promise<boolean>;
+  deferUpload?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null),
     video = useRef<HTMLVideoElement>(null),
@@ -134,7 +136,9 @@ export default function WarehouseCamera({
         close();
       } else
         setError(
-          'The photo was not uploaded. Please retry, or close this preview to check the shipment message.',
+          deferUpload
+            ? 'The photo could not be added. Close this preview to check the arrival form, then try again.'
+            : 'The photo was not uploaded. Please retry, or close this preview to check the shipment message.',
         );
     } catch {
       setError('The photo was not uploaded. Please retry.');
@@ -169,7 +173,9 @@ export default function WarehouseCamera({
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {captured
-                ? 'Check the goods are clear before uploading.'
+                ? deferUpload
+                  ? 'Check the goods are clear. This photo uploads when you save the arrival.'
+                  : 'Check the goods are clear before uploading.'
                 : 'Show the received goods clearly. Only a still photo will be saved.'}
             </p>
           </div>
@@ -236,7 +242,13 @@ export default function WarehouseCamera({
                 onClick={() => void save()}
               >
                 <Upload size={16} />
-                {saving ? 'Uploading…' : 'Upload this photo'}
+                {saving
+                  ? deferUpload
+                    ? 'Adding…'
+                    : 'Uploading…'
+                  : deferUpload
+                    ? 'Use this photo'
+                    : 'Upload this photo'}
               </button>
             </>
           ) : error ? (

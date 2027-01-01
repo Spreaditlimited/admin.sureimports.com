@@ -1,3 +1,4 @@
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/session-cookie';
 import { beginActivity, finishActivity } from '@/lib/activity/store';
 import { guardPublicForm } from "@/lib/security/publicFormGuard";
 import { NextResponse } from "next/server";
@@ -57,7 +58,7 @@ export async function POST(request: Request) {
     });
 
     const response = NextResponse.json({ message: "Login successful" });
-    response.cookies.set("token", token, {
+    response.cookies.set(ADMIN_SESSION_COOKIE, token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       path: "/",

@@ -1,3 +1,4 @@
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/session-cookie';
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { verifyToken } from "@/lib/jwt";
@@ -6,7 +7,7 @@ import { isSuperAdminStatus } from "@/lib/accessControl";
 export async function requirePurchasingAccess(
   action: "view" | "edit" = "view",
 ) {
-  const token = (await cookies()).get("token")?.value;
+  const token = (await cookies()).get(ADMIN_SESSION_COOKIE)?.value;
   const payload = token
     ? (verifyToken(token) as { pidUser?: string } | null)
     : null;

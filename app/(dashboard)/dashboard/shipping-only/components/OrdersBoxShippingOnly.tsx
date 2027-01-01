@@ -1,4 +1,6 @@
 "use client";
+import { useWarehouseConfirmation } from '@/components/warehouse/useWarehouseConfirmation';
+
 import {useAuth} from "@/lib/AuthContext";
 import {hasServiceAccess} from "@/lib/accessControl";
 
@@ -67,6 +69,7 @@ interface Order {
 }
 
 const OrdersBoxShippingOnly = () => {
+  const {confirm,confirmationDialog}=useWarehouseConfirmation();
   const {user:warehouseAuthUser}=useAuth();
   const canOpenWarehouse=hasServiceAccess("warehouse",warehouseAuthUser?.userStatus,warehouseAuthUser?.serviceKeys||[]);
   const [active, setActive] = useState<string | null>(null);
@@ -244,6 +247,7 @@ const OrdersBoxShippingOnly = () => {
       return;
     }
 
+    if (!(await confirm({title: action === 'decline' ? 'Cancel this shipping request?' : 'Update shipment status?', description: action === 'decline' ? 'Cancel this request and record the reason in its history. This does not automatically refund a payment.' : 'Record this shipment’s next operational stage and update the customer. Confirm the goods have reached this stage before continuing.', confirmLabel: action === 'decline' ? 'Cancel request' : 'Update status', details:[{label:'Shipment',value:pidOrder},{label:'Current stage',value:getShippingOnlyStatusLabel(orderCurrentStatus)},...(nextStatus?[{label:'New stage',value:getShippingOnlyStatusLabel(nextStatus)}]:[]),{label:'Your note',value:note}]}))) return;
     formData.append("serviceType", "shipping-only");
     formData.append("pidUser", pidUser);
     formData.append("pidOrder", pidOrder);
@@ -307,6 +311,7 @@ const OrdersBoxShippingOnly = () => {
   };
 
   const handleIssueInvoice = async (pidInvoice: string) => {
+    if (!(await confirm({title:'Issue this shipping invoice?',description:'Issue the prepared invoice to the customer. It will become available for payment and the usual invoice notification will be sent. Existing payments are not recorded again.',confirmLabel:'Issue invoice',details:[{label:'Invoice',value:pidInvoice}]})))return;
     try {
       setIssuingInvoiceId(pidInvoice);
       const res = await fetch(
@@ -351,6 +356,7 @@ const OrdersBoxShippingOnly = () => {
 
   return (
     <div className="space-y-4 animate-in fade-in duration-500 pb-20">
+      {confirmationDialog}
       {/* Ledger Header */}
       <div className="flex items-center gap-3 px-1 mb-6">
         <div className="p-2 bg-primary/10 rounded-lg text-primary">

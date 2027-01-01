@@ -1,4 +1,6 @@
 "use client";
+import { useWarehouseConfirmation } from '@/components/warehouse/useWarehouseConfirmation';
+
 
 import { adminButtons } from "@/lib/ui/admin-buttons";
 import {
@@ -87,6 +89,7 @@ export default function CreateShippingOnlyRequest({
 }: {
   onCreated?: () => void;
 }) {
+  const {confirm,confirmationDialog}=useWarehouseConfirmation();
   const [open, setOpen] = useState(false);
   const [customerMode, setCustomerMode] = useState<"existing" | "new">(
     "existing",
@@ -205,6 +208,7 @@ export default function CreateShippingOnlyRequest({
     if (!shippingForm.grossWeight.trim())
       return toast.error("Gross weight is required");
 
+    if (!(await confirm({title:'Create this shipping request?',description:'Create this Ship With Us request for the selected customer. Any requested new-account setup email will follow the existing account setup process.',confirmLabel:'Create request',details:[{label:'Shipment',value:shippingForm.shippingName},{label:'Customer email',value:String(customerPayload?.userEmail || '')}]})))return;
     setSaving(true);
     try {
       const res = await fetch("/api/shipping-only/requests", {
@@ -250,6 +254,7 @@ export default function CreateShippingOnlyRequest({
 
   return (
     <>
+      {confirmationDialog}
       <button
         type="button"
         onClick={() => setOpen(true)}

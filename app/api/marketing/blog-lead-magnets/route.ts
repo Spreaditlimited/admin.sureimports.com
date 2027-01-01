@@ -1,3 +1,4 @@
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/session-cookie';
 import { withAdminActivity } from '@/lib/activity/route';
 import { cookies } from "next/headers"
 import { NextResponse } from "next/server"
@@ -9,7 +10,7 @@ import { generateBlogLeadMagnet, getBlogLeadMagnet } from "@/lib/marketing/blogL
 
 async function requireSuperAdminApiAccess() {
   const cookieStore = await cookies()
-  const token = cookieStore.get("token")?.value
+  const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value
   if (!token) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 })
   }

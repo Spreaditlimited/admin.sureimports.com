@@ -1,6 +1,9 @@
 "use client";
-import {useAuth} from "@/lib/AuthContext";
-import {hasServiceAccess} from "@/lib/accessControl";
+import TrackingNumberInput from "@/components/warehouse/TrackingNumberInput";
+import TrackingScanner from "@/components/warehouse/TrackingScanner";
+import { trackingKey } from "@/lib/warehouse/parcels";
+import { useAuth } from "@/lib/AuthContext";
+import { hasServiceAccess } from "@/lib/accessControl";
 
 import {
   useCallback,
@@ -114,8 +117,12 @@ export default function OperationsPanel({
   pidOrder: string;
   onChange?: () => void;
 }) {
-  const {user:warehouseAuthUser}=useAuth();
-  const canOpenWarehouse=hasServiceAccess("warehouse",warehouseAuthUser?.userStatus,warehouseAuthUser?.serviceKeys||[]);
+  const { user: warehouseAuthUser } = useAuth();
+  const canOpenWarehouse = hasServiceAccess(
+    "warehouse",
+    warehouseAuthUser?.userStatus,
+    warehouseAuthUser?.serviceKeys || [],
+  );
   const [data, setData] = useState<Data | null>(null),
     [error, setError] = useState(""),
     [feedback, setFeedback] = useState<{ text: string; error: boolean } | null>(
@@ -125,6 +132,7 @@ export default function OperationsPanel({
     [busy, setBusy] = useState(false),
     [draft, setDraft] = useState<CostDraft | null>(null),
     [editShipment, setEditShipment] = useState<SupplierShipment | null>(null);
+  const [arrivalTracking, setArrivalTracking] = useState("");
   const dirty = useRef(false),
     editRevision = useRef<number | null>(null),
     lastRevision = useRef<number | null>(null);
@@ -264,8 +272,15 @@ export default function OperationsPanel({
   return (
     <section data-si-card className="overflow-hidden" onChangeCapture={editing}>
       <header className="space-y-4 border-b border-border p-4 sm:p-5">
-                      {/* WarehouseAccessLinkMarker */}
-                      {canOpenWarehouse&&<a className={button} href={`/dashboard/warehouse?originKind=PROCUREMENT&originId=${encodeURIComponent(pidOrder)}`}>Inspection photos & dispatches</a>}
+        {/* WarehouseAccessLinkMarker */}
+        {canOpenWarehouse && (
+          <a
+            className={button}
+            href={`/dashboard/warehouse?originKind=PROCUREMENT&originId=${encodeURIComponent(pidOrder)}`}
+          >
+            Inspection photos & dispatches
+          </a>
+        )}
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-base font-semibold">
@@ -976,22 +991,13 @@ export default function OperationsPanel({
                     />
                   </Field>
                   <Field label="Tracking number">
-                    <input
+                    <TrackingNumberInput
                       className={input}
-                      name="tracking"
                       defaultValue={editShipment?.tracking}
-                      maxLength={160}
+                      disabled={busy}
                     />
                   </Field>
                 </div>
-                <Field label="If tracking is unavailable, explain how the goods are coming">
-                  <input
-                    className={input}
-                    name="reason"
-                    defaultValue={editShipment?.noTrackingReason}
-                    maxLength={500}
-                  />
-                </Field>
                 <div className="space-y-3">
                   {d.source.map((p) => (
                     <Field
@@ -1065,7 +1071,7 @@ export default function OperationsPanel({
                         </strong>
                       </span>
                       <span>
-                        Accepted as correct{" "}
+                        Passed warehouse inspection{" "}
                         <strong className="block text-base">
                           {t?.accepted || 0}
                         </strong>
@@ -1075,104 +1081,140 @@ export default function OperationsPanel({
                 );
               })}
             </div>
+            {roles.warehouse && !locked && (
+              <section className="space-y-3 rounded-xl bg-muted/30 p-4">
+                <h4 className="font-semibold">Find a supplier parcel</h4>
+                <label className="grid gap-2 text-sm">
+                  Supplier tracking number
+                  <input
+                    className={input}
+                    maxLength={160}
+                    value={arrivalTracking}
+                    onChange={(e) => setArrivalTracking(e.target.value)}
+                    placeholder="Enter or scan the complete number"
+                  />
+                </label>
+                <TrackingScanner
+                  disabled={busy}
+                  expected={d.shipments.map((s) => s.tracking).filter(Boolean)}
+                  onConfirm={setArrivalTracking}
+                />
+                {arrivalTracking.trim() &&
+                  !d.shipments.some(
+                    (s) =>
+                      trackingKey(s.tracking) === trackingKey(arrivalTracking),
+                  ) && (
+                    <p role="alert" className="text-sm text-destructive">
+                      No supplier parcel matches this number. Ask the assigned
+                      buyer to check the dispatch record.
+                    </p>
+                  )}
+              </section>
+            )}
             {roles.warehouse &&
               !locked &&
-              d.shipments.map((s) => (
-                <details
-                  key={`${s.id}-${s.items.length}`}
-                  open={!Object.keys(s.receipts).length}
-                  className="rounded-xl border border-border"
-                >
-                  <summary className="cursor-pointer p-4 text-sm font-semibold">
-                    {s.supplier} · {s.courier} {s.tracking} ·{" "}
-                    {Object.keys(s.receipts).length
-                      ? "Receipt recorded"
-                      : "Receive and check"}
-                  </summary>
-                  <form
-                    className="space-y-4 p-4"
-                    onSubmit={(e) => {
-                      const f = form(e);
-                      void act("receive_items", {
-                        shipmentId: s.id,
-                        receipts: s.items.map((i) => ({
-                          productId: i.productId,
-                          received: String(
-                            f.get(`received:${i.productId}`) || "0",
-                          ),
-                          accepted: String(
-                            f.get(`accepted:${i.productId}`) || "0",
-                          ),
-                          matches: f.get(`matches:${i.productId}`) === "on",
-                          issue: String(f.get(`issue:${i.productId}`) || ""),
-                        })),
-                      });
-                    }}
+              d.shipments
+                .filter(
+                  (s) =>
+                    !arrivalTracking.trim() ||
+                    trackingKey(s.tracking) === trackingKey(arrivalTracking),
+                )
+                .map((s) => (
+                  <details
+                    key={`${s.id}-${s.items.length}`}
+                    open={!Object.keys(s.receipts).length}
+                    className="rounded-xl border border-border"
                   >
-                    <h4 className="text-sm font-semibold">
-                      Check {s.supplier} · {s.courier} {s.tracking}
-                    </h4>
-                    {s.items.map((i) => {
-                      const receipt = s.receipts[i.productId];
-                      return (
-                        <div
-                          className="space-y-3 border-t border-border pt-4"
-                          key={i.productId}
-                        >
-                          <p className="text-sm font-medium">
-                            {d.source.find((p) => p.id === i.productId)?.name} ·
-                            expected {i.quantity}
-                          </p>
-                          <div className="grid grid-cols-2 gap-3">
-                            <Field label="Quantity actually received">
+                    <summary className="cursor-pointer p-4 text-sm font-semibold">
+                      {s.supplier} · {s.courier} {s.tracking} ·{" "}
+                      {Object.keys(s.receipts).length
+                        ? "Receipt recorded"
+                        : "Receive and check"}
+                    </summary>
+                    <form
+                      className="space-y-4 p-4"
+                      onSubmit={(e) => {
+                        const f = form(e);
+                        void act("receive_items", {
+                          shipmentId: s.id,
+                          receipts: s.items.map((i) => ({
+                            productId: i.productId,
+                            received: String(
+                              f.get(`received:${i.productId}`) || "0",
+                            ),
+                            accepted: String(
+                              f.get(`accepted:${i.productId}`) || "0",
+                            ),
+                            matches: f.get(`matches:${i.productId}`) === "on",
+                            issue: String(f.get(`issue:${i.productId}`) || ""),
+                          })),
+                        });
+                      }}
+                    >
+                      <h4 className="text-sm font-semibold">
+                        Check {s.supplier} · {s.courier} {s.tracking}
+                      </h4>
+                      {s.items.map((i) => {
+                        const receipt = s.receipts[i.productId];
+                        return (
+                          <div
+                            className="space-y-3 border-t border-border pt-4"
+                            key={i.productId}
+                          >
+                            <p className="text-sm font-medium">
+                              {d.source.find((p) => p.id === i.productId)?.name}{" "}
+                              · expected {i.quantity}
+                            </p>
+                            <div className="grid grid-cols-2 gap-3">
+                              <Field label="Quantity actually received">
+                                <input
+                                  className={input}
+                                  name={`received:${i.productId}`}
+                                  inputMode="decimal"
+                                  required
+                                  defaultValue={receipt?.received || ""}
+                                />
+                              </Field>
+                              <Field label="Quantity that passed inspection">
+                                <input
+                                  className={input}
+                                  name={`accepted:${i.productId}`}
+                                  inputMode="decimal"
+                                  required
+                                  defaultValue={receipt?.accepted || ""}
+                                />
+                              </Field>
+                            </div>
+                            <label className="flex items-start gap-3 text-xs leading-5">
                               <input
-                                className={input}
-                                name={`received:${i.productId}`}
-                                inputMode="decimal"
-                                required
-                                defaultValue={receipt?.received || ""}
+                                type="checkbox"
+                                className="mt-1"
+                                name={`matches:${i.productId}`}
+                                defaultChecked={
+                                  !!receipt && Number(receipt.accepted) > 0
+                                }
                               />
-                            </Field>
-                            <Field label="Quantity accepted as correct">
-                              <input
+                              The accepted items match the ordered model, size,
+                              colour, quantity and specifications.
+                            </label>
+                            <Field label="Explain any shortage, damage or incorrect item">
+                              <textarea
                                 className={input}
-                                name={`accepted:${i.productId}`}
-                                inputMode="decimal"
-                                required
-                                defaultValue={receipt?.accepted || ""}
+                                rows={2}
+                                name={`issue:${i.productId}`}
+                                maxLength={2000}
+                                defaultValue={receipt?.issue || ""}
                               />
                             </Field>
                           </div>
-                          <label className="flex items-start gap-3 text-xs leading-5">
-                            <input
-                              type="checkbox"
-                              className="mt-1"
-                              name={`matches:${i.productId}`}
-                              defaultChecked={
-                                !!receipt && Number(receipt.accepted) > 0
-                              }
-                            />
-                            The accepted items match the ordered model, size,
-                            colour, quantity and specifications.
-                          </label>
-                          <Field label="Explain any shortage, damage or incorrect item">
-                            <textarea
-                              className={input}
-                              rows={2}
-                              name={`issue:${i.productId}`}
-                              maxLength={2000}
-                              defaultValue={receipt?.issue || ""}
-                            />
-                          </Field>
-                        </div>
-                      );
-                    })}
-                    <button className={primary} disabled={busy}>
-                      Save receipt check
-                    </button>
-                  </form>
-                </details>
-              ))}
+                        );
+                      })}
+                      <button className={primary} disabled={busy}>
+                        Save receipt check
+                      </button>
+                    </form>
+                  </details>
+                ))}
             {!!issues.length && (
               <div className="space-y-3 rounded-xl bg-destructive/5 p-4">
                 <h4 className="flex items-center gap-2 text-sm font-semibold">

@@ -1,6 +1,16 @@
+import {
+  cleanExpectedProducts,
+  checkedTracking,
+  validateParcel,
+  parcelArrivalLine,
+  assertExpectedGoodsReceived,
+  type SupplierParcel,
+} from './parcels';
 import { applyWarehouseProjection } from './projection';
 import { warehouseStaffRecipients } from './recipients';
 import { readShippingIntake } from './intake';
+import { readWarehouseFees } from './settings';
+import type { RequestedShipping } from './shipment';
 import { randomUUID, createHash } from 'node:crypto';
 import { Prisma, type PrismaClient } from '@prisma/client';
 import {
@@ -9,6 +19,7 @@ import {
   warehouseText as text,
   decimalUnits,
   quoteAmounts,
+  feeLines,
   checkAllocations,
   assertReceiptEditable,
   resetReceiptReview,
@@ -18,6 +29,7 @@ import {
   paymentRequiredBeforeChinaDispatch,
   type WarehouseDocument,
   type WarehouseReceipt,
+  type WarehouseLine,
   type WarehouseDispatch,
   type WarehouseActor,
   type WarehouseKind,
@@ -52,8 +64,9 @@ export async function warehouseOrigin(
             title: string | null;
             description: string | null;
             expectedShipments: string | null;
+            requestedPlanId: string | null;
           }>
-        >`SELECT o.pidUser,o.status,o.destinationCountry countryId,o.orderType sourceType,o.orderName title,NULL description,NULL expectedShipments FROM orders o WHERE o.pidOrder=${reference} ${lock ? Prisma.sql`FOR UPDATE` : Prisma.empty}`
+        >`SELECT o.pidUser,o.status,o.destinationCountry countryId,o.orderType sourceType,o.orderName title,NULL description,NULL expectedShipments,o.shippingPlan requestedPlanId FROM orders o WHERE o.pidOrder=${reference} ${lock ? Prisma.sql`FOR UPDATE` : Prisma.empty}`
       : await db.$queryRaw<
           Array<{
             pidUser: string;
@@ -63,8 +76,9 @@ export async function warehouseOrigin(
             title: string | null;
             description: string | null;
             expectedShipments: string | null;
+            requestedPlanId: string | null;
           }>
-        >`SELECT s.pidUser,s.status,s.shippingTo countryId,s.ext2 sourceType,s.shippingName title,s.description,s.expectedShipments FROM shipping_only s WHERE s.pidShippingOnly=${reference} ${lock ? Prisma.sql`FOR UPDATE` : Prisma.empty}`;
+        >`SELECT s.pidUser,s.status,s.shippingTo countryId,s.ext2 sourceType,s.shippingName title,s.description,s.expectedShipments,s.shippingPlan requestedPlanId FROM shipping_only s WHERE s.pidShippingOnly=${reference} ${lock ? Prisma.sql`FOR UPDATE` : Prisma.empty}`;
   if (!rows[0]?.pidUser) throw new WarehouseError('Order unavailable.', 404);
   return rows[0];
 }
@@ -111,6 +125,7 @@ export async function warehouseAccess(
   return {
     ...row,
     countryId: origin.countryId,
+    requestedPlanId: origin.requestedPlanId,
     originStatus: origin.status,
     title: origin.title,
     source: {
@@ -128,7 +143,7 @@ export async function initializeWarehouse(
   reference: string,
 ) {
   if (
-    actor.kind === 'CUSTOMER' ||
+    (actor.kind === 'CUSTOMER' && kind !== 'SHIPPING_ONLY') ||
     actor.canEdit === false ||
     (actor.scopes && !actor.scopes.includes(kind))
   )
@@ -137,6 +152,8 @@ export async function initializeWarehouse(
       403,
     );
   const origin = await warehouseOrigin(db, kind, reference);
+  if (actor.kind === 'CUSTOMER' && origin.pidUser !== actor.id)
+    throw new WarehouseError('Order unavailable.', 404);
   const [existing] = await db.$queryRaw<
     Array<{ id: string }>
   >`SELECT id FROM warehouse_workspaces WHERE originKind=${kind} AND originId=${reference}`;
@@ -216,6 +233,76 @@ function customer(actor: WarehouseActor) {
   if (actor.kind !== 'CUSTOMER')
     throw new WarehouseError('This action is for the customer.', 403);
 }
+async function issueConfiguredShippingQuote(
+  tx: Tx,
+  dispatch: WarehouseDispatch,
+  actor: WarehouseActor,
+  revision: number,
+  now: string,
+) {
+  const [fx] = await tx.$queryRaw<
+    Array<{ ngnPerRmb: string; rmbPerUsd: string }>
+  >`SELECT CAST(exNairaToYuan AS CHAR) ngnPerRmb,CAST(exYuanToDollar AS CHAR) rmbPerUsd FROM exchange_rate WHERE id=1`;
+  if (!fx) throw new WarehouseError('Set the system exchange rates first.');
+  // Validate positive exchange rates before using either conversion.
+  decimalUnits(fx.ngnPerRmb, 6, false);
+  decimalUnits(fx.rmbPerUsd, 6, false);
+  let included: WarehouseCharge[];
+  if (dispatch.method === 'EXTERNAL') {
+    included = feeLines(await readWarehouseFees(tx), dispatch.forwardingRmb);
+  } else {
+    const [plan] = await tx.$queryRaw<
+      Array<{
+        name: string;
+        unit: string;
+        country: string;
+        rate: string;
+        currency: string;
+      }>
+    >`SELECT p.shippingPlanName name,COALESCE(p.shippingPlanUnit,'KG') unit,c.countryName country,CAST(CASE WHEN c.countryName='Nigeria' AND p.shippingPlanName='SEA_SHIPPING' THEN e.quotationSeaRateNgnPerCbm ELSE p.shippingPlanRate END AS CHAR) rate,CASE WHEN c.countryName='Nigeria' AND p.shippingPlanName='SEA_SHIPPING' THEN 'NGN' ELSE 'USD' END currency FROM shippingplan p JOIN country c ON c.pidCountry=p.countryId CROSS JOIN exchange_rate e WHERE e.id=1 AND p.pidShippingPlan=${dispatch.planId} AND COALESCE(p.status,'') NOT IN ('inactive','disabled','deleted','archived','draft','0') AND COALESCE(c.status,'') NOT IN ('inactive','disabled','deleted','archived','draft','0')`;
+    if (!plan || (dispatch.method === 'SEA') !== /SEA/i.test(plan.name))
+      throw new WarehouseError(
+        'Choose an active shipping plan for these goods.',
+      );
+    decimalUnits(plan.rate, 6, false);
+    const unit =
+      dispatch.method === 'SEA' && /nigeria|ghana/i.test(plan.country)
+        ? 'CBM'
+        : plan.unit.toUpperCase() === 'CBM'
+          ? 'CBM'
+          : 'KG';
+    if (dispatch.unit !== unit)
+      throw new WarehouseError(`This route uses ${unit}.`);
+    const charge = new Prisma.Decimal(dispatch.measurement).mul(plan.rate);
+    const rmb =
+      plan.currency === 'NGN'
+        ? charge.div(fx.ngnPerRmb)
+        : charge.mul(fx.rmbPerUsd);
+    included = [
+      {
+        label: `${dispatch.method === 'SEA' ? 'Sea' : 'Air'} shipping: ${dispatch.measurement} ${unit} × ${plan.currency} ${plan.rate}/${unit}`,
+        quantity: '1',
+        unitRmb: rmb.toFixed(4),
+      },
+    ];
+  }
+  const extras = (dispatch.proposedCharges || []).map((line) => ({
+    label: text(line.label, 'the reason for each additional charge', 240),
+    quantity: line.quantity,
+    unitRmb: line.unitRmb,
+  }));
+  const lines = [...included, ...extras];
+  dispatch.quote = {
+    id: randomUUID(),
+    revision,
+    lines,
+    fx,
+    ...quoteAmounts(lines, fx),
+    issuedBy: actor.id,
+    issuedAt: now,
+  };
+  dispatch.state = 'QUOTED';
+}
 function findReceipt(doc: WarehouseDocument, id: unknown) {
   const r = doc.receipts.find((r) => r.id === id);
   if (!r) throw new WarehouseError('Choose a received parcel.', 404);
@@ -264,12 +351,46 @@ export function warehouseStore(db: PrismaClient) {
               }>
             >`SELECT id,recipientKind,status,providerId,errorCode,createdAt FROM warehouse_notifications WHERE workspaceId=${id} ORDER BY createdAt DESC LIMIT 100`;
       const document = structuredClone(row.document);
+      if (document.supplierParcels)
+        document.supplierParcels = document.supplierParcels.map((p) => ({
+          ...p,
+          warehouseReceived: document.receipts.some((r) => r.sourceId === p.id),
+        }));
       if (actor.kind === 'CUSTOMER') {
+        delete document.publicRequestFingerprint;
         document.receipts = document.receipts.filter((r) => r.published);
+        for (const receipt of document.receipts) {
+          delete receipt.createKey;
+          delete receipt.createFingerprint;
+        }
         document.dispatches = document.dispatches.filter(
           (d) => d.state !== 'DRAFT',
         );
       }
+      const [originalRoute] = await db.$queryRaw<
+        Array<{
+          country: string;
+          planId: string | null;
+          planName: string | null;
+          unit: string | null;
+        }>
+      >`SELECT c.countryName country,p.pidShippingPlan planId,p.shippingPlanName planName,p.shippingPlanUnit unit FROM country c LEFT JOIN shippingplan p ON p.countryId=c.pidCountry AND (p.pidShippingPlan=${row.requestedPlanId} OR p.shippingPlanName=${row.requestedPlanId}) WHERE c.pidCountry=${row.countryId} OR LOWER(c.countryName)=LOWER(${row.countryId}) ORDER BY (p.pidShippingPlan=${row.requestedPlanId}) DESC LIMIT 1`;
+      const requestedShipping: RequestedShipping = {
+        country: originalRoute?.country || null,
+        planId: originalRoute?.planId || row.requestedPlanId,
+        planName: originalRoute?.planName || null,
+        unit:
+          /nigeria|ghana/i.test(originalRoute?.country || '') &&
+          /SEA/i.test(originalRoute?.planName || '')
+            ? 'CBM'
+            : originalRoute?.unit?.toUpperCase() === 'CBM'
+              ? 'CBM'
+              : 'KG',
+        destination:
+          originalRoute?.country?.toLowerCase() === 'nigeria'
+            ? 'Sure Imports Lagos office'
+            : originalRoute?.country || '',
+      };
       const invoiceIds = [
         ...new Set(
           document.dispatches.flatMap((d) =>
@@ -295,6 +416,7 @@ export function warehouseStore(db: PrismaClient) {
         originId: row.originId,
         originStatus: row.originStatus,
         countryId: row.countryId,
+        requestedShipping,
         title: row.title,
         source: row.source,
         revision: row.revision,
@@ -312,6 +434,40 @@ export function warehouseStore(db: PrismaClient) {
         async (tx) => {
           const row = await warehouseAccess(tx, actor, id, true),
             doc = row.document;
+          if (
+            input.action === 'save_receipt' &&
+            !input.receiptId &&
+            input.createKey
+          ) {
+            staff(actor, 'WAREHOUSE');
+            const key = text(input.createKey, 'the arrival save reference', 80);
+            const existing = doc.receipts.find((r) => r.createKey === key);
+            if (existing) {
+              if (!input.receipt || typeof input.receipt !== 'object')
+                throw new WarehouseError('Enter valid arrival details.', 400);
+              const fingerprint = createHash('sha256')
+                .update(
+                  JSON.stringify(
+                    input.overageConfirmation
+                      ? {
+                          receipt: input.receipt,
+                          overageConfirmation: input.overageConfirmation,
+                        }
+                      : input.receipt,
+                  ),
+                )
+                .digest('hex');
+              if (fingerprint !== existing.createFingerprint)
+                throw new WarehouseError(
+                  'This arrival was already saved. Refresh and edit its saved checks instead of creating another arrival.',
+                );
+              return {
+                revision: row.revision,
+                receiptId: existing.id,
+                existing: true,
+              };
+            }
+          }
           if (
             !Number.isSafeInteger(input.revision) ||
             input.revision !== row.revision
@@ -339,6 +495,7 @@ export function warehouseStore(db: PrismaClient) {
             visible = false,
             notifyCustomer = false,
             notifyStaff = false;
+          let savedReceiptId: string | undefined;
           if (action === 'retry_notification') {
             staff(actor, 'REVIEWER');
             const noticeId = text(input.notificationId, 'a notification', 80);
@@ -360,6 +517,103 @@ export function warehouseStore(db: PrismaClient) {
             await tx.$executeRaw`UPDATE warehouse_notifications SET status='PENDING',availableAt=NOW(3),claimedAt=NULL,errorCode=NULL WHERE id=${noticeId}`;
             summary =
               'Reviewer checked delivery and queued a notification retry.';
+          } else if (
+            action === 'save_expected_products' ||
+            action === 'supplier_dispatch' ||
+            action === 'cancel_supplier_dispatch'
+          ) {
+            if (row.originKind !== 'SHIPPING_ONLY')
+              throw new WarehouseError(
+                'The assigned buyer records procurement supplier dispatches.',
+                403,
+              );
+            if (actor.canEdit === false || actor.kind !== 'CUSTOMER')
+              throw new WarehouseError(
+                'Only the customer can update expected products and supplier parcels.',
+                403,
+              );
+            doc.expectedProducts ||= [];
+            doc.supplierParcels ||= [];
+            if (action === 'save_expected_products') {
+              const next = cleanExpectedProducts(
+                input.products,
+                randomUUID,
+                doc.expectedProducts,
+              );
+              for (const old of doc.expectedProducts) {
+                const used = doc.supplierParcels.some((p) =>
+                  p.items.some((i) => i.productId === old.id),
+                );
+                const updated = next.find((p) => p.id === old.id);
+                if (
+                  used &&
+                  (!updated || JSON.stringify(updated) !== JSON.stringify(old))
+                )
+                  throw new WarehouseError(
+                    'A dispatched product is locked. Add a separate product for additional goods.',
+                  );
+              }
+              doc.expectedProducts = next;
+              summary = 'Expected products updated.';
+            } else {
+              const old = input.parcelId
+                ? doc.supplierParcels.find((p) => p.id === input.parcelId)
+                : undefined;
+              if (input.parcelId && !old)
+                throw new WarehouseError('Supplier parcel unavailable.', 404);
+              if (old && doc.receipts.some((r) => r.sourceId === old.id))
+                throw new WarehouseError(
+                  'This parcel has a warehouse arrival and its dispatch details are locked.',
+                );
+              if (action === 'cancel_supplier_dispatch') {
+                if (!old)
+                  throw new WarehouseError('Choose a supplier parcel.', 400);
+                doc.supplierParcels = doc.supplierParcels.filter(
+                  (p) => p.id !== old.id,
+                );
+                summary =
+                  'Supplier dispatch cancelled before warehouse receipt.';
+              } else {
+                if (doc.supplierParcels.length >= 200 && !old)
+                  throw new WarehouseError(
+                    'This request has reached its supplier parcel limit.',
+                  );
+                const raw = input.parcel as SupplierParcel;
+                if (!raw || !Array.isArray(raw.items))
+                  throw new WarehouseError(
+                    'Select the products in this parcel.',
+                    400,
+                  );
+                const parcel: SupplierParcel = {
+                  id: old?.id || randomUUID(),
+                  supplier: text(raw.supplier, 'the supplier', 160),
+                  courier: text(raw.courier, 'the courier', 100),
+                  tracking: checkedTracking(raw.tracking),
+                  items: raw.items.map((i) => ({
+                    productId: text(i.productId, 'a product', 191),
+                    quantity: String(i.quantity),
+                  })),
+                  dispatchedAt: old?.dispatchedAt || now,
+                  recordedBy: actor.id,
+                };
+                validateParcel(
+                  parcel,
+                  doc.expectedProducts,
+                  doc.supplierParcels,
+                  doc,
+                );
+                if (old)
+                  doc.supplierParcels[doc.supplierParcels.indexOf(old)] =
+                    parcel;
+                else doc.supplierParcels.push(parcel);
+                summary = old
+                  ? 'Supplier dispatch details corrected.'
+                  : 'Supplier has shipped a parcel to our China warehouse.';
+              }
+            }
+            delete doc.completedReceiptCheck;
+            visible = true;
+            notifyStaff = true;
           } else if (action === 'save_receipt') {
             staff(actor, 'WAREHOUSE');
             if (row.originKind === 'PROCUREMENT')
@@ -382,28 +636,166 @@ export function warehouseStore(db: PrismaClient) {
               raw.lines.length > 100
             )
               throw new WarehouseError('Add the goods in this arrival.', 400);
+            if (
+              (!old && raw.lines.length !== 1) ||
+              (old?.inspectionScope === 'PRODUCT' && raw.lines.length !== 1) ||
+              (old && raw.lines.length > old.lines.length)
+            )
+              throw new WarehouseError(
+                'Record each received product separately, with its own inspection photos.',
+                400,
+              );
+            const sourceId = raw.sourceId || old?.sourceId;
+            const parcel = sourceId
+              ? doc.supplierParcels?.find((p) => p.id === sourceId)
+              : undefined;
+            const linked = !!doc.expectedProducts?.length;
+            if ((!old || old.sourceId) && (!linked || !parcel))
+              throw new WarehouseError(
+                'Select an expected supplier parcel. The customer must record their products and supplier tracking first.',
+              );
+            if (old?.sourceId && old.sourceId !== parcel?.id)
+              throw new WarehouseError(
+                'A saved arrival cannot be moved to a different supplier parcel.',
+              );
+            if (
+              parcel &&
+              new Set(raw.lines.map((l) => l.productId)).size !==
+                raw.lines.length
+            )
+              throw new WarehouseError('Select each parcel product once.', 400);
+            const suppliedIds = raw.lines
+              .map((line) => line.id)
+              .filter(Boolean);
+            if (
+              old &&
+              old.lines.length !== raw.lines.length &&
+              raw.lines.some(
+                (line) => !Object.prototype.hasOwnProperty.call(line, 'id'),
+              )
+            )
+              throw new WarehouseError(
+                'Refresh this screen before adding or removing saved products.',
+              );
+            if (new Set(suppliedIds).size !== suppliedIds.length)
+              throw new WarehouseError(
+                'A product is listed twice. Refresh the arrival and check its products.',
+                400,
+              );
             const receipt: WarehouseReceipt = {
+              ...(!old || old.inspectionScope === 'PRODUCT'
+                ? { inspectionScope: 'PRODUCT' as const }
+                : {}),
               id: old?.id || randomUUID(),
-              supplier: text(raw.supplier, 'the supplier', 240),
-              tracking: text(
-                raw.tracking,
-                'tracking or an arrival reference',
-                240,
-              ),
-              receivedAt: now,
-              sourceId: null,
+              ...(old?.createKey
+                ? {
+                    createKey: old.createKey,
+                    createFingerprint: old.createFingerprint,
+                  }
+                : !old && input.createKey
+                  ? {
+                      createKey: text(
+                        input.createKey,
+                        'the arrival save reference',
+                        80,
+                      ),
+                      createFingerprint: createHash('sha256')
+                        .update(
+                          JSON.stringify(
+                            input.overageConfirmation
+                              ? {
+                                  receipt: input.receipt,
+                                  overageConfirmation:
+                                    input.overageConfirmation,
+                                }
+                              : input.receipt,
+                          ),
+                        )
+                        .digest('hex'),
+                    }
+                  : {}),
+              supplier:
+                parcel?.supplier || text(raw.supplier, 'the supplier', 240),
+              tracking:
+                parcel?.tracking ||
+                text(raw.tracking, 'tracking or an arrival reference', 240),
+              receivedAt: old?.receivedAt || now,
+              sourceId: parcel?.id || old?.sourceId || null,
               lines: raw.lines.map((line, index) => {
+                const previous = old
+                  ? Object.prototype.hasOwnProperty.call(line, 'id')
+                    ? old.lines.find((l) => l.id === line.id)
+                    : old.lines[index]
+                  : undefined;
+                if (old && line.id && !previous)
+                  throw new WarehouseError(
+                    'A product no longer belongs to this arrival. Refresh and retry.',
+                    409,
+                  );
                 const received = String(line.received),
                   accepted = String(line.accepted);
                 if (decimalUnits(accepted) > decimalUnits(received, 6, false))
                   throw new WarehouseError(
-                    'Accepted quantity cannot exceed received quantity.',
+                    'Quantity that passed inspection cannot exceed quantity received.',
                     400,
                   );
+                const product = parcel
+                  ? doc.expectedProducts?.find((p) => p.id === line.productId)
+                  : undefined;
+                let overage: WarehouseLine['overage'];
+                if (parcel) {
+                  const confirmedExtra = parcelArrivalLine(
+                    doc,
+                    parcel,
+                    line.productId,
+                    received,
+                    old?.id,
+                    input.overageConfirmation as
+                      | { confirmed?: unknown; reason?: unknown }
+                      | undefined,
+                  );
+                  if (confirmedExtra)
+                    overage = { ...confirmedExtra, by: actor.id, at: now };
+                  if (!product)
+                    throw new WarehouseError(
+                      'Choose an expected product.',
+                      400,
+                    );
+                  const acceptedElsewhere = doc.receipts
+                    .filter((r) => r.id !== old?.id)
+                    .flatMap((r) => r.lines)
+                    .filter((l) => l.productId === product.id)
+                    .reduce(
+                      (sum, l) => sum + decimalUnits(l.accepted),
+                      BigInt(0),
+                    );
+                  const confirmedExtras = doc.receipts
+                    .filter((r) => r.id !== old?.id)
+                    .flatMap((r) => r.lines)
+                    .filter((l) => l.productId === product.id)
+                    .reduce(
+                      (sum, l) =>
+                        sum + decimalUnits(l.overage?.quantity || '0'),
+                      decimalUnits(overage?.quantity || '0'),
+                    );
+                  if (
+                    acceptedElsewhere + decimalUnits(accepted) >
+                    decimalUnits(product.quantity) + confirmedExtras
+                  )
+                    throw new WarehouseError(
+                      'Accepted quantities exceed the expected product total. Check previous arrivals before saving.',
+                    );
+                  if (previous && previous.productId !== line.productId)
+                    throw new WarehouseError(
+                      'Remove the previous row before selecting a different product.',
+                    );
+                }
                 return {
-                  id: old?.lines[index]?.id || randomUUID(),
-                  productId: old?.lines[index]?.productId || randomUUID(),
-                  name: text(line.name, 'the product name', 240),
+                  ...(overage ? { overage } : {}),
+                  id: previous?.id || randomUUID(),
+                  productId: product?.id || previous?.productId || randomUUID(),
+                  name:
+                    product?.name || text(line.name, 'the product name', 240),
                   received,
                   accepted,
                   note: text(line.note || '', 'inspection notes', 2000, false),
@@ -414,10 +806,36 @@ export function warehouseStore(db: PrismaClient) {
               published: false,
               review: { state: 'PENDING', revision: 0 },
             };
+            if (old) {
+              const removed = old.lines.filter(
+                (line) => !receipt.lines.some((l) => l.id === line.id),
+              );
+              if (
+                doc.dispatches.some(
+                  (d) =>
+                    d.state !== 'CANCELLED' &&
+                    d.allocations.some(
+                      (a) =>
+                        a.receiptId === old.id &&
+                        removed.some((line) => line.id === a.lineId),
+                    ),
+                )
+              )
+                throw new WarehouseError(
+                  'This product is included in a shipment. Update or cancel that shipment before removing it.',
+                );
+            }
             resetReceiptReview(receipt);
             if (old) doc.receipts[doc.receipts.indexOf(old)] = receipt;
             else doc.receipts.push(receipt);
-            summary = 'Warehouse receipt recorded.';
+            savedReceiptId = receipt.id;
+            summary = old
+              ? 'Warehouse receipt checks updated.'
+              : `${receipt.lines[0].received} × ${receipt.lines[0].name} received in China${receipt.lines[0].overage ? `, including ${receipt.lines[0].overage.quantity} confirmed extra units` : ''}. Inspection is under way.`;
+            if (!old) {
+              visible = true;
+              notifyCustomer = true;
+            }
           } else if (action === 'publish_receipt') {
             staff(actor, 'WAREHOUSE');
             const receipt = findReceipt(doc, input.receiptId);
@@ -435,7 +853,9 @@ export function warehouseStore(db: PrismaClient) {
             visible = true;
             notifyCustomer = true;
             summary =
-              'New goods received in China. Please review the inspection photos and confirm or flag a problem.';
+              receipt.lines.length === 1
+                ? `${receipt.lines[0].name}: inspection photos are ready. Please confirm this product or flag a problem.`
+                : 'New goods received in China. Please review the inspection photos and confirm or flag a problem.';
           } else if (
             ['confirm_receipt', 'flag_receipt', 'override_receipt'].includes(
               action,
@@ -490,6 +910,31 @@ export function warehouseStore(db: PrismaClient) {
               notifyStaff = true;
             }
             visible = true;
+          } else if (action === 'report_parcel_issue') {
+            staff(actor, 'WAREHOUSE');
+            if (doc.requests.filter((r) => !r.resolvedAt).length >= 5)
+              throw new WarehouseError(
+                'The existing parcel issues need review before adding another.',
+              );
+            doc.requests.push({
+              id: randomUUID(),
+              kind: 'PARCEL_ISSUE',
+              tracking: text(
+                input.tracking || '',
+                'the number on the parcel',
+                160,
+                false,
+              ),
+              by: actor.id,
+              at: now,
+              text: text(input.note, 'the parcel discrepancy'),
+            });
+            delete doc.completedReceiptCheck;
+            summary =
+              'The warehouse reported a parcel discrepancy for reviewer attention.';
+            visible = true;
+            notifyCustomer = true;
+            notifyStaff = true;
           } else if (action === 'request_change') {
             customer(actor);
             if (doc.completedReceiptCheck && !hasUndispatchedGoods(doc))
@@ -519,13 +964,25 @@ export function warehouseStore(db: PrismaClient) {
             text(input.note, 'the agreed resolution');
             request.resolvedAt = now;
             request.resolvedBy = actor.id;
+            request.resolutionNote = text(
+              input.note,
+              'the agreed resolution',
+              400,
+            );
             summary =
-              'Shipping change request resolved: ' +
+              (request.kind === 'PARCEL_ISSUE'
+                ? 'Parcel issue resolved: '
+                : 'Shipping change request resolved: ') +
               text(input.note, 'the agreed resolution', 400);
             visible = true;
             notifyCustomer = true;
           } else if (action === 'confirm_all_received') {
             staff(actor, 'WAREHOUSE');
+            assertExpectedGoodsReceived(doc);
+            if (doc.requests.some((r) => !r.resolvedAt))
+              throw new WarehouseError(
+                'Resolve the open parcel issues and shipping requests first.',
+              );
             if (
               !doc.receipts.length ||
               doc.receipts.some((r) => !receiptApproved(r))
@@ -557,8 +1014,18 @@ export function warehouseStore(db: PrismaClient) {
               'The warehouse confirmed all expected goods have arrived and receipt checks are complete.';
             visible = true;
             notifyCustomer = true;
-          } else if (action === 'save_dispatch') {
+          } else if (
+            action === 'save_dispatch' ||
+            action === 'issue_dispatch'
+          ) {
             staff(actor);
+            if (action === 'issue_dispatch') {
+              staff(actor, 'WAREHOUSE');
+              if (row.originKind !== 'SHIPPING_ONLY')
+                throw new WarehouseError(
+                  'Procurement orders retain their prepaid shipping reconciliation.',
+                );
+            }
             if (
               row.originKind === 'PROCUREMENT' &&
               !['approved', 'warehouse-balance-due'].includes(row.originStatus)
@@ -566,13 +1033,15 @@ export function warehouseStore(db: PrismaClient) {
               throw new WarehouseError(
                 'This order is already in another fulfilment or payment stage. Resolve that stage with the reviewer before preparing a warehouse dispatch.',
               );
-            const raw = input.dispatch as WarehouseDispatch;
-            if (!raw) throw new WarehouseError('Enter dispatch details.', 400);
             const old = input.dispatchId
               ? findDispatch(doc, input.dispatchId)
               : null;
-            if (old && ['DISPATCHED', 'CANCELLED'].includes(old.state))
-              throw new WarehouseError('This dispatch is locked.');
+            const raw = (input.dispatch || old) as WarehouseDispatch;
+            if (!raw) throw new WarehouseError('Enter dispatch details.', 400);
+            if (old && old.state !== 'DRAFT')
+              throw new WarehouseError(
+                'This dispatch is locked. Use the recorded shipping-change process to replace a quoted plan.',
+              );
             if (old?.quote?.invoiceId)
               throw new WarehouseError(
                 'This dispatch has an invoice. Reconcile or cancel it with a reviewer before replacing the quote.',
@@ -619,6 +1088,24 @@ export function warehouseStore(db: PrismaClient) {
               dispatchedBy: null,
               note: text(raw.note || '', 'a dispatch note', 2000, false),
             };
+            if (raw.arrangement !== undefined) {
+              if (
+                !['REQUESTED', 'SPLIT', 'EXTERNAL'].includes(raw.arrangement) ||
+                (raw.arrangement === 'EXTERNAL') !==
+                  (dispatch.method === 'EXTERNAL')
+              )
+                throw new WarehouseError(
+                  'Choose how Sure Imports will ship these goods, or explicitly select another agent in China.',
+                  400,
+                );
+              dispatch.arrangement = raw.arrangement;
+              if (raw.arrangement !== 'REQUESTED')
+                dispatch.arrangementNote = text(
+                  raw.arrangementNote,
+                  'the customer’s requested shipping change or agreement',
+                  2000,
+                );
+            }
             if (raw.proposedCharges !== undefined) {
               if (!Array.isArray(raw.proposedCharges))
                 throw new WarehouseError(
@@ -633,6 +1120,16 @@ export function warehouseStore(db: PrismaClient) {
                 dispatch.proposedCharges = structuredClone(raw.proposedCharges);
               }
             }
+            if (dispatch.method === 'EXTERNAL') {
+              dispatch.forwardingRmb =
+                raw.forwardingRmb == null || raw.forwardingRmb === ''
+                  ? null
+                  : String(raw.forwardingRmb).trim();
+              if (dispatch.forwardingRmb !== null) {
+                staff(actor, 'WAREHOUSE');
+                decimalUnits(dispatch.forwardingRmb, 4);
+              }
+            }
             decimalUnits(dispatch.measurement, 6, false);
             checkAllocations(doc, dispatch);
             if (dispatch.planId) {
@@ -645,6 +1142,15 @@ export function warehouseStore(db: PrismaClient) {
               )
                 throw new WarehouseError(
                   'Choose a configured plan for this shipping method.',
+                );
+              if (
+                dispatch.arrangement === 'REQUESTED' &&
+                (!row.requestedPlanId ||
+                  (dispatch.planId !== row.requestedPlanId &&
+                    plan.name !== row.requestedPlanId))
+              )
+                throw new WarehouseError(
+                  'This differs from the order’s original shipping method. Record the customer’s agreed change instead.',
                 );
               const [country] = await tx.$queryRaw<
                 Array<{ countryName: string }>
@@ -678,6 +1184,40 @@ export function warehouseStore(db: PrismaClient) {
               doc.dispatches.push(dispatch);
             }
             summary = 'Dispatch plan saved.';
+            if (action === 'issue_dispatch') {
+              checkAllocations(doc, dispatch, true);
+              await issueConfiguredShippingQuote(
+                tx,
+                dispatch,
+                actor,
+                row.revision + 1,
+                now,
+              );
+              summary =
+                'Your shipping charges are ready. Review and approve the shipment in your dashboard.';
+              visible = true;
+              notifyCustomer = true;
+            }
+          } else if (action === 'set_forwarding_cost') {
+            staff(actor, 'WAREHOUSE');
+            const dispatch = findDispatch(doc, input.dispatchId);
+            if (
+              dispatch.method !== 'EXTERNAL' ||
+              dispatch.state !== 'DRAFT' ||
+              dispatch.quote
+            )
+              throw new WarehouseError(
+                'Forwarding can only be updated on a draft nominated-shipper dispatch. Agreed quotes must follow the shipping-change process.',
+              );
+            const amount = text(
+              input.forwardingRmb,
+              'the actual forwarding cost in RMB',
+              30,
+            );
+            decimalUnits(amount, 4);
+            dispatch.forwardingRmb = amount;
+            summary =
+              'Actual forwarding cost recorded for this nominated-shipper dispatch.';
           } else if (action === 'quote_dispatch') {
             staff(actor, 'REVIEWER');
             const dispatch = findDispatch(doc, input.dispatchId);
@@ -692,7 +1232,20 @@ export function warehouseStore(db: PrismaClient) {
             >`SELECT CAST(exNairaToYuan AS CHAR) ngnPerRmb,CAST(exYuanToDollar AS CHAR) rmbPerUsd FROM exchange_rate WHERE id=1`;
             if (!fx)
               throw new WarehouseError('Set the system exchange rates first.');
-            const rawLines = input.lines as WarehouseCharge[];
+            let rawLines = input.lines as WarehouseCharge[];
+            if (dispatch.method === 'EXTERNAL') {
+              const fees = await readWarehouseFees(tx);
+              if (input.feeSettingsRevision !== fees.revision)
+                throw new WarehouseError(
+                  'Outside-shipper settings changed. Refresh the quote before continuing.',
+                );
+              if (!Array.isArray(rawLines))
+                throw new WarehouseError('Check the additional charges.', 400);
+              rawLines = [
+                ...feeLines(fees, dispatch.forwardingRmb),
+                ...rawLines,
+              ];
+            }
             const amounts = quoteAmounts(rawLines, fx);
             const lines = rawLines.map((line) => ({
               label: text(line.label, 'a charge description', 240),
@@ -800,8 +1353,36 @@ export function warehouseStore(db: PrismaClient) {
           } else if (action === 'dispatch') {
             staff(actor, 'WAREHOUSE');
             const dispatch = findDispatch(doc, input.dispatchId);
+            if (
+              row.originKind === 'SHIPPING_ONLY' &&
+              doc.expectedProducts?.length
+            ) {
+              assertExpectedGoodsReceived(doc);
+              if (
+                !doc.receipts.length ||
+                doc.receipts.some((receipt) => !receiptApproved(receipt))
+              )
+                throw new WarehouseError(
+                  'Every arrival needs completed customer review before dispatch.',
+                );
+              if (doc.requests.some((request) => !request.resolvedAt))
+                throw new WarehouseError(
+                  'Resolve the open parcel issues and shipping requests before dispatch.',
+                );
+              // Recording dispatch is the warehouse manager's final confirmation.
+              // Verify the actual records under the workspace lock instead of
+              // requiring a second, separately saved confirmation flag.
+              doc.completedReceiptCheck = {
+                by: actor.id,
+                at: now,
+                note: 'All expected goods received, inspection passed and customer reviews complete; verified when the warehouse manager recorded dispatch.',
+                receiptVersions: Object.fromEntries(
+                  doc.receipts.map((receipt) => [receipt.id, receipt.revision]),
+                ),
+              };
+            }
             dispatch.tracking = text(
-              input.tracking,
+              dispatch.method === 'EXTERNAL' ? input.tracking : row.originId,
               'tracking or a handover reference',
               240,
             );
@@ -1088,7 +1669,10 @@ export function warehouseStore(db: PrismaClient) {
             notifyCustomer,
             notifyStaff,
           );
-          return { revision };
+          return {
+            revision,
+            ...(savedReceiptId ? { receiptId: savedReceiptId } : {}),
+          };
         },
         { timeout: 20000 },
       );

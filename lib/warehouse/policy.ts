@@ -1,3 +1,4 @@
+import type { ExpectedProduct, SupplierParcel } from './parcels';
 /** Shared warehouse policy: both apps use the same quantities, review and release rules. */
 export type WarehouseKind = 'PROCUREMENT' | 'SHIPPING_ONLY';
 export type WarehouseActor = {
@@ -8,6 +9,7 @@ export type WarehouseActor = {
   scopes?: WarehouseKind[];
 };
 export type WarehouseLine = {
+  overage?: { quantity: string; reason: string; by: string; at: string };
   id: string;
   productId: string;
   name: string;
@@ -24,7 +26,10 @@ export type ReceiptReview = {
   agreement?: string;
 };
 export type WarehouseReceipt = {
+  inspectionScope?: 'PRODUCT';
   id: string;
+  createKey?: string;
+  createFingerprint?: string;
   supplier: string;
   tracking: string;
   receivedAt: string;
@@ -44,7 +49,6 @@ export type FeeSettings = {
   revision: number;
   consolidationRmb: string | null;
   checkingRmb: string | null;
-  forwardingRmb: string | null;
 };
 export type WarehouseCharge = {
   label: string;
@@ -79,6 +83,9 @@ export type WarehouseDispatch = {
   releaseMethod?: 'PICKUP' | 'WAYBILL';
   releaseReference?: string;
   proposedCharges?: WarehouseCharge[];
+  forwardingRmb?: string | null;
+  arrangement?: 'REQUESTED' | 'SPLIT' | 'EXTERNAL';
+  arrangementNote?: string;
   allocations: Allocation[];
   measurement: string;
   unit: 'KG' | 'CBM';
@@ -99,6 +106,9 @@ export type WarehouseDispatch = {
 };
 export type WarehouseDocument = {
   version: 1;
+  publicRequestFingerprint?: string;
+  expectedProducts?: ExpectedProduct[];
+  supplierParcels?: SupplierParcel[];
   intake?: {
     preference: 'MIXED' | 'EXTERNAL';
     note: string;
@@ -113,6 +123,9 @@ export type WarehouseDocument = {
     receiptVersions: Record<string, number>;
   };
   requests: Array<{
+    kind?: 'PARCEL_ISSUE';
+    tracking?: string;
+    resolutionNote?: string;
     id: string;
     by: string;
     at: string;
@@ -296,15 +309,16 @@ export function assertDispatchReady(
       'The linked invoice must be settled before dispatch.',
     );
 }
-export function feeLines(settings: FeeSettings, forwardingRmb?: string) {
-  if (
-    settings.consolidationRmb === null ||
-    settings.checkingRmb === null ||
-    (forwardingRmb === undefined && settings.forwardingRmb === null)
-  )
+export function feeLines(settings: FeeSettings, forwardingRmb?: string | null) {
+  if (settings.consolidationRmb === null || settings.checkingRmb === null)
     throw new WarehouseError(
       'Outside-shipper fees are not configured. Ask a reviewer to prepare an itemised quote.',
     );
+  if (forwardingRmb === undefined || forwardingRmb === null)
+    throw new WarehouseError(
+      'The warehouse manager must record the actual forwarding cost for this dispatch first.',
+    );
+  decimalUnits(forwardingRmb, 4);
   return [
     {
       label: 'Consolidation for nominated shipper',
@@ -319,7 +333,7 @@ export function feeLines(settings: FeeSettings, forwardingRmb?: string) {
     {
       label: 'Forwarding to nominated shipper',
       quantity: '1',
-      unitRmb: forwardingRmb ?? settings.forwardingRmb!,
+      unitRmb: forwardingRmb,
     },
   ];
 }

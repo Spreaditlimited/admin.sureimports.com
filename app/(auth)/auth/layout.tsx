@@ -1,3 +1,4 @@
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/session-cookie';
 
 // import { useAuth } from "@/lib/AuthContext"
 // import React from 'react';
@@ -20,7 +21,7 @@ export default async function AuthLayout({
   children: React.ReactNode
 }) {
   const cookieStore = await cookies()
-  const token = cookieStore.get("token")?.value
+  const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value
 
   if (token) {
     try {

@@ -21,11 +21,12 @@ export async function dispatchWarehouseEmails(
       recipientId: string;
       recipientKind: string;
       summary: string;
+      action?: string;
       originId: string;
       originKind: string;
       pidUser: string;
     }>
-  >`SELECT n.id,n.workspaceId,n.recipientId,n.recipientKind,e.summary,w.originId,w.originKind,w.pidUser FROM warehouse_notifications n JOIN warehouse_events e ON e.id=n.eventId JOIN warehouse_workspaces w ON w.id=n.workspaceId WHERE n.status='PENDING' AND n.availableAt<=NOW(3) ORDER BY n.createdAt LIMIT 40`;
+  >`SELECT n.id,n.workspaceId,n.recipientId,n.recipientKind,e.summary,e.action,w.originId,w.originKind,w.pidUser FROM warehouse_notifications n JOIN warehouse_events e ON e.id=n.eventId JOIN warehouse_workspaces w ON w.id=n.workspaceId WHERE n.status='PENDING' AND n.availableAt<=NOW(3) ORDER BY (e.action='account_setup') DESC,n.createdAt LIMIT 40`;
   let sent = 0;
   for (const job of jobs) {
     const claim =
@@ -54,22 +55,57 @@ export async function dispatchWarehouseEmails(
         await db.$executeRaw`UPDATE warehouse_notifications SET status='CANCELLED',claimedAt=NULL WHERE id=${job.id}`;
         continue;
       }
-      const link =
-        job.recipientKind === 'CUSTOMER'
+      let setupCode: string | undefined;
+      if (job.action === 'account_setup') {
+        const [setup] = await db.$queryRaw<
+          Array<{
+            cidStatus: string | null;
+            loginKey: string | null;
+            loginStamp: string | null;
+          }>
+        >`SELECT cidStatus,loginKey,loginStamp FROM users WHERE pidUser=${job.recipientId} AND pidUser=${job.pidUser}`;
+        if (
+          job.recipientKind !== 'CUSTOMER' ||
+          !setup?.cidStatus ||
+          !setup.loginKey?.startsWith('shipping_only:') ||
+          !setup.loginStamp ||
+          !Number.isFinite(new Date(setup.loginStamp).getTime()) ||
+          new Date(setup.loginStamp).getTime() <= Date.now()
+        ) {
+          await db.$executeRaw`UPDATE warehouse_notifications SET status='CANCELLED',claimedAt=NULL WHERE id=${job.id}`;
+          continue;
+        }
+        setupCode = setup.cidStatus;
+      }
+      const link = setupCode
+        ? `https://www.sureimports.com/auth/password-reset-link?pidUser=${encodeURIComponent(job.pidUser)}&resetCode=${encodeURIComponent(setupCode)}`
+        : job.recipientKind === 'CUSTOMER'
           ? `https://www.sureimports.com/dashboard/warehouse/${encodeURIComponent(job.workspaceId)}`
           : `https://admin.sureimports.com/dashboard/warehouse?record=${encodeURIComponent(job.workspaceId)}`;
-      const subject = `Warehouse update · ${job.originId}`;
+      const subject = setupCode
+        ? 'Set up your Sure Imports account'
+        : `Warehouse update · ${job.originId}`;
       const result = await send({
         from: `"Sure Imports" <${process.env.SMTP_EMAIL}>`,
         to: recipient.email,
         subject,
-        text: `Hello ${recipient.name || 'there'},\n\n${job.summary}\n\nOrder: ${job.originId}\nView and respond: ${link}\n\nYour warehouse updates and responses are recorded in your Sure Imports account.`,
+        text: setupCode
+          ? `Your Sure Imports account and shipping request are ready. Choose a password within 48 hours: ${link}\n\nSure Imports tracking number: ${job.originId}. You can continue managing your shipment from your current session.`
+          : `Hello ${recipient.name || 'there'},\n\n${job.summary}\n\nOrder: ${job.originId}\nView and respond: ${link}\n\nYour warehouse updates and responses are recorded in your Sure Imports account.`,
         html: mailTemplate({
           zTitle: subject,
-          zBodyTitle: 'Your China warehouse update',
-          zBody1: `<p>Hello ${esc(recipient.name || 'there')},</p><p>${esc(job.summary)}</p>`,
-          zBody2: `<p>Reference: <strong>${esc(job.originId)}</strong></p><p>Open your record to see the received goods, inspection photos, shipping plans and any action needed. Updates and responses are kept in your account.</p>`,
-          zButtonTitle: 'View warehouse update',
+          zBodyTitle: setupCode
+            ? 'Your Sure Imports account is ready'
+            : 'Your China warehouse update',
+          zBody1: setupCode
+            ? `<p>Hello ${esc(recipient.name || 'there')},</p><p>We created your Sure Imports account for your Ship With Us request. Your shipment is saved and you can manage supplier parcels, warehouse photos and shipping updates in your dashboard.</p><p>Choose a secure password within 48 hours so you can sign in again whenever you need to.</p>`
+            : `<p>Hello ${esc(recipient.name || 'there')},</p><p>${esc(job.summary)}</p>`,
+          zBody2: setupCode
+            ? `<p>Your Sure Imports tracking number: <strong>${esc(job.originId)}</strong>.</p><p>Use it at sureimports.com/track under International for China-to-Nigeria shipment progress. Supplier tracking numbers are recorded separately for parcels sent to our China warehouse.</p>`
+            : `<p>Reference: <strong>${esc(job.originId)}</strong></p><p>Open your record to see the received goods, inspection photos, shipping plans and any action needed. Updates and responses are kept in your account.</p>`,
+          zButtonTitle: setupCode
+            ? 'Choose my password'
+            : 'View warehouse update',
           zButtonLink: link,
           zFooter: 'An operational update for your Sure Imports order.',
         }),

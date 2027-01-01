@@ -1,4 +1,5 @@
 'use server';
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/session-cookie';
 import { runAdminAction } from '@/lib/activity/action';
 
 
@@ -18,7 +19,7 @@ const STATUS_SET = new Set<string>(CORPORATE_GIFT_STATUSES);
 
 async function getCurrentAdmin() {
   const cookieStore = await cookies();
-  const token = cookieStore.get('token')?.value;
+  const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
   if (!token) return null;
 
   const payload = verifyToken(token) as { pidUser?: string } | null;

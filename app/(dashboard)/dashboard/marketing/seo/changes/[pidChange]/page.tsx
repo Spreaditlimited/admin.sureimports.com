@@ -1,3 +1,4 @@
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/session-cookie';
 
 import { runAdminAction } from '@/lib/activity/action';
 import { revalidatePath } from "next/cache"
@@ -33,7 +34,7 @@ import RewriteProgress from "../../components/RewriteProgress"
 
 async function requireSuperAdminPageAccess() {
   const cookieStore = await cookies()
-  const token = cookieStore.get("token")?.value
+  const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value
   if (!token) redirect("/auth/login")
 
   const payload = verifyToken(token) as { pidUser?: string } | null

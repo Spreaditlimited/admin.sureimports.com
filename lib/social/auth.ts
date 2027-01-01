@@ -1,3 +1,4 @@
+import { ADMIN_SESSION_COOKIE } from '@/lib/auth/session-cookie';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
@@ -9,7 +10,7 @@ import { SOCIAL_SERVICE_KEY } from '@/lib/social/config';
 export type SocialAdmin = { pidUser: string; userEmail: string; userStatus: string | null };
 
 export async function getSocialAdmin(action: 'view' | 'edit'): Promise<SocialAdmin | null> {
-  const token = (await cookies()).get('token')?.value;
+  const token = (await cookies()).get(ADMIN_SESSION_COOKIE)?.value;
   if (!token) return null;
   const payload = verifyToken(token) as { pidUser?: string } | null;
   if (!payload?.pidUser) return null;
