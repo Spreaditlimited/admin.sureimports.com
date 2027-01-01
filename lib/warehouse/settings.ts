@@ -35,12 +35,12 @@ export async function saveWarehouseFees(
   return db.$transaction(async (tx) => {
     const [old] = await tx.$queryRaw<
       FeeSettings[]
-    >`SELECT * FROM warehouse_fee_settings WHERE id=1 FOR UPDATE`;
+    >`SELECT revision,CAST(consolidationRmb AS CHAR) consolidationRmb,CAST(checkingRmb AS CHAR) checkingRmb,CAST(forwardingRmb AS CHAR) forwardingRmb FROM warehouse_fee_settings WHERE id=1 FOR UPDATE`;
     if (!old || Number(old.revision) !== input.revision)
       throw new WarehouseError('Settings changed. Refresh and try again.');
     await tx.$executeRaw`UPDATE warehouse_fee_settings SET consolidationRmb=${input.consolidationRmb},checkingRmb=${input.checkingRmb},forwardingRmb=${input.forwardingRmb},revision=revision+1,updatedBy=${actor.id},updatedAt=NOW(3) WHERE id=1`;
     // Dedicated event, retained independently of operational order records.
-    await tx.$executeRaw`INSERT INTO warehouse_events(id,workspaceId,revision,actorId,actorKind,action,summary,payload,customerVisible) VALUES(${randomUUID()},'SETTINGS',${Number(old.revision) + 1},${actor.id},'REVIEWER','fee_settings','RMB warehouse fee settings changed.',${JSON.stringify({ before: old, after: input })},0)`;
+    await tx.$executeRaw`INSERT INTO warehouse_events(id,workspaceId,revision,actorId,actorKind,action,summary,payload,customerVisible) VALUES(${randomUUID()},'SETTINGS',${Number(old.revision) + 1},${actor.id},'REVIEWER','fee_settings','RMB warehouse fee settings changed.',${JSON.stringify({ before: { ...old, revision: Number(old.revision) }, after: input })},0)`;
     return { revision: Number(old.revision) + 1 };
   });
 }
