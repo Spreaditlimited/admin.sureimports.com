@@ -1,4 +1,8 @@
-import {dispatchWarehouseEmails} from "@/lib/warehouse/notifications";
+import {
+  receiptApproved,
+  type WarehouseDocument,
+} from "@/lib/warehouse/policy";
+import { dispatchWarehouseEmails } from "@/lib/warehouse/notifications";
 import { after } from "next/server";
 import { dispatchOperationsEmails } from "@/lib/procurement/operations-email";
 import { NextRequest, NextResponse } from "next/server";
@@ -21,6 +25,7 @@ import {
   type OperationsDoc,
 } from "@/lib/procurement/operations-policy";
 import { buyerText } from "@/lib/procurement/buyer-policy";
+import { validPublicFormOrigin } from "@/lib/security/publicFormOrigin";
 type Context = { params: Promise<{ pidOrder: string }> };
 export async function GET(_request: NextRequest, ctx: Context) {
   const access = await requireOperationsAccess();
@@ -38,7 +43,8 @@ export async function GET(_request: NextRequest, ctx: Context) {
         }>
       >`SELECT p.buyerId,p.state,p.orderNumber,p.claimedAt,o.status FROM procurement_purchasing p JOIN orders o ON o.pidOrder=p.pidOrder WHERE p.pidOrder=${pidOrder} FOR UPDATE`;
       if (
-        !p || p.state === "LEGACY_REVIEW" ||
+        !p ||
+        p.state === "LEGACY_REVIEW" ||
         (!access.actor.reviewer &&
           !access.actor.warehouse &&
           access.role !== "funding" &&
@@ -58,7 +64,30 @@ export async function GET(_request: NextRequest, ctx: Context) {
       const [rate] = await tx.$queryRaw<
         Array<{ rate: string | null }>
       >`SELECT CAST(exYuanToDollar AS CHAR) rate FROM exchange_rate WHERE id=1`;
-      return { p, record, net: funding.net, rate: rate?.rate || null };
+      const [workspace] = await tx.$queryRaw<
+        { id: string; data: string }[]
+      >`SELECT id,data FROM warehouse_workspaces WHERE originKind='PROCUREMENT' AND originId=${pidOrder}`;
+      const warehouse = workspace
+        ? ((typeof workspace.data === "string"
+            ? JSON.parse(workspace.data)
+            : workspace.data) as WarehouseDocument)
+        : null;
+      return {
+        p,
+        record,
+        net: funding.net,
+        rate: rate?.rate || null,
+        receiptReview: {
+          workspaceId: workspace?.id || null,
+          complete:
+            !!warehouse?.receipts.length &&
+            warehouse.receipts.every((r) => receiptApproved(r)) &&
+            !warehouse.requests.some((r) => !r.resolvedAt),
+          separatePlans: !!warehouse?.dispatches.some(
+            (d) => d.state !== "CANCELLED",
+          ),
+        },
+      };
     });
     const doc = record.record.data,
       budget = budgetFor(doc);
@@ -149,6 +178,7 @@ export async function GET(_request: NextRequest, ctx: Context) {
           payments,
         },
         currentCnyPerUsd: finance ? record.rate : null,
+        receiptReview: record.receiptReview,
         receipts: receiptTotals(doc).map((r) =>
           Object.fromEntries(
             Object.entries(r).map(([k, v]) => [
@@ -195,7 +225,8 @@ async function activityPOST(request: NextRequest, ctx: Context) {
   const access = await requireOperationsAccess("edit");
   if (!access.ok) return access.response;
   if (
-    request.headers.get("origin") !== new URL(request.url).origin ||
+    !request.headers.get("origin") ||
+    !validPublicFormOrigin(request) ||
     request.headers.get("sec-fetch-site") === "cross-site"
   )
     return NextResponse.json(
@@ -222,10 +253,17 @@ async function activityPOST(request: NextRequest, ctx: Context) {
       body,
     );
     describeActivity({ pidOrder, action: body.action, ...result });
-    after(async()=>{await Promise.allSettled([dispatchOperationsEmails(pidOrder),dispatchWarehouseEmails(prisma)]);});
+    after(async () => {
+      await Promise.allSettled([
+        dispatchOperationsEmails(pidOrder),
+        dispatchWarehouseEmails(prisma),
+      ]);
+    });
     return NextResponse.json({
       message: result.orderReleased
-        ? "All goods verified. The buyer’s slot has been released."
+        ? result.shippingMode === "STANDARD"
+          ? "All goods verified. Order moved to Pay for Shipping and the buyer’s slot has been released."
+          : "All goods verified. Continue the separate shipping plans in Warehouse. The buyer’s slot has been released."
         : "Order operations updated.",
       ...result,
     });

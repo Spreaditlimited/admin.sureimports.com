@@ -98,6 +98,13 @@ async function cleanup() {
     await db.$executeRawUnsafe(
       `DELETE FROM ${table} WHERE pidOrder LIKE 'QA_OPS_%'`,
     );
+  const warehouseRows =
+    await db.$queryRaw`SELECT id FROM warehouse_workspaces WHERE originKind='PROCUREMENT' AND originId LIKE 'QA_OPS_%'`;
+  for (const row of warehouseRows) {
+    await db.$executeRaw`DELETE FROM warehouse_notifications WHERE workspaceId=${row.id}`;
+    await db.$executeRaw`DELETE FROM warehouse_events WHERE workspaceId=${row.id}`;
+    await db.$executeRaw`DELETE FROM warehouse_workspaces WHERE id=${row.id}`;
+  }
   await db.messages.deleteMany({ where: { pidOrder: { startsWith: prefix } } });
   await db.products.deleteMany({ where: { pidOrder: { startsWith: prefix } } });
   await db.orders.deleteMany({ where: { pidOrder: { startsWith: prefix } } });
@@ -295,7 +302,6 @@ let originalRate;
     p2 = order + "_P2";
   await act("buyer", "add_shipment", {
     shipment: {
-      supplier: "Supplier 1",
       courier: "SF",
       tracking: "SF_001",
       items: [
@@ -306,13 +312,15 @@ let originalRate;
   });
   await act("buyer", "add_shipment", {
     shipment: {
-      supplier: "Supplier 2",
       courier: "YTO",
       tracking: "YTO_002",
       items: [{ productId: p2, quantity: "1" }],
     },
   });
   r = await record();
+  assert.equal(r.data.shipments.length, 2);
+  assert.equal(r.data.shipments[0].supplier, "Supplier parcel");
+  assert.equal(r.data.shipments[0].dispatchedAt, "");
   const s1 = r.data.shipments[0].id,
     s2 = r.data.shipments[1].id;
   await assert.rejects(
@@ -337,6 +345,13 @@ let originalRate;
       weightKg: "2.5",
       cbm: "0.02",
       note: "Packed and weighed in China.",
+      extraCharges: [
+        {
+          id: "CRATE",
+          reason: "Protective crate requested by customer",
+          amountRmb: "20.00",
+        },
+      ],
     },
   });
   await assert.rejects(
@@ -374,6 +389,97 @@ let originalRate;
     productId: p1,
     note: "Correct black replacement received and checked against model A.",
   });
+  await assert.rejects(
+    () => act("warehouse", "verify_warehouse", { confirmed: true }),
+    /customer receipt review/,
+  );
+  const [workspace] =
+    await db.$queryRaw`SELECT id,data FROM warehouse_workspaces WHERE originKind='PROCUREMENT' AND originId=${order}`;
+  const warehouse = JSON.parse(workspace.data);
+  for (const receipt of warehouse.receipts) {
+    receipt.published = true;
+    receipt.review = {
+      state: "CONFIRMED",
+      revision: receipt.revision,
+      by: customer,
+      at: new Date().toISOString(),
+    };
+  }
+  await db.$executeRaw`UPDATE warehouse_workspaces SET data=${JSON.stringify(warehouse)} WHERE id=${workspace.id}`;
+  // Exercise alternative shipping modes in real transactions, then roll each back.
+  // The normal KG case below commits, so fixture and transaction behaviour are both covered.
+  for (const variant of ["CBM", "DEVICE", "SPLIT"]) {
+    const rollback = new Error("INTENTIONAL_VARIANT_ROLLBACK");
+    await assert.rejects(
+      db.$transaction(
+        async (tx) => {
+          const fork = structuredClone((await record()).data);
+          fork.measurements.extraCharges = [];
+          if (variant === "CBM") {
+            fork.billableUnit = "CBM";
+            fork.measurements.billable = "0.02";
+          }
+          if (variant === "DEVICE") {
+            fork.deviceOnly = true;
+            fork.mixedDevices = false;
+            fork.measurements.billable = "0";
+          }
+          await tx.$executeRaw`UPDATE procurement_operations SET data=${JSON.stringify(fork)} WHERE pidOrder=${order}`;
+          if (variant === "SPLIT") {
+            const split = structuredClone(warehouse);
+            split.dispatches = [
+              {
+                id: "QA_SPLIT_AIR",
+                state: "DRAFT",
+                method: "AIR",
+                allocations: [],
+              },
+              {
+                id: "QA_SPLIT_SEA",
+                state: "DRAFT",
+                method: "SEA",
+                allocations: [],
+              },
+            ];
+            await tx.$executeRaw`UPDATE warehouse_workspaces SET data=${JSON.stringify(split)} WHERE id=${workspace.id}`;
+          }
+          const current = await record();
+          const result = await operationsStore({
+            $transaction: (fn) => fn(tx),
+          }).act(order, actor("warehouse"), {
+            action: "verify_warehouse",
+            revision: current.revision,
+            confirmed: true,
+          });
+          const [advanced] =
+            await tx.$queryRaw`SELECT status,orderWeight FROM orders WHERE pidOrder=${order}`;
+          assert.equal(
+            result.shippingMode,
+            variant === "SPLIT" ? "WAREHOUSE" : "STANDARD",
+          );
+          assert.equal(
+            advanced.status,
+            variant === "SPLIT" ? "approved" : "pay-for-shipping",
+          );
+          if (variant !== "SPLIT")
+            assert.equal(
+              advanced.orderWeight,
+              variant === "CBM" ? "0.02" : "0",
+            );
+          throw rollback;
+        },
+        { timeout: 20000 },
+      ),
+      (error) => error === rollback,
+    );
+    assert.equal(
+      (await db.orders.findUnique({ where: { pidOrder: order } })).status,
+      "approved",
+    );
+  }
+  console.log(
+    "PASS: CBM and fixed-device actuals auto-advance correctly; separate air/sea plans avoid a duplicate single-route bill.",
+  );
   const beforeSlots =
     await db.$queryRaw`SELECT COUNT(*) n FROM procurement_purchasing WHERE buyerId=${ids.buyer} AND state='ACTIVE'`;
   await act("warehouse", "verify_warehouse", {
@@ -383,6 +489,17 @@ let originalRate;
   const [verified] =
     await db.$queryRaw`SELECT state,buyerId FROM procurement_purchasing WHERE pidOrder=${order}`;
   assert.equal(verified.state, "HANDOVER");
+  const readyOrder = await db.orders.findUnique({ where: { pidOrder: order } });
+  assert.equal(readyOrder.status, "pay-for-shipping");
+  assert.equal(readyOrder.additionalCost, "20.00");
+  assert.match(readyOrder.additionalCostDescription, /Protective crate/);
+  const [notice] =
+    await db.$queryRaw`SELECT COUNT(*) n FROM warehouse_notifications n JOIN warehouse_events e ON e.id=n.eventId WHERE e.workspaceId=${workspace.id} AND e.action='procurement_shipping_ready' AND n.recipientKind='CUSTOMER'`;
+  assert.equal(Number(notice.n), 1);
+  await assert.rejects(
+    () => act("warehouse", "verify_warehouse", { confirmed: true }),
+    /locked/,
+  );
   assert.equal(verified.buyerId, ids.buyer);
   const afterSlots =
     await db.$queryRaw`SELECT COUNT(*) n FROM procurement_purchasing WHERE buyerId=${ids.buyer} AND state='ACTIVE'`;
@@ -414,7 +531,8 @@ let originalRate;
   )(statusExports, (name) => {
     if (name === "next/server") return { ...nextServer, after: () => {} };
     if (name === "@/lib/prisma") return { prisma: db };
-    if (name === "@/lib/warehouse/legacy-gates") return load("lib/warehouse/legacy-gates.ts");
+    if (name === "@/lib/warehouse/legacy-gates")
+      return load("lib/warehouse/legacy-gates.ts");
     if (name === "@/lib/activity/route")
       return { withAdminActivity: (_path, handler) => handler };
     if (name === "@/app/api/_lib/adminAccess")
@@ -464,7 +582,11 @@ let originalRate;
       body: form,
     }),
   );
-  assert.equal(response.status, 200);
+  assert.equal(
+    response.status,
+    409,
+    "The old reviewer request is stale after automatic warehouse handover",
+  );
   const shipped = await db.orders.findUnique({
     where: { pidOrder: order },
     select: { status: true, orderWeight: true, shippingCost1: true },
@@ -473,7 +595,7 @@ let originalRate;
   assert.equal(shipped.orderWeight, "2.5");
   assert.equal(shipped.shippingCost1, "0.00");
   console.log(
-    "PASS SHIPPING: actual status handler ignores tampered browser actuals, accepts free domestic delivery and persists verified KG/RMB values. Outbound transports are stubbed.",
+    "PASS SHIPPING: warehouse sign-off automatically advances the order, records charges, queues one customer notice, releases capacity and rejects repeated or stale reviewer updates. Outbound transports are stubbed.",
   );
   assert.deepEqual(
     await db.orders.findUnique({

@@ -29,6 +29,8 @@ export async function GET(request: NextRequest) {
       directRmbToNgn: lifecycle.directRmbToNgn,
       productsTotalCount: lifecycle.productsCount,
       productsTotalWeight: lifecycle.totalMeasurement,
+      confirmedShippingCosts: lifecycle.confirmedShippingCosts,
+      actualAdditionalShippingCost: lifecycle.actualAdditionalShippingCostUsd,
       actualWeight: lifecycle.actualMeasurement,
       actualDomesticShippingCost: lifecycle.actualDomesticShippingCostUsd,
       actualInternationalShippingCost:

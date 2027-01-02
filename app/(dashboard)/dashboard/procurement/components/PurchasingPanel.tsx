@@ -1,7 +1,9 @@
 "use client";
+import { useWarehouseConfirmation } from "@/components/warehouse/useWarehouseConfirmation";
+import { procurementConfirmation } from "@/lib/procurement/confirmation";
 import OperationsPanel from "./OperationsPanel";
 import ClaimBadge from "./ClaimBadge";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import {
   PackageCheck,
   Send,
@@ -68,6 +70,8 @@ export default function PurchasingPanel({
   pidOrder: string;
   onChange?: () => void;
 }) {
+  const { confirm, confirmationDialog } = useWarehouseConfirmation();
+  const acting = useRef(false);
   const [data, setData] = useState<Detail | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
@@ -98,9 +102,22 @@ export default function PurchasingPanel({
     return () => window.clearInterval(id);
   }, [load]);
   async function act(action: string) {
-    if (!data) return;
-    setBusy(true);
+    if (!data || acting.current) return;
+    acting.current = true;
     try {
+      const details = [
+        { label: "Order", value: `#${data.purchasing.orderNumber}` },
+      ];
+      if (action === "assign")
+        details.push({
+          label: "Buyer",
+          value:
+            data.buyers.find((item) => item.pidUser === buyer)?.name ||
+            "No buyer selected",
+        });
+      if (note.trim()) details.push({ label: "Your update", value: note });
+      if (!(await confirm(procurementConfirmation(action, details)))) return;
+      setBusy(true);
       const r = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -123,6 +140,7 @@ export default function PurchasingPanel({
       );
       await load();
     } finally {
+      acting.current = false;
       setBusy(false);
     }
   }
@@ -151,6 +169,7 @@ export default function PurchasingPanel({
   if (p.state === "LEGACY_REVIEW") return null;
   return (
     <section data-si-card className="overflow-hidden">
+      {confirmationDialog}
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border p-5 sm:p-6">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-primary">
@@ -189,7 +208,8 @@ export default function PurchasingPanel({
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/50 p-4">
               <p className="max-w-md text-sm text-muted-foreground">
                 Check the products, then claim this order to start purchasing.
-                Current limit: {data.limit} active orders per buyer. The Super Admin can change it at any time.
+                Current limit: {data.limit} active orders per buyer. The Super
+                Admin can change it at any time.
               </p>
               <button
                 disabled={busy}
@@ -247,39 +267,57 @@ export default function PurchasingPanel({
               Buyer assignment
             </div>
             {["OPEN", "ACTIVE"].includes(p.state) &&
-              p.orderStatus === "approved" && (
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <label className="min-w-0 flex-1">
-                    <span className="mb-2 block text-xs text-muted-foreground">
-                      Assign or change buyer
-                    </span>
-                    <select
-                      value={buyer}
-                      disabled={!data.canChangeBuyer}
-                      onChange={(e) => setBuyer(e.target.value)}
-                      className="w-full rounded-lg border border-input bg-background px-3 py-3 text-sm"
+              p.orderStatus === "approved" &&
+              data.canChangeBuyer && (
+                <details
+                  open={!p.buyerId}
+                  className="rounded-lg border border-border p-3"
+                >
+                  <summary className="cursor-pointer text-sm font-medium text-primary">
+                    {p.buyerId ? "Change buyer" : "Assign a buyer"}
+                  </summary>
+                  <div className="mt-3 flex flex-col gap-3 sm:flex-row">
+                    <label className="min-w-0 flex-1">
+                      <span className="mb-2 block text-xs text-muted-foreground">
+                        Assign or change buyer
+                      </span>
+                      <select
+                        value={buyer}
+                        disabled={!data.canChangeBuyer}
+                        onChange={(e) => setBuyer(e.target.value)}
+                        className="w-full rounded-lg border border-input bg-background px-3 py-3 text-sm"
+                      >
+                        <option value="">Choose a buyer</option>
+                        {data.buyers.map((b) => (
+                          <option
+                            key={b.pidUser}
+                            value={b.pidUser}
+                            disabled={
+                              b.active >= data.limit && b.pidUser !== p.buyerId
+                            }
+                          >
+                            {b.name} · {b.active}/{data.limit} active
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button
+                      disabled={busy || !buyer || !data.canChangeBuyer}
+                      className={`${button} self-end`}
+                      onClick={() => void act("assign")}
                     >
-                      <option value="">Choose a buyer</option>
-                      {data.buyers.map((b) => (
-                        <option
-                          key={b.pidUser}
-                          value={b.pidUser}
-                          disabled={b.active >= data.limit && b.pidUser !== p.buyerId}
-                        >
-                          {b.name} · {b.active}/{data.limit} active
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <button
-                    disabled={busy || !buyer || !data.canChangeBuyer}
-                    className={`${button} self-end`}
-                    onClick={() => void act("assign")}
-                  >
-                    Assign buyer
-                  </button>
-                </div>
+                      {p.buyerId ? "Change buyer" : "Assign buyer"}
+                    </button>
+                  </div>
+                </details>
               )}
+            {p.buyerId && !data.canChangeBuyer && (
+              <p className="text-sm text-muted-foreground">
+                {p.buyerName || "The assigned buyer"} is handling this order.
+                Buyer assignment is locked while costs, funding or supplier
+                shipments are in progress.
+              </p>
+            )}
             <p className="text-xs leading-5 text-muted-foreground">
               Holds retain a buyer’s slot. Only warehouse verification of all
               ordered goods releases it. Payment and shipping approvals remain
@@ -331,14 +369,7 @@ export default function PurchasingPanel({
                       type="button"
                       disabled={busy || !note.trim() || !data.canChangeBuyer}
                       className={button}
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            "Release this claim? Your update will be saved as the reason.",
-                          )
-                        )
-                          void act("release");
-                      }}
+                      onClick={() => void act("release")}
                     >
                       Release claim
                     </button>

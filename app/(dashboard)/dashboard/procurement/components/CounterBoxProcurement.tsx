@@ -39,6 +39,10 @@ const CounterBoxProcurement = () => {
       }
     };
     fetchRecord();
+    // Approval returns reviewers to the same Pending URL, so its counts need one explicit refresh.
+    const refreshAfterApproval = () => void fetchRecord();
+    window.addEventListener('procurement-order-approved', refreshAfterApproval);
+    return () => window.removeEventListener('procurement-order-approved', refreshAfterApproval);
   }, [status]); // Added status dependency to ensure it refetches if needed
 
   const handleClick = (newStatus: string) => {

@@ -90,7 +90,7 @@ export default function OperationsQueue({
         </h2>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
           {role === "warehouse"
-            ? "Compare supplier deliveries with the ordered products. Confirm receipts and packed measurements before releasing the buyer."
+            ? "Compare supplier deliveries with the ordered products. Confirm receipts, billable measurements and any extra charges to move completed orders to shipping."
             : "Review the approved costing and record funds already sent or received back. Customer payments remain separate."}
         </p>
       </section>

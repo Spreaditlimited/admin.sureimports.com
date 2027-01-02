@@ -1,6 +1,8 @@
 "use client";
+import { useWarehouseConfirmation } from "@/components/warehouse/useWarehouseConfirmation";
 import { useEffect, useState } from "react";
 export default function CancellationSettings() {
+  const { confirm, confirmationDialog } = useWarehouseConfirmation();
   const [fee, setFee] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -15,6 +17,7 @@ export default function CancellationSettings() {
   }, []);
   return (
     <section className="max-w-2xl rounded-xl border border-border bg-card p-6 shadow-soft">
+      {confirmationDialog}
       <h2 className="font-semibold">Order cancellation fee</h2>
       <p className="mt-2 text-sm text-muted-foreground">
         Buy from Chinese websites: customers pay this fee when cancelling.
@@ -24,6 +27,16 @@ export default function CancellationSettings() {
         className="mt-4 space-y-4"
         onSubmit={async (event) => {
           event.preventDefault();
+          if (
+            !(await confirm({
+              title: "Change the cancellation fee?",
+              description:
+                "Save the fee used when customers cancel eligible procurement orders. Admins can still waive it for an individual cancellation.",
+              confirmLabel: "Save cancellation fee",
+              details: [{ label: "Fee", value: `${fee}%` }],
+            }))
+          )
+            return;
           setBusy(true);
           setMessage("");
           try {

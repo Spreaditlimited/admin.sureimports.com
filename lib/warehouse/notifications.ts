@@ -80,7 +80,9 @@ export async function dispatchWarehouseEmails(
       const link = setupCode
         ? `https://www.sureimports.com/auth/password-reset-link?pidUser=${encodeURIComponent(job.pidUser)}&resetCode=${encodeURIComponent(setupCode)}`
         : job.recipientKind === 'CUSTOMER'
-          ? `https://www.sureimports.com/dashboard/warehouse/${encodeURIComponent(job.workspaceId)}`
+          ? job.action === 'procurement_shipping_ready'
+            ? `https://www.sureimports.com/dashboard/procurement/view-orders/pay-for-shipping`
+            : `https://www.sureimports.com/dashboard/warehouse/${encodeURIComponent(job.workspaceId)}`
           : `https://admin.sureimports.com/dashboard/warehouse?record=${encodeURIComponent(job.workspaceId)}`;
       const subject = setupCode
         ? 'Set up your Sure Imports account'

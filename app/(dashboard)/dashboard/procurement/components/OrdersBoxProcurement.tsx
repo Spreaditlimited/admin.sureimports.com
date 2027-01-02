@@ -1,4 +1,5 @@
 "use client";
+import { useWarehouseConfirmation } from "@/components/warehouse/useWarehouseConfirmation";
 import {
   destinationLabel,
   shippingMethodLabel,
@@ -165,6 +166,8 @@ function WhatsAppLinks({ order }: { order: Order }) {
 }
 
 export default function OrdersBoxProcurement() {
+  const { confirm, confirmationDialog } = useWarehouseConfirmation();
+  const claiming = useRef(false);
   const [selectedOrderId, setSelectedOrderId] = useState("");
   const [loading, setLoading] = useState(true);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -172,6 +175,7 @@ export default function OrdersBoxProcurement() {
   const [copiedOrderId, setCopiedOrderId] = useState("");
   const [claimingOrderId, setClaimingOrderId] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [approvalFeedback, setApprovalFeedback] = useState<string | null>(null);
   const deferredSearchQuery = useDeferredValue(searchQuery.trim());
   const dialogRef = useRef<HTMLDialogElement>(null);
   const router = useRouter();
@@ -245,6 +249,23 @@ export default function OrdersBoxProcurement() {
     if (dialogRef.current?.open) dialogRef.current.close();
   };
 
+  const handleStatusUpdated = (nextStatus: string) => {
+    // Query-only navigation preserves client state: close the native dialog explicitly.
+    if (dialogRef.current?.open) dialogRef.current.close();
+    setSelectedOrderId("");
+    setOrders((current) =>
+      current.filter((order) => order.pidOrder !== selectedOrderId),
+    );
+    if (nextStatus === "approved") {
+      setApprovalFeedback(
+        selectedOrder?.orderNumber
+          ? `#${selectedOrder.orderNumber} · ${selectedOrderId}`
+          : selectedOrderId,
+      );
+      setSearchQuery("");
+    }
+  };
+
   const copyOrderId = async (pidOrder: string) => {
     try {
       await navigator.clipboard.writeText(pidOrder);
@@ -259,8 +280,27 @@ export default function OrdersBoxProcurement() {
   };
 
   const claimOrder = async (pidOrder: string) => {
-    setClaimingOrderId(pidOrder);
+    if (claiming.current) return;
+    claiming.current = true;
     try {
+      if (
+        !(await confirm({
+          title: "Claim this order for review?",
+          description:
+            "Assign this order to you for review before approving it for purchasing.",
+          confirmLabel: "Claim for review",
+          details: [
+            {
+              label: "Order",
+              value:
+                orders.find((order) => order.pidOrder === pidOrder)
+                  ?.orderName || pidOrder,
+            },
+          ],
+        }))
+      )
+        return;
+      setClaimingOrderId(pidOrder);
       const response = await fetch(
         `/api/procurement/orders/${encodeURIComponent(pidOrder)}/claim`,
         { method: "POST" },
@@ -282,6 +322,7 @@ export default function OrdersBoxProcurement() {
     } catch {
       toast.error("Unable to claim this order.");
     } finally {
+      claiming.current = false;
       setClaimingOrderId("");
     }
   };
@@ -298,6 +339,37 @@ export default function OrdersBoxProcurement() {
 
   return (
     <div className="space-y-5">
+      {confirmationDialog}
+      {approvalFeedback && status === "pending" && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-start gap-3 rounded-xl bg-primary/10 p-4 text-foreground sm:p-5"
+        >
+          <Check
+            className="mt-0.5 h-5 w-5 shrink-0 text-primary"
+            aria-hidden="true"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">Order approved successfully</p>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">
+              <span className="break-all font-medium text-foreground">
+                {approvalFeedback}
+              </span>{" "}
+              is now available for a buyer to claim and take over purchasing.
+              You can continue reviewing pending orders.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setApprovalFeedback(null)}
+            className="si-button si-button-icon inline-flex shrink-0 items-center justify-center text-muted-foreground"
+            aria-label="Dismiss approval confirmation"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
       <div className="flex flex-col gap-3 px-1 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">
@@ -315,6 +387,15 @@ export default function OrdersBoxProcurement() {
             type="button"
             disabled={cleanupRunning}
             onClick={async () => {
+              if (
+                !(await confirm({
+                  title: "Delete expired saved orders?",
+                  description:
+                    "Delete unpaid saved orders that meet the two-week expiry rules. Check that you intend to run this cleanup before continuing.",
+                  confirmLabel: "Run cleanup",
+                }))
+              )
+                return;
               setCleanupRunning(true);
               try {
                 const response = await fetch("/api/cron/cleanup-saved-orders");
@@ -486,7 +567,7 @@ export default function OrdersBoxProcurement() {
 
       <dialog
         ref={dialogRef}
-        onClose={closeWorkspace}
+        onClose={() => setSelectedOrderId("")}
         onCancel={closeWorkspace}
         onClick={(event) => {
           if (event.target === event.currentTarget) closeWorkspace();
@@ -683,18 +764,37 @@ export default function OrdersBoxProcurement() {
                   endpoint={`/api/procurement/${encodeURIComponent(selectedOrder.pidOrder)}/adjustments`}
                 />
                 {/* WarehouseBalanceLink */}
-                {selectedOrder.status==='warehouse-balance-due'?<section className="rounded-xl bg-muted/50 p-5"><h3 className="font-semibold">Agreed warehouse shipping balance</h3><p className="mt-2 text-sm text-muted-foreground">This order uses consignment invoices. Shipping may continue while its balance is outstanding; payment is required before collection or onward delivery.</p><a className="si-button si-button-primary mt-4 inline-flex px-4 py-2.5" href={`/dashboard/warehouse?originKind=PROCUREMENT&originId=${encodeURIComponent(selectedOrder.pidOrder)}`}>Open warehouse plans and invoices</a></section>:
-                <TableProcurementProducts
-                  key={
-                    selectedOrder.orderNumber
-                      ? `#${selectedOrder.orderNumber} · ${selectedOrder.pidOrder}`
-                      : selectedOrder.pidOrder
-                  }
-                  pidOrder={selectedOrder.pidOrder}
-                  pidUser={selectedOrder.pidUser}
-                  orderName={selectedOrder.orderName}
-                  shippingAddress={selectedOrder.shippingAddress}
-                />}
+                {selectedOrder.status === "warehouse-balance-due" ? (
+                  <section className="rounded-xl bg-muted/50 p-5">
+                    <h3 className="font-semibold">
+                      Agreed warehouse shipping balance
+                    </h3>
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      This order uses consignment invoices. Shipping may
+                      continue while its balance is outstanding; payment is
+                      required before collection or onward delivery.
+                    </p>
+                    <a
+                      className="si-button si-button-primary mt-4 inline-flex px-4 py-2.5"
+                      href={`/dashboard/warehouse?originKind=PROCUREMENT&originId=${encodeURIComponent(selectedOrder.pidOrder)}`}
+                    >
+                      Open warehouse plans and invoices
+                    </a>
+                  </section>
+                ) : (
+                  <TableProcurementProducts
+                    key={
+                      selectedOrder.orderNumber
+                        ? `#${selectedOrder.orderNumber} · ${selectedOrder.pidOrder}`
+                        : selectedOrder.pidOrder
+                    }
+                    pidOrder={selectedOrder.pidOrder}
+                    pidUser={selectedOrder.pidUser}
+                    orderName={selectedOrder.orderName}
+                    shippingAddress={selectedOrder.shippingAddress}
+                    onStatusUpdated={handleStatusUpdated}
+                  />
+                )}
               </div>
             </div>
           </div>

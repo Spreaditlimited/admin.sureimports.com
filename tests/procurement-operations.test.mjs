@@ -113,3 +113,116 @@ test("funding balances distinguish top-ups from money to recover", () => {
     false,
   );
 });
+
+test("product-linked deliveries cover every product and shared delivery is counted once", () => {
+  const products = source.map((p, i) => ({ ...p, name: `Product ${i + 1}` }));
+  const seeded = out.initialDomesticCharges(products);
+  assert.deepEqual(
+    seeded.map((c) => c.productIds),
+    [["P1"], ["P2"]],
+  );
+  const shared = {
+    ...draft,
+    domestic: [
+      {
+        id: "SHARED",
+        supplier: "One parcel from the same supplier",
+        productIds: ["P1", "P2"],
+        amount: "12.50",
+        currency: "CNY",
+      },
+    ],
+  };
+  const total = out.calculateBudget(source, shared, "7");
+  assert.equal(total.domesticRmb, "12.50");
+  assert.equal(total.totalRmb, "443.00");
+  assert.equal(total.buyerFeeRmb, "20.50");
+  assert.throws(
+    () =>
+      out.calculateBudget(
+        source,
+        {
+          ...shared,
+          domestic: [{ ...shared.domestic[0], productIds: ["P1"] }],
+        },
+        "7",
+      ),
+    /every product/,
+  );
+  assert.throws(
+    () =>
+      out.calculateBudget(
+        source,
+        {
+          ...shared,
+          domestic: [{ ...shared.domestic[0], productIds: ["P1", "UNKNOWN"] }],
+        },
+        "7",
+      ),
+    /ordered products/,
+  );
+  assert.throws(
+    () =>
+      out.calculateBudget(
+        source,
+        {
+          ...shared,
+          domestic: [{ ...shared.domestic[0], productIds: ["P1", "P1", "P2"] }],
+        },
+        "7",
+      ),
+    /ordered products/,
+  );
+});
+test("extra shipping charges require an individual reason and a positive exact RMB amount", () => {
+  const extra = out.cleanExtraCharges([
+    {
+      id: "PACK",
+      reason: "Customer-requested protective packaging",
+      amountRmb: "10.25",
+    },
+    { id: "CRATE", reason: "Additional wooden crate", amountRmb: "20" },
+  ]);
+  assert.equal(out.extraChargesTotal(extra), "30.25");
+  for (const row of [
+    { id: "A", reason: "", amountRmb: "10" },
+    { id: "A", reason: "Crate", amountRmb: "0" },
+    { id: "A", reason: "Crate", amountRmb: "1.234" },
+  ])
+    assert.throws(() => out.cleanExtraCharges([row]));
+  assert.throws(() => out.cleanExtraCharges([extra[0], extra[0]]), /duplicate/);
+});
+
+test('customer cost comparison shows product quantity and domestic delivery differences independently', () => {
+  const original = [
+    { id: 'P1', name: 'Bottles', quantity: '60', estimatedUnit: '3.2', currency: 'USD' },
+    { id: 'P2', name: 'Boxes', quantity: '40', estimatedUnit: '4.5', currency: 'USD' },
+  ];
+  const costs = {
+    lines: [{ productId: 'P1', unitPrice: '3.1', currency: 'USD' }, { productId: 'P2', unitPrice: '32', currency: 'CNY' }],
+    domestic: [{ id: 'D', supplier: 'Delivery', amount: '55', currency: 'CNY' }], note: '',
+  };
+  const result = out.compareCustomerCosts(original, '5.00', costs, '7');
+  assert.equal(result.products[0].differenceRmb, '-42.00');
+  assert.equal(result.products[1].differenceRmb, '20.00');
+  assert.deepEqual(result.productTotal, { estimatedRmb: '2604.00', actualRmb: '2582.00', differenceRmb: '-22.00' });
+  assert.deepEqual(result.domestic, { estimatedRmb: '35.00', actualRmb: '55.00', differenceRmb: '20.00' });
+  assert.deepEqual(result.total, { estimatedRmb: '2639.00', actualRmb: '2637.00', differenceRmb: '-2.00' });
+  assert.notEqual(result.total.actualRmb, out.calculateBudget(original, costs, '7').totalRmb);
+});
+test('comparison uses decimal rounding, recognizes RMB and preserves free delivery and no-change values', () => {
+  const source = [{ id: 'P', name: 'Product', quantity: '3', estimatedUnit: '0.035', currency: 'USD' }];
+  const costs = { lines: [{ productId: 'P', unitPrice: '0.035', currency: 'USD' }], domestic: [{ id: 'D', supplier: 'Free', amount: '0', currency: 'CNY' }], note: '' };
+  assert.equal(out.compareCustomerCosts(source, '0', costs, '7.125').total.differenceRmb, '0.00');
+  const rmb = [{ ...source[0], estimatedUnit: '2.5', currency: 'RMB' }];
+  const actual = { ...costs, lines: [{ productId: 'P', unitPrice: '2.5', currency: 'CNY' }] };
+  assert.equal(out.compareCustomerCosts(rmb, '5', actual, '7').total.differenceRmb, '-35.00');
+});
+test('missing or unsupported original prices and incomplete actuals never display a misleading zero difference', () => {
+  const source = [{ id: 'P', name: 'Product', quantity: '1', estimatedUnit: '5', currency: 'USD' }];
+  const costs = { lines: [{ productId: 'P', unitPrice: '6', currency: 'USD' }], domestic: [{ id: 'D', supplier: 'Delivery', amount: '5', currency: 'USD' }], note: '' };
+  assert.equal(out.compareCustomerCosts(source, '5', costs, '7').total.differenceRmb, '7.00');
+  for (const bad of [{ ...source[0], estimatedUnit: null }, { ...source[0], currency: 'NGN' }])
+    assert.throws(() => out.compareCustomerCosts([bad], '5', costs, '7'));
+  assert.throws(() => out.compareCustomerCosts(source, '5', { ...costs, lines: [{ ...costs.lines[0], unitPrice: '' }] }, '7'));
+});

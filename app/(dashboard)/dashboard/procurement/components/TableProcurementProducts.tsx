@@ -34,6 +34,7 @@ interface ProductProps {
   pidUser: string;
   orderName: string;
   shippingAddress: string;
+  onStatusUpdated?: (nextStatus: string) => void;
 }
 
 interface User {
@@ -48,7 +49,7 @@ interface ApiResponse {
   userx: User;
 }
 
-const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, orderName, shippingAddress}) => {
+const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, orderName, shippingAddress, onStatusUpdated}) => {
 
   const navigateWithAlert = useNavigationWithAlert();
   const status = useSearchParams().get('status') || 'none';
@@ -69,6 +70,9 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
   const [isActionConfirmOpen, setIsActionConfirmOpen] = useState<boolean>(false);
   const [pendingAction, setPendingAction] = useState<{ value: string; label: string } | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const submissionInFlight = useRef(false);
+  const confirmedStatusAction = useRef<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const router = useRouter();
   const [getAllProducts, setGetAllProducts] = useState<any[]>([]) as any;
@@ -197,6 +201,7 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
   }, []);
 
   const openActionConfirm = (value: string, label: string) => {
+    if (submissionInFlight.current) return;
     if (!confirmAction) {
       toast.warning('Please confirm action to proceed.');
       return;
@@ -208,6 +213,7 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
   const confirmPendingAction = () => {
     if (!pendingAction) return;
     const action = pendingAction.value;
+    confirmedStatusAction.current = action;
     setActionType(action);
     setIsActionConfirmOpen(false);
 
@@ -248,9 +254,15 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submissionInFlight.current) return;
     const nativeSubmitEvent = event.nativeEvent as SubmitEvent;
     const submitter = nativeSubmitEvent.submitter as HTMLButtonElement | null;
     const nextAction = submitter?.value || actionType;
+    if (confirmedStatusAction.current !== nextAction) {
+      openActionConfirm(nextAction, "Update order");
+      return;
+    }
+    confirmedStatusAction.current = null;
 
     if (!confirmAction) {
       toast.warning('Please confirm action to proceed.');
@@ -290,8 +302,10 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
     formData.append('additionalCost', additionalCost.toString());
     formData.append('additionalCostDescription', additionalCostDescription.toString());
 
+    submissionInFlight.current = true;
+    setSubmitting(true);
+    const processingToast = toast.loading(nextAction === 'approved' ? 'Approving order…' : 'Updating order…');
     try {
-      toast.info('Processing . . .');
       const res = await fetch('/api/status-processing/procurement', {
         method: 'POST',
         body: formData,
@@ -303,7 +317,23 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
         return;
       }
 
-      if (data.statusx == 'SUCCESS') navigateWithAlert('/dashboard/procurement?status='+nextAction, 'success', 'Process update was successful, order has been moved to '+nextAction);
+      if (data.statusx === 'SUCCESS') {
+        setIsActionConfirmOpen(false);
+        setPendingAction(null);
+        setConfirmAction(false);
+        onStatusUpdated?.(nextAction);
+        const approved = nextAction === 'approved';
+        if (approved) window.dispatchEvent(new Event('procurement-order-approved'));
+        navigateWithAlert(
+          '/dashboard/procurement?status=' + (approved ? 'pending' : nextAction),
+          'success',
+          approved
+            ? 'Order approved successfully. Buyers can now claim it and take over purchasing.'
+            : 'Process update was successful, order has been moved to ' + nextAction,
+        );
+        router.refresh();
+        return;
+      }
       if (data.statusx == 'SUCCESS_MESSAGE') navigateWithAlert('/dashboard', 'success', 'Message has been successfuly sent to customer. '+nextAction);
       if (data.statusx == 'ACTION_FAILED') toast.warning(data.message);
       if (data.statusx == 'REVERT_TO_APPROVED') {toast.success(data.message);  router.push('/dashboard/procurement?status=approved');}
@@ -313,6 +343,10 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
     } catch (error: any) {
       console.error('Procurement status update failed', error);
       toast.error('Could not update the order. Please try again.');
+    } finally {
+      toast.dismiss(processingToast);
+      submissionInFlight.current = false;
+      setSubmitting(false);
     }
   }
 
@@ -600,7 +634,8 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
       )}
 
       {/* Form Area */}
-      <form ref={formRef} onSubmit={handleSubmit} className="bg-card border border-border shadow-sm rounded-lg p-5 sm:p-6 space-y-6 mt-8">
+      <form ref={formRef} onSubmit={handleSubmit} aria-busy={submitting} className="bg-card border border-border shadow-sm rounded-lg p-5 sm:p-6 space-y-6 mt-8">
+        <fieldset disabled={submitting} className="min-w-0 space-y-6">
 
         {status != 'completed' && (
           <div className="space-y-6">
@@ -730,17 +765,17 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
         <div className="flex flex-col sm:flex-row items-center gap-4 pt-6 border-t border-border">
 
           {(status == 'saved') && (
-            <button type="submit" value="message" onClick={() => setActionType('message')} disabled={!confirmAction} className="w-full bg-primary text-primary-foreground hover:bg-primary/90 py-2.5 px-4 rounded-md text-sm font-medium transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+            <button type="submit" value="message" onClick={() => setActionType('message')} disabled={!confirmAction || submitting} className="w-full bg-primary text-primary-foreground hover:bg-primary/90 py-2.5 px-4 rounded-md text-sm font-medium transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
               Send Message to Buyer
             </button>
           )}
 
           {(status == 'pending') && (
             <>
-              <button type="button" onClick={() => openActionConfirm('on-hold', 'Decline (On-Hold)')} disabled={!confirmAction} className="w-full sm:w-1/2 whitespace-nowrap rounded-md bg-destructive px-4 py-2 text-xs font-semibold text-destructive-foreground transition-colors hover:bg-destructive/90 focus:outline-none focus:ring-2 focus:ring-destructive focus:ring-offset-1 focus:ring-offset-card shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+              <button type="button" onClick={() => openActionConfirm('on-hold', 'Decline (On-Hold)')} disabled={!confirmAction || submitting} className="w-full sm:w-1/2 whitespace-nowrap rounded-md bg-destructive px-4 py-2 text-xs font-semibold text-destructive-foreground transition-colors hover:bg-destructive/90 focus:outline-none focus:ring-2 focus:ring-destructive focus:ring-offset-1 focus:ring-offset-card shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
                 Decline (On-Hold)
               </button>
-              <button type="button" onClick={() => openActionConfirm('approved', 'Approve Order')} disabled={!confirmAction} className="w-full sm:w-1/2 bg-primary text-primary-foreground hover:bg-primary/90 py-2.5 px-4 rounded-md text-sm font-medium transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+              <button type="button" onClick={() => openActionConfirm('approved', 'Approve Order')} disabled={!confirmAction || submitting} className="w-full sm:w-1/2 bg-primary text-primary-foreground hover:bg-primary/90 py-2.5 px-4 rounded-md text-sm font-medium transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
                 Approve Order
               </button>
             </>
@@ -748,10 +783,10 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
 
           {(status == 'approved') && (
             <>
-              <button type="button" onClick={() => openActionConfirm('on-hold', 'Decline (On-Hold)')} disabled={!confirmAction} className="w-full sm:w-1/2 whitespace-nowrap rounded-md bg-destructive px-4 py-2 text-xs font-semibold text-destructive-foreground transition-colors hover:bg-destructive/90 focus:outline-none focus:ring-2 focus:ring-destructive focus:ring-offset-1 focus:ring-offset-card shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+              <button type="button" onClick={() => openActionConfirm('on-hold', 'Decline (On-Hold)')} disabled={!confirmAction || submitting} className="w-full sm:w-1/2 whitespace-nowrap rounded-md bg-destructive px-4 py-2 text-xs font-semibold text-destructive-foreground transition-colors hover:bg-destructive/90 focus:outline-none focus:ring-2 focus:ring-destructive focus:ring-offset-1 focus:ring-offset-card shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
                 Decline (On-Hold)
               </button>
-              <button type="button" onClick={() => openActionConfirm('pay-for-shipping', 'Approve (Move to Pay Shipping)')} disabled={!confirmAction} className="w-full sm:w-1/2 bg-primary text-primary-foreground hover:bg-primary/90 py-2.5 px-4 rounded-md text-sm font-medium transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+              <button type="button" onClick={() => openActionConfirm('pay-for-shipping', 'Approve (Move to Pay Shipping)')} disabled={!confirmAction || submitting} className="w-full sm:w-1/2 bg-primary text-primary-foreground hover:bg-primary/90 py-2.5 px-4 rounded-md text-sm font-medium transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
                 Approve (Move to Pay Shipping)
               </button>
             </>
@@ -759,10 +794,10 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
 
           {(status == 'pay-for-shipping') && (
             <>
-              <button type="submit" value="message" onClick={() => setActionType('message')} disabled={!confirmAction} className="w-full sm:w-1/2 bg-primary text-primary-foreground hover:bg-primary/90 py-2.5 px-4 rounded-md text-sm font-medium transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+              <button type="submit" value="message" onClick={() => setActionType('message')} disabled={!confirmAction || submitting} className="w-full sm:w-1/2 bg-primary text-primary-foreground hover:bg-primary/90 py-2.5 px-4 rounded-md text-sm font-medium transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
                 Send Message
               </button>
-              <button type="submit" value="revert_to_approved" onClick={() => setActionType('revert_to_approved')} disabled={!confirmAction} className="w-full sm:w-1/2 bg-muted text-foreground hover:bg-muted/80 border border-border py-2.5 px-4 rounded-md text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+              <button type="submit" value="revert_to_approved" onClick={() => setActionType('revert_to_approved')} disabled={!confirmAction || submitting} className="w-full sm:w-1/2 bg-muted text-foreground hover:bg-muted/80 border border-border py-2.5 px-4 rounded-md text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
                 Revert to Approved
               </button>
             </>
@@ -770,10 +805,10 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
 
           {(status == 'in-transit') && (
              <>
-             <button type="button" onClick={() => openActionConfirm('on-hold', 'Decline (On-Hold)')} disabled={!confirmAction} className="w-full sm:w-1/2 whitespace-nowrap rounded-md bg-destructive px-4 py-2 text-xs font-semibold text-destructive-foreground transition-colors hover:bg-destructive/90 focus:outline-none focus:ring-2 focus:ring-destructive focus:ring-offset-1 focus:ring-offset-card shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+             <button type="button" onClick={() => openActionConfirm('on-hold', 'Decline (On-Hold)')} disabled={!confirmAction || submitting} className="w-full sm:w-1/2 whitespace-nowrap rounded-md bg-destructive px-4 py-2 text-xs font-semibold text-destructive-foreground transition-colors hover:bg-destructive/90 focus:outline-none focus:ring-2 focus:ring-destructive focus:ring-offset-1 focus:ring-offset-card shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
                Decline (On-Hold)
              </button>
-             <button type="button" onClick={() => openActionConfirm('ready-for-pickup', 'Approve (Ready for Pickup)')} disabled={!confirmAction} className="w-full sm:w-1/2 bg-primary text-primary-foreground hover:bg-primary/90 py-2.5 px-4 rounded-md text-sm font-medium transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+             <button type="button" onClick={() => openActionConfirm('ready-for-pickup', 'Approve (Ready for Pickup)')} disabled={!confirmAction || submitting} className="w-full sm:w-1/2 bg-primary text-primary-foreground hover:bg-primary/90 py-2.5 px-4 rounded-md text-sm font-medium transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
                Approve (Ready for Pickup)
              </button>
            </>
@@ -781,10 +816,10 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
 
           {(status == 'ready-for-pickup') && (
              <>
-             <button type="button" onClick={() => openActionConfirm('on-hold', 'Decline (On-Hold)')} disabled={!confirmAction} className="w-full sm:w-1/2 whitespace-nowrap rounded-md bg-destructive px-4 py-2 text-xs font-semibold text-destructive-foreground transition-colors hover:bg-destructive/90 focus:outline-none focus:ring-2 focus:ring-destructive focus:ring-offset-1 focus:ring-offset-card shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+             <button type="button" onClick={() => openActionConfirm('on-hold', 'Decline (On-Hold)')} disabled={!confirmAction || submitting} className="w-full sm:w-1/2 whitespace-nowrap rounded-md bg-destructive px-4 py-2 text-xs font-semibold text-destructive-foreground transition-colors hover:bg-destructive/90 focus:outline-none focus:ring-2 focus:ring-destructive focus:ring-offset-1 focus:ring-offset-card shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
                Decline (On-Hold)
              </button>
-             <button type="button" onClick={() => openActionConfirm('completed', 'Approve (Completed)')} disabled={!confirmAction} className="w-full sm:w-1/2 bg-primary text-primary-foreground hover:bg-primary/90 py-2.5 px-4 rounded-md text-sm font-medium transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+             <button type="button" onClick={() => openActionConfirm('completed', 'Approve (Completed)')} disabled={!confirmAction || submitting} className="w-full sm:w-1/2 bg-primary text-primary-foreground hover:bg-primary/90 py-2.5 px-4 rounded-md text-sm font-medium transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
                Approve (Completed)
              </button>
            </>
@@ -793,7 +828,7 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
           {(status == 'on-hold') && (
              <>
 
-             <button type="submit" value="pending" onClick={() => setActionType('pending')} disabled={!confirmAction} className="w-full sm:w-1/2 bg-primary text-primary-foreground hover:bg-primary/90 py-2.5 px-4 rounded-md text-sm font-medium transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+             <button type="submit" value="pending" onClick={() => setActionType('pending')} disabled={!confirmAction || submitting} className="w-full sm:w-1/2 bg-primary text-primary-foreground hover:bg-primary/90 py-2.5 px-4 rounded-md text-sm font-medium transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
                Move back to Pending
              </button>
            </>
@@ -801,10 +836,10 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
 
           {(status == 'bank-pending-saved-orders') && (
              <>
-             <button type="button" onClick={() => openActionConfirm('saved', 'Decline (Back to Saved)')} disabled={!confirmAction} className="w-full sm:w-1/2 bg-muted text-foreground hover:bg-muted/80 border border-border py-2.5 px-4 rounded-md text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+             <button type="button" onClick={() => openActionConfirm('saved', 'Decline (Back to Saved)')} disabled={!confirmAction || submitting} className="w-full sm:w-1/2 bg-muted text-foreground hover:bg-muted/80 border border-border py-2.5 px-4 rounded-md text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
                Decline (Back to Saved)
              </button>
-             <button type="button" onClick={() => openActionConfirm('pending', 'Approve (Move to Pending)')} disabled={!confirmAction} className="w-full sm:w-1/2 bg-primary text-primary-foreground hover:bg-primary/90 py-2.5 px-4 rounded-md text-sm font-medium transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+             <button type="button" onClick={() => openActionConfirm('pending', 'Approve (Move to Pending)')} disabled={!confirmAction || submitting} className="w-full sm:w-1/2 bg-primary text-primary-foreground hover:bg-primary/90 py-2.5 px-4 rounded-md text-sm font-medium transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
                Approve (Move to Pending)
              </button>
            </>
@@ -812,16 +847,17 @@ const TableProcurementProducts: React.FC<ProductProps> = ({pidOrder, pidUser, or
 
           {(status == 'bank-pending-shipping-orders') && (
              <>
-             <button type="button" onClick={() => openActionConfirm('pay-for-shipping', 'Decline (Back to Pay Shipping)')} disabled={!confirmAction} className="w-full sm:w-1/2 bg-muted text-foreground hover:bg-muted/80 border border-border py-2.5 px-4 rounded-md text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+             <button type="button" onClick={() => openActionConfirm('pay-for-shipping', 'Decline (Back to Pay Shipping)')} disabled={!confirmAction || submitting} className="w-full sm:w-1/2 bg-muted text-foreground hover:bg-muted/80 border border-border py-2.5 px-4 rounded-md text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
                Decline (Back to Pay Shipping)
              </button>
-             <button type="button" onClick={() => openActionConfirm('in-transit', 'Approve (Move to In-Transit)')} disabled={!confirmAction} className="w-full sm:w-1/2 bg-primary text-primary-foreground hover:bg-primary/90 py-2.5 px-4 rounded-md text-sm font-medium transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+             <button type="button" onClick={() => openActionConfirm('in-transit', 'Approve (Move to In-Transit)')} disabled={!confirmAction || submitting} className="w-full sm:w-1/2 bg-primary text-primary-foreground hover:bg-primary/90 py-2.5 px-4 rounded-md text-sm font-medium transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
                Approve (Move to In-Transit)
              </button>
            </>
           )}
 
         </div>
+        </fieldset>
       </form>
 
       {['pending', 'approved', 'on-hold'].includes(status) && <CancellationPanel pidOrder={pidOrder} admin />}

@@ -1,3 +1,5 @@
+import { receiptApproved, type WarehouseDocument } from "../warehouse/policy";
+import { warehouseEvent, type WarehouseRow } from "../warehouse/store";
 import { checkedTracking, trackingKey } from "../warehouse/parcels";
 import { syncProcurementReceipts } from "../warehouse/procurement";
 import { queueOperationsNotice } from "./operations-notifications";
@@ -10,6 +12,9 @@ import {
   text,
   currency,
   calculateBudget,
+  initialDomesticCharges,
+  cleanExtraCharges,
+  extraChargesTotal,
   budgetFor,
   receiptTotals,
   fundingState,
@@ -102,14 +107,12 @@ export async function ensureOperations(tx: Tx, pidOrder: string) {
         unitPrice: "",
         currency: order.currencyType === "USD" ? "USD" : "CNY",
       })),
-      domestic: [
-        {
-          id: randomUUID(),
-          supplier: "Whole order",
-          amount: "",
-          currency: "CNY",
-        },
-      ],
+      domestic: initialDomesticCharges(
+        products.map((p) => ({
+          id: p.pidProduct,
+          name: p.productName || "Ordered product",
+        })),
+      ),
       note: "",
     },
     budgets: [],
@@ -205,6 +208,18 @@ function cleanDraft(
     domestic: d.domestic.map((c) => ({
       id: text(c.id, 80, true),
       supplier: text(c.supplier, 160, true),
+      ...(c.productIds !== undefined
+        ? {
+            productIds: Array.isArray(c.productIds)
+              ? c.productIds.map((id) => text(id, 191, true))
+              : (() => {
+                  throw new OperationsError(
+                    "Select the products covered by this delivery charge.",
+                    400,
+                  );
+                })(),
+          }
+        : {}),
       amount: String(c.amount).trim(),
       currency: currency(c.currency),
     })),
@@ -478,14 +493,17 @@ export function operationsStore(db: Pick<PrismaClient, "$transaction">) {
             const reason = text(raw.noTrackingReason || "", 500);
             const shipment: SupplierShipment = {
               id: existing?.id || randomUUID(),
-              supplier: text(raw.supplier, 160, true),
+              supplier: text(
+                raw.supplier || existing?.supplier || "Supplier parcel",
+                160,
+                true,
+              ),
               courier: text(raw.courier || "", 100, !!tracking),
               tracking,
               noTrackingReason: reason,
               dispatchedAt: text(
-                raw.dispatchedAt || new Date().toISOString().slice(0, 10),
+                raw.dispatchedAt || existing?.dispatchedAt || "",
                 10,
-                true,
               ),
               items: raw.items.map((i) => ({
                 productId: text(i.productId, 191, true),
@@ -499,8 +517,9 @@ export function operationsStore(db: Pick<PrismaClient, "$transaction">) {
                 400,
               );
             if (
-              !/^\d{4}-\d{2}-\d{2}$/.test(shipment.dispatchedAt) ||
-              !Number.isFinite(Date.parse(shipment.dispatchedAt))
+              shipment.dispatchedAt &&
+              (!/^\d{4}-\d{2}-\d{2}$/.test(shipment.dispatchedAt) ||
+                !Number.isFinite(Date.parse(shipment.dispatchedAt)))
             )
               throw new OperationsError("Enter a valid dispatch date.", 400);
             if (
@@ -658,6 +677,7 @@ export function operationsStore(db: Pick<PrismaClient, "$transaction">) {
               note: text(raw.note || "", 2000),
               recordedBy: actor.pidUser,
               recordedAt: new Date().toISOString(),
+              extraCharges: cleanExtraCharges(raw.extraCharges),
             };
             changes = { measurements: doc.measurements };
           } else if (action === "verify_warehouse") {
@@ -666,7 +686,81 @@ export function operationsStore(db: Pick<PrismaClient, "$transaction">) {
                 "Confirm that every item has arrived and matches the customer’s ordered specifications.",
                 400,
               );
+            if (order.status !== "approved" || purchase.state !== "ACTIVE")
+              throw new OperationsError(
+                "Only an active approved order can be completed by the warehouse.",
+              );
             assertWarehouseReady(doc, funding.net);
+            // Customer checks and the final warehouse check commit with the stage change.
+            const [workspace] = await tx.$queryRaw<
+              WarehouseRow[]
+            >`SELECT * FROM warehouse_workspaces WHERE originKind='PROCUREMENT' AND originId=${pidOrder} FOR UPDATE`;
+            if (!workspace)
+              throw new OperationsError(
+                "Open the warehouse record and complete the customer receipt reviews first.",
+              );
+            const warehouse = (
+              typeof workspace.data === "string"
+                ? JSON.parse(workspace.data)
+                : workspace.data
+            ) as WarehouseDocument;
+            if (
+              !warehouse.receipts.length ||
+              warehouse.receipts.some((r) => !receiptApproved(r)) ||
+              warehouse.requests.some((r) => !r.resolvedAt)
+            )
+              throw new OperationsError(
+                "Complete every customer receipt review and resolve all warehouse requests before final confirmation.",
+              );
+            const at = new Date().toISOString();
+            const extras = cleanExtraCharges(doc.measurements?.extraCharges);
+            const extraRmb = extraChargesTotal(extras);
+            const separatePlans = warehouse.dispatches.some(
+              (d) => d.state !== "CANCELLED",
+            );
+            if (separatePlans && extras.length)
+              throw new OperationsError(
+                "This order has separate shipping plans. Add each extra charge to its relevant plan so it is quoted once; remove it from the single-route measurements before confirming.",
+              );
+            doc.shippingFinalization = {
+              mode: separatePlans ? "WAREHOUSE" : "STANDARD",
+              at,
+              extraRmb,
+            };
+            warehouse.completedReceiptCheck = {
+              by: actor.pidUser,
+              at,
+              note: "All ordered goods inspected and customer reviews completed.",
+              receiptVersions: Object.fromEntries(
+                warehouse.receipts.map((r) => [r.id, r.revision]),
+              ),
+            };
+            const warehouseRevision = Number(workspace.revision) + 1;
+            await tx.$executeRaw`UPDATE warehouse_workspaces SET data=${JSON.stringify(warehouse)},revision=${warehouseRevision},updatedAt=NOW(3) WHERE id=${workspace.id}`;
+            await warehouseEvent(
+              tx,
+              workspace,
+              { id: actor.pidUser, kind: "WAREHOUSE" },
+              warehouseRevision,
+              separatePlans
+                ? "procurement_shipping_plans_ready"
+                : "procurement_shipping_ready",
+              separatePlans
+                ? "All goods verified. The warehouse is finalising the separate shipping plans; no further routine reviewer approval is needed."
+                : "All goods verified. Your order is now in Pay for Shipping. View the confirmed delivery charges and any additional shipping balance in your order. This balance does not hold up shipment movement.",
+              {
+                billable: doc.measurements!.billable,
+                unit: doc.billableUnit,
+                extraCharges: extras,
+              },
+              true,
+              true,
+              false,
+            );
+            if (!separatePlans) {
+              const budget = budgetFor(doc)!;
+              await tx.$executeRaw`UPDATE orders SET status='pay-for-shipping',orderWeight=${doc.measurements!.billable},shippingCost1=${budget.domesticRmb},additionalCost=${extraRmb},additionalCostDescription=${extras.map((c) => c.reason).join("; ")},updatedAt=NOW(3) WHERE pidOrder=${pidOrder} AND status='approved'`;
+            }
             doc.warehouseVerified = {
               by: actor.pidUser,
               at: new Date().toISOString(),
@@ -755,6 +849,7 @@ export function operationsStore(db: Pick<PrismaClient, "$transaction">) {
             fundingState: state,
             warehouseState,
             orderReleased: !!doc.warehouseVerified,
+            shippingMode: doc.shippingFinalization?.mode || null,
           };
         },
         { timeout: 20000 },

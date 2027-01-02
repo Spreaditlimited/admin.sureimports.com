@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import { useWarehouseConfirmation } from "@/components/warehouse/useWarehouseConfirmation";
 import Link from "next/link";
 
 type Quote = {
@@ -16,6 +17,8 @@ export default function CancellationPanel({
   admin?: boolean;
   onCancelled?: () => void;
 }) {
+  const { confirm, confirmationDialog } = useWarehouseConfirmation();
+  const acting = useRef(false);
   const [open, setOpen] = useState(false);
   const [chargeFee, setChargeFee] = useState(!admin);
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -50,10 +53,27 @@ export default function CancellationPanel({
     return () => controller.abort();
   }, [open, chargeFee, pidOrder, endpoint, revision]);
   async function cancel() {
-    if (!quote || !confirmed || busy) return;
-    setBusy(true);
-    setError("");
+    if (!quote || !confirmed || busy || acting.current) return;
+    acting.current = true;
     try {
+      if (
+        !(await confirm({
+          title: "Cancel this order?",
+          description:
+            "Cancel this order and credit the customer’s refund balance by the amounts below. The order cannot be restored.",
+          confirmLabel: "Cancel order",
+          details: [
+            { label: "Order", value: pidOrder },
+            ...quote.amounts.map((amount) => ({
+              label: `${amount.currency} refund / fee`,
+              value: `${amount.net} refund · ${amount.fee} fee`,
+            })),
+          ],
+        }))
+      )
+        return;
+      setBusy(true);
+      setError("");
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -78,6 +98,7 @@ export default function CancellationPanel({
           : "Refresh the order and refund balance before retrying.",
       );
     } finally {
+      acting.current = false;
       setBusy(false);
     }
   }
@@ -102,6 +123,7 @@ export default function CancellationPanel({
     );
   return (
     <section className={sectionClass} aria-label="Cancel order">
+      {confirmationDialog}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
         <div className="min-w-0 space-y-1">
           <h3 className="text-base font-semibold tracking-tight">

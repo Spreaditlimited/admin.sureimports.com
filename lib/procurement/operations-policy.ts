@@ -16,6 +16,7 @@ export type CostLine = {
 export type DomesticCharge = {
   id: string;
   supplier: string;
+  productIds?: string[];
   amount: string;
   currency: CostCurrency;
 };
@@ -65,6 +66,7 @@ export type Measurements = {
   note: string;
   recordedBy: string;
   recordedAt: string;
+  extraCharges?: { id: string; reason: string; amountRmb: string }[];
 };
 export type OperationsDoc = {
   version: 1;
@@ -84,6 +86,11 @@ export type OperationsDoc = {
   shipments: SupplierShipment[];
   measurements: Measurements | null;
   warehouseVerified: { by: string; at: string; note: string } | null;
+  shippingFinalization?: {
+    mode: "STANDARD" | "WAREHOUSE";
+    at: string;
+    extraRmb: string;
+  };
   billableUnit: "KG" | "CBM";
   deviceOnly: boolean;
   mixedDevices: boolean;
@@ -192,12 +199,33 @@ export function calculateBudget(
       );
     chargeIds.add(charge.id);
     text(charge.supplier, 160, true);
+    if (
+      charge.productIds !== undefined &&
+      (!Array.isArray(charge.productIds) ||
+        !charge.productIds.length ||
+        new Set(charge.productIds).size !== charge.productIds.length ||
+        charge.productIds.some((id) => !source.some((p) => p.id === id)))
+    )
+      throw new OperationsError(
+        "Select the ordered products covered by each delivery charge.",
+        400,
+      );
     domestic += rounded(
       units(charge.amount, 4) *
         (currency(charge.currency) === "USD" ? fx : BigInt("1000000")),
       BigInt("100000000"),
     );
   }
+  if (
+    draft.domestic.some((c) => c.productIds !== undefined) &&
+    source.some(
+      (p) => !draft.domestic.some((c) => c.productIds?.includes(p.id)),
+    )
+  )
+    throw new OperationsError(
+      "Record delivery charges for every product, including zero for free delivery.",
+      400,
+    );
   text(draft.note, 2000);
   const fee = rounded(products * BigInt("5"), BigInt("100")),
     total = products + domestic + fee;
@@ -208,6 +236,65 @@ export function calculateBudget(
     domesticRmb: money(domestic),
     buyerFeeRmb: money(fee),
     totalRmb: money(total),
+  };
+}
+/** Compare like-for-like supplier costs in RMB; excludes buyer fees and international shipping. */
+export function compareCustomerCosts(
+  source: ProductSnapshot[],
+  domesticEstimateUsd: string,
+  draft: CostDraft,
+  rate: string,
+) {
+  const actual = calculateBudget(source, draft, rate);
+  const fx = units(rate, 6, false);
+  let estimatedProducts = BigInt("0");
+  const products = source.map((product) => {
+    const originalCurrency =
+      product.currency === "RMB" ? "CNY" : product.currency;
+    const line = draft.lines.find((item) => item.productId === product.id)!;
+    const quantity = units(product.quantity, 6, false);
+    const convert = (amount: string, costCurrency: string) =>
+      rounded(
+        units(amount, 4) *
+          quantity *
+          (currency(costCurrency) === "USD" ? fx : BigInt("1000000")),
+        BigInt("100000000000000"),
+      );
+    if (product.estimatedUnit === null)
+      throw new OperationsError(
+        "The customer’s original product price is unavailable.",
+        400,
+      );
+    const estimated = convert(product.estimatedUnit, originalCurrency);
+    const confirmed = convert(line.unitPrice, line.currency);
+    estimatedProducts += estimated;
+    return {
+      productId: product.id,
+      name: product.name,
+      estimatedRmb: money(estimated),
+      actualRmb: money(confirmed),
+      differenceRmb: money(confirmed - estimated),
+    };
+  });
+  const estimatedDomestic = rounded(
+    units(domesticEstimateUsd, 4) * fx,
+    BigInt("100000000"),
+  );
+  const actualProducts = units(actual.productsRmb, 2);
+  const actualDomestic = units(actual.domesticRmb, 2);
+  const row = (estimated: bigint, confirmed: bigint) => ({
+    estimatedRmb: money(estimated),
+    actualRmb: money(confirmed),
+    differenceRmb: money(confirmed - estimated),
+  });
+  return {
+    products,
+    productTotal: row(estimatedProducts, actualProducts),
+    domestic: row(estimatedDomestic, actualDomestic),
+    total: row(
+      estimatedProducts + estimatedDomestic,
+      actualProducts + actualDomestic,
+    ),
   };
 }
 export function budgetFor(doc: OperationsDoc) {
@@ -302,4 +389,48 @@ export function assertWarehouseReady(doc: OperationsDoc, netCents: bigint) {
       : billable === BigInt("0") || billable > full
   )
     throw new OperationsError("Check the billable shipping measurement.");
+}
+
+/** A line is a complete delivery charge, never a per-unit amount. */
+export function initialDomesticCharges(
+  source: Pick<ProductSnapshot, "id" | "name">[],
+): DomesticCharge[] {
+  return source.map((p, i) => ({
+    id: `product-delivery-${i + 1}`,
+    supplier: p.name.slice(0, 160),
+    productIds: [p.id],
+    amount: "",
+    currency: "CNY",
+  }));
+}
+export function cleanExtraCharges(
+  input: unknown,
+): NonNullable<Measurements["extraCharges"]> {
+  if (input === undefined) return [];
+  if (!Array.isArray(input) || input.length > 50)
+    throw new OperationsError("Use at most 50 additional charges.", 400);
+  const ids = new Set<string>();
+  return input.map((raw) => {
+    if (!raw || typeof raw !== "object")
+      throw new OperationsError("Check the additional charge.", 400);
+    const id = text(raw.id, 80, true);
+    if (ids.has(id))
+      throw new OperationsError("Remove duplicate additional charges.", 400);
+    ids.add(id);
+    const amount = units(raw.amountRmb, 2, false);
+    if (amount > BigInt("9999999999"))
+      throw new OperationsError("Check the additional charge amount.", 400);
+    return {
+      id,
+      reason: text(raw.reason, 400, true),
+      amountRmb: money(amount),
+    };
+  });
+}
+export function extraChargesTotal(
+  charges: NonNullable<Measurements["extraCharges"]>,
+) {
+  return money(
+    charges.reduce((total, c) => total + units(c.amountRmb, 2), BigInt(0)),
+  );
 }

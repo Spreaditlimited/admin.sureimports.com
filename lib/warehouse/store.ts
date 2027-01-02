@@ -1219,7 +1219,9 @@ export function warehouseStore(db: PrismaClient) {
             summary =
               'Actual forwarding cost recorded for this nominated-shipper dispatch.';
           } else if (action === 'quote_dispatch') {
-            staff(actor, 'REVIEWER');
+            staff(actor, row.originKind === 'PROCUREMENT' ? undefined : 'REVIEWER');
+            if (row.originKind === 'PROCUREMENT' && !doc.completedReceiptCheck)
+              throw new WarehouseError('Complete the final procurement warehouse confirmation before issuing a shipping quote.');
             const dispatch = findDispatch(doc, input.dispatchId);
             if (dispatch.state !== 'DRAFT')
               throw new WarehouseError('Only a draft dispatch can be quoted.');

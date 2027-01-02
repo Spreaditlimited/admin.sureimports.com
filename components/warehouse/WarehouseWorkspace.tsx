@@ -162,7 +162,7 @@ function statusLabel(value: string, customer = true) {
           ? 'Ready for your review'
           : 'Awaiting customer agreement',
         ACCEPTED: 'Plan agreed',
-        DISPATCHED: 'Dispatched',
+        DISPATCHED: 'Shipped',
         CHANGE_PENDING: 'Change awaiting refund',
         CANCELLED: 'Cancelled',
       } as Record<string, string>
@@ -216,10 +216,10 @@ export default function WarehouseWorkspace({
     action: string,
     payload: Record<string, unknown> = {},
   ) {
-    if (data?.originKind !== 'SHIPPING_ONLY') return true;
+    if (!data) return false;
     const copy = warehouseConfirmationCopy[action];
     if (!copy) throw new Error('Confirmation for this action is unavailable.');
-    const details = [{ label: 'Shipment', value: data.originId }];
+    const details = [{ label: data.originKind === 'PROCUREMENT' ? 'Order' : 'Shipment', value: data.originId }];
     const receipt = data.document.receipts.find(
       (item) => item.id === payload.receiptId,
     );
@@ -678,7 +678,7 @@ export default function WarehouseWorkspace({
             icon: Check,
           },
           {
-            label: 'Dispatches',
+            label: 'Shipped',
             value: data.document.dispatches.filter(
               (d) => d.state === 'DISPATCHED',
             ).length,
@@ -1592,7 +1592,7 @@ export default function WarehouseWorkspace({
                   </button>
                 </div>
               )}
-            {reviewer &&
+            {(reviewer || (warehouse && data.originKind === 'PROCUREMENT')) &&
               data.originKind !== 'SHIPPING_ONLY' &&
               d.state === 'DRAFT' && (
                 <QuoteForm

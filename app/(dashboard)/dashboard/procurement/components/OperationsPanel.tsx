@@ -1,4 +1,6 @@
 "use client";
+import { procurementConfirmation } from "@/lib/procurement/confirmation";
+import { useWarehouseConfirmation } from "@/components/warehouse/useWarehouseConfirmation";
 import TrackingNumberInput from "@/components/warehouse/TrackingNumberInput";
 import TrackingScanner from "@/components/warehouse/TrackingScanner";
 import { trackingKey } from "@/lib/warehouse/parcels";
@@ -28,6 +30,8 @@ import {
 import { toast } from "sonner";
 import {
   calculateBudget,
+  compareCustomerCosts,
+  initialDomesticCharges,
   type OperationsDoc,
   type CostDraft,
   type Budget,
@@ -66,6 +70,11 @@ type Data = {
     }[];
   };
   currentCnyPerUsd: string | null;
+  receiptReview: {
+    workspaceId: string | null;
+    complete: boolean;
+    separatePlans: boolean;
+  };
   receipts: {
     productId: string;
     ordered: number;
@@ -117,6 +126,8 @@ export default function OperationsPanel({
   pidOrder: string;
   onChange?: () => void;
 }) {
+  const { confirm, confirmationDialog } = useWarehouseConfirmation();
+  const submitting = useRef(false);
   const { user: warehouseAuthUser } = useAuth();
   const canOpenWarehouse = hasServiceAccess(
     "warehouse",
@@ -132,6 +143,12 @@ export default function OperationsPanel({
     [busy, setBusy] = useState(false),
     [draft, setDraft] = useState<CostDraft | null>(null),
     [editShipment, setEditShipment] = useState<SupplierShipment | null>(null);
+  const [shipmentFormVersion, setShipmentFormVersion] = useState(0);
+  const [parcelProducts, setParcelProducts] = useState<string[]>([]);
+  const [measurementsDirty, setMeasurementsDirty] = useState(false);
+  const [extraCharges, setExtraCharges] = useState<
+    NonNullable<NonNullable<OperationsDoc["measurements"]>["extraCharges"]>
+  >([]);
   const [arrivalTracking, setArrivalTracking] = useState("");
   const dirty = useRef(false),
     editRevision = useRef<number | null>(null),
@@ -143,7 +160,19 @@ export default function OperationsPanel({
       const d = await r.json();
       if (!r.ok) throw Error(d.message || "Unable to load operations.");
       setData(d);
-      if (!dirty.current) setDraft(structuredClone(d.doc.draft));
+      if (!dirty.current) {
+        const next = structuredClone(d.doc.draft) as CostDraft;
+        if (
+          ["DRAFT", "CHANGES_REQUESTED"].includes(d.doc.budgetState) &&
+          next.domestic.length === 1 &&
+          next.domestic[0].supplier === "Whole order" &&
+          !next.domestic[0].amount &&
+          !next.domestic[0].productIds
+        )
+          next.domestic = initialDomesticCharges(d.doc.source);
+        setDraft(next);
+        setExtraCharges(d.doc.measurements?.extraCharges || []);
+      }
       setTab(
         (current) =>
           current ||
@@ -178,10 +207,95 @@ export default function OperationsPanel({
       editRevision.current = data.revision;
   }
   async function act(action: string, body: Record<string, unknown> = {}) {
-    if (!data) return;
-    setBusy(true);
-    setFeedback(null);
+    if (!data || submitting.current) return;
+    submitting.current = true;
     try {
+      const details = [{ label: "Order", value: `#${data.orderNumber}` }];
+      const costDraft = body.draft as CostDraft | undefined;
+      if (costDraft && data.currentCnyPerUsd) {
+        try {
+          const budget = calculateBudget(
+            data.doc.source,
+            costDraft,
+            data.currentCnyPerUsd,
+          );
+          details.push({
+            label: "Buyer funding total",
+            value: `RMB ${budget.totalRmb}`,
+          });
+        } catch {
+          /* The server validates incomplete costing. */
+        }
+      } else if (action === "approve_costs" && data.budget)
+        details.push({
+          label: "Buyer funding total",
+          value: `RMB ${data.budget.totalRmb}`,
+        });
+      if (typeof body.amountRmb === "string")
+        details.push({ label: "Amount", value: `RMB ${body.amountRmb}` });
+      if (typeof body.reference === "string")
+        details.push({ label: "Transfer reference", value: body.reference });
+      if (typeof body.note === "string" && body.note.trim())
+        details.push({ label: "Your note", value: body.note });
+      const parcel = body.shipment as SupplierShipment | undefined;
+      if (parcel) {
+        details.push({
+          label: "Courier / tracking",
+          value: `${parcel.courier} · ${parcel.tracking}`,
+        });
+        details.push({
+          label: "Products",
+          value: parcel.items
+            .map(
+              (item) =>
+                `${data.doc.source.find((p) => p.id === item.productId)?.name || "Product"} × ${item.quantity}`,
+            )
+            .join("\n"),
+        });
+      }
+      if (action === "measure") {
+        const measurement = body.measurements as {
+          weightKg?: string;
+          cbm?: string;
+          billable?: string;
+          extraCharges?: Array<{ reason: string; amountRmb: string }>;
+        };
+        details.push({
+          label: "Measurements",
+          value: `Packed weight: ${measurement.weightKg || "—"} kg · volume: ${measurement.cbm || "—"} CBM · billable: ${measurement.billable || "—"} ${data.doc.billableUnit}`,
+        });
+        const extras = measurement.extraCharges as
+          Array<{ reason: string; amountRmb: string }> | undefined;
+        if (extras?.length)
+          details.push({
+            label: "Extra charges",
+            value: extras
+              .map((charge) => `${charge.reason}: RMB ${charge.amountRmb}`)
+              .join("\n"),
+          });
+      }
+      if (action === "receive_items") {
+        const receipts = body.receipts as
+          | Array<{ productId: string; received: string; accepted: string }>
+          | undefined;
+        if (receipts?.length)
+          details.push({
+            label: "Inspection quantities",
+            value: receipts
+              .map(
+                (receipt) =>
+                  `${data.doc.source.find((p) => p.id === receipt.productId)?.name || "Product"}: received ${receipt.received}, passed inspection ${receipt.accepted}`,
+              )
+              .join("\n"),
+          });
+      }
+      const copy = procurementConfirmation(action, details);
+      if (action === "verify_warehouse" && data.receiptReview?.separatePlans)
+        copy.description =
+          "Confirm all goods and customer reviews are complete. Release the buyer’s slot and continue the separate shipping plans in Warehouse.";
+      if (!(await confirm(copy))) return;
+      setBusy(true);
+      setFeedback(null);
       const r = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -196,6 +310,11 @@ export default function OperationsPanel({
       dirty.current = false;
       editRevision.current = null;
       setEditShipment(null);
+      if (action === "add_shipment" || action === "update_shipment") {
+        setShipmentFormVersion((version) => version + 1);
+        setParcelProducts([]);
+      }
+      if (action === "measure") setMeasurementsDirty(false);
       toast.success(result.message);
       setFeedback({ text: result.message, error: false });
       await load();
@@ -209,6 +328,7 @@ export default function OperationsPanel({
       toast.error(message);
       setFeedback({ text: message, error: true });
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
@@ -245,6 +365,26 @@ export default function OperationsPanel({
       preview = calculateBudget(d.source, draft, data.currentCnyPerUsd);
   } catch {}
   const totals = budgetEdit ? preview : data.budget || preview;
+  let costComparison: ReturnType<typeof compareCustomerCosts> | null = null;
+  const comparisonRate = budgetEdit
+    ? data.currentCnyPerUsd
+    : data.budget?.cnyPerUsd || data.currentCnyPerUsd;
+  try {
+    const comparisonDraft = budgetEdit ? draft : data.budget?.draft || draft;
+    if (comparisonDraft && comparisonRate)
+      costComparison = compareCustomerCosts(
+        d.source,
+        d.original.domesticEstimateUsd,
+        comparisonDraft,
+        comparisonRate,
+      );
+  } catch {}
+  function difference(value: string) {
+    const amount = Number(value);
+    return amount === 0
+      ? "No change"
+      : `${rmb(Math.abs(amount))} ${amount > 0 ? "higher" : "lower"}`;
+  }
   const issues = d.shipments.flatMap((s) =>
     Object.entries(s.receipts)
       .filter(([, r]) => r.issue && !r.resolved)
@@ -262,8 +402,8 @@ export default function OperationsPanel({
           { id: "funding", label: "Funding", icon: Wallet },
         ]
       : []),
-    { id: "dispatch", label: "Dispatches", icon: Truck },
-    { id: "warehouse", label: "Warehouse", icon: PackageCheck },
+    { id: "dispatch", label: "Arrivals", icon: Truck },
+    { id: "warehouse", label: "Inspected", icon: PackageCheck },
     { id: "history", label: "Activity", icon: History },
   ];
   const allAccepted =
@@ -271,6 +411,7 @@ export default function OperationsPanel({
     data.receipts.every((r) => r.accepted === r.ordered);
   return (
     <section data-si-card className="overflow-hidden" onChangeCapture={editing}>
+      {confirmationDialog}
       <header className="space-y-4 border-b border-border p-4 sm:p-5">
         {/* WarehouseAccessLinkMarker */}
         {canOpenWarehouse && (
@@ -278,7 +419,7 @@ export default function OperationsPanel({
             className={button}
             href={`/dashboard/warehouse?originKind=PROCUREMENT&originId=${encodeURIComponent(pidOrder)}`}
           >
-            Inspection photos & dispatches
+            Photos & shipped goods
           </a>
         )}
         <div className="flex items-start justify-between gap-3">
@@ -298,12 +439,15 @@ export default function OperationsPanel({
           <button
             className={button}
             aria-label="Reload saved operations"
-            onClick={() => {
+            onClick={async () => {
               if (
                 dirty.current &&
-                !window.confirm(
-                  "Discard unsaved entries and reload the saved records?",
-                )
+                !(await confirm({
+                  title: "Discard unsaved entries?",
+                  description:
+                    "Reload the saved records and discard the changes you have not saved.",
+                  confirmLabel: "Discard and reload",
+                }))
               )
                 return;
               dirty.current = false;
@@ -319,9 +463,9 @@ export default function OperationsPanel({
           {[
             ["Costs", human(d.budgetState)],
             ["Funding", human(data.funding.state)],
-            ["Dispatches", `${d.shipments.length} recorded`],
+            ["Arrivals", `${d.shipments.length} supplier parcels`],
             [
-              "Warehouse",
+              "Inspected",
               locked
                 ? "Verified"
                 : issues.length
@@ -408,34 +552,45 @@ export default function OperationsPanel({
                 </p>
               </div>
             )}
+            <div>
+              <h3 className="text-base font-semibold">
+                Products you are responsible for purchasing
+              </h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Buy the exact products, quantities and specifications below.
+                Confirm each unit price with the supplier.
+              </p>
+            </div>
             {d.source.map((p, i) => (
               <article
                 key={p.id}
-                className="space-y-3 rounded-xl border border-border p-4"
+                className="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-[minmax(0,1fr)_260px] sm:items-start"
               >
-                <div className="flex flex-wrap justify-between gap-2">
-                  <h4 className="text-sm font-semibold">{p.name}</h4>
-                  <span className="text-xs text-muted-foreground">
+                <div className="min-w-0 space-y-1">
+                  <h4 className="break-words text-sm font-semibold">
+                    {p.name}
+                  </h4>
+                  <span className="block text-xs text-muted-foreground">
                     Quantity {p.quantity} · ordered unit price {p.currency}{" "}
                     {p.estimatedUnit ?? "not recorded"}
                   </span>
+                  <p className="whitespace-pre-wrap break-words text-xs leading-5 text-muted-foreground">
+                    {p.info}
+                  </p>
+                  {p.link && (
+                    <a
+                      href={p.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 text-xs font-semibold text-primary"
+                    >
+                      Open supplier product
+                      <ExternalLink size={13} />
+                    </a>
+                  )}
                 </div>
-                <p className="whitespace-pre-wrap break-words text-xs leading-5 text-muted-foreground">
-                  {p.info}
-                </p>
-                {p.link && (
-                  <a
-                    href={p.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 text-xs font-semibold text-primary"
-                  >
-                    Open supplier product
-                    <ExternalLink size={13} />
-                  </a>
-                )}
                 {budgetEdit && draft ? (
-                  <div className="grid grid-cols-[minmax(0,1fr)_100px] gap-3">
+                  <div className="grid grid-cols-[minmax(0,1fr)_88px] items-end gap-2">
                     <Field label="Confirmed unit price">
                       <input
                         aria-label={`Confirmed price for ${p.name}`}
@@ -491,124 +646,194 @@ export default function OperationsPanel({
             <div className="space-y-3">
               <div>
                 <h4 className="text-sm font-semibold">
-                  Domestic transport to our China office
+                  Delivery to our China warehouse
                 </h4>
                 <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                  Enter one total for the whole order, or separate supplier
-                  delivery charges. Count each delivery charge once. Enter 0
-                  when delivery is free.
+                  Enter the delivery charge for each product. We calculate the
+                  total. Enter 0 if delivery is free or included in another
+                  product’s delivery charge.
                 </p>
               </div>
               {(budgetEdit
                 ? draft?.domestic
                 : data.budget?.draft.domestic || draft?.domestic
-              )?.map((c, i) => (
-                <div
-                  key={c.id}
-                  className="grid grid-cols-1 gap-3 rounded-lg bg-muted/30 p-3 sm:grid-cols-[minmax(0,1fr)_130px_100px_40px]"
-                >
-                  {budgetEdit && draft ? (
-                    <>
-                      <Field label="Supplier / delivery charge">
-                        <input
-                          className={input}
-                          maxLength={160}
-                          value={c.supplier}
-                          onChange={(e) =>
-                            setDraft({
-                              ...draft,
-                              domestic: draft.domestic.map((x, n) =>
-                                n === i
-                                  ? { ...x, supplier: e.target.value }
-                                  : x,
-                              ),
-                            })
-                          }
-                        />
-                      </Field>
-                      <Field label="Actual charge">
-                        <input
-                          className={input}
-                          aria-label={`Transport amount ${i + 1}`}
-                          inputMode="decimal"
-                          value={c.amount}
-                          onChange={(e) =>
-                            setDraft({
-                              ...draft,
-                              domestic: draft.domestic.map((x, n) =>
-                                n === i ? { ...x, amount: e.target.value } : x,
-                              ),
-                            })
-                          }
-                        />
-                      </Field>
-                      <Field label="Currency">
-                        <select
-                          className={input}
-                          value={c.currency}
-                          onChange={(e) =>
-                            setDraft({
-                              ...draft,
-                              domestic: draft.domestic.map((x, n) =>
-                                n === i
-                                  ? {
-                                      ...x,
-                                      currency: e.target.value as "CNY" | "USD",
-                                    }
-                                  : x,
-                              ),
-                            })
-                          }
-                        >
-                          <option value="CNY">RMB</option>
-                          <option value="USD">USD</option>
-                        </select>
-                      </Field>
-                      <button
-                        disabled={draft.domestic.length === 1}
-                        aria-label={`Remove transport charge ${i + 1}`}
-                        className={`${button} self-end`}
-                        onClick={() =>
-                          setDraft({
-                            ...draft,
-                            domestic: draft.domestic.filter((_, n) => n !== i),
-                          })
-                        }
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </>
-                  ) : (
-                    <p className="text-sm sm:col-span-4">
-                      {c.supplier} · {c.currency} {c.amount}
+              )?.map((charge, i) => {
+                const productNames = (charge.productIds || [])
+                  .map(
+                    (id) => d.source.find((product) => product.id === id)?.name,
+                  )
+                  .filter(Boolean)
+                  .join(" · ");
+                const label = productNames || charge.supplier;
+                return (
+                  <div
+                    key={charge.id}
+                    className="grid grid-cols-[minmax(0,1fr)_100px] items-end gap-3 rounded-lg bg-muted/30 p-4 sm:grid-cols-[minmax(0,1fr)_160px_100px]"
+                  >
+                    <p className="col-span-2 min-w-0 break-words text-sm font-medium sm:col-span-1 sm:self-center">
+                      {label}
                     </p>
-                  )}
-                </div>
-              ))}
-              {budgetEdit && draft && (
-                <button
-                  className={button}
-                  onClick={() => {
-                    editing();
-                    setDraft({
-                      ...draft,
-                      domestic: [
-                        ...draft.domestic,
-                        {
-                          id: crypto.randomUUID(),
-                          supplier: `Supplier ${draft.domestic.length + 1}`,
-                          amount: "",
-                          currency: "CNY",
-                        },
-                      ],
-                    });
-                  }}
-                >
-                  <Plus size={15} />
-                  Add supplier delivery charge
-                </button>
-              )}
+                    {budgetEdit && draft ? (
+                      <>
+                        <Field label="Delivery charge">
+                          <input
+                            className={input}
+                            aria-label={`Delivery charge for ${label}`}
+                            inputMode="decimal"
+                            value={charge.amount}
+                            onChange={(event) =>
+                              setDraft({
+                                ...draft,
+                                domestic: draft.domestic.map((row, index) =>
+                                  index === i
+                                    ? { ...row, amount: event.target.value }
+                                    : row,
+                                ),
+                              })
+                            }
+                          />
+                        </Field>
+                        <Field label="Currency">
+                          <select
+                            className={input}
+                            aria-label={`Delivery currency for ${label}`}
+                            value={charge.currency}
+                            onChange={(event) =>
+                              setDraft({
+                                ...draft,
+                                domestic: draft.domestic.map((row, index) =>
+                                  index === i
+                                    ? {
+                                        ...row,
+                                        currency: event.target.value as
+                                          "CNY" | "USD",
+                                      }
+                                    : row,
+                                ),
+                              })
+                            }
+                          >
+                            <option value="CNY">RMB</option>
+                            <option value="USD">USD</option>
+                          </select>
+                        </Field>
+                      </>
+                    ) : (
+                      <p className="col-span-2 text-sm font-medium sm:text-right">
+                        {charge.currency === "CNY" ? "RMB" : "USD"}{" "}
+                        {charge.amount || "Not submitted"}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
             </div>
+            <section
+              className="space-y-3 rounded-lg border border-border p-3"
+              aria-label="Customer estimate compared with buyer costs"
+            >
+              <div>
+                <h4 className="text-sm font-semibold">
+                  Customer estimate vs buyer costs
+                </h4>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  Product totals include quantity. Both columns use US$1 = RMB{" "}
+                  {comparisonRate || "—"}
+                  {data.budget && !budgetEdit
+                    ? " from the submitted costing"
+                    : " at the current system rate"}
+                  . Excludes the buyer’s fee and international shipping.
+                </p>
+              </div>
+              {costComparison ? (
+                <>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[490px] text-sm">
+                      <thead>
+                        <tr className="border-b border-border text-left text-xs text-muted-foreground">
+                          <th scope="col" className="py-2 pr-3 font-medium">
+                            Cost
+                          </th>
+                          <th
+                            scope="col"
+                            className="px-2 py-2 text-right font-medium"
+                          >
+                            Customer estimate
+                          </th>
+                          <th
+                            scope="col"
+                            className="px-2 py-2 text-right font-medium"
+                          >
+                            Buyer actual
+                          </th>
+                          <th
+                            scope="col"
+                            className="py-2 pl-2 text-right font-medium"
+                          >
+                            Difference
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {[
+                          ...costComparison.products.map((row) => ({
+                            ...row,
+                            key: row.productId,
+                            label: row.name,
+                          })),
+                          {
+                            ...costComparison.domestic,
+                            key: "domestic",
+                            label: "Delivery to China warehouse",
+                          },
+                          {
+                            ...costComparison.total,
+                            key: "total",
+                            label: "Products + domestic delivery",
+                          },
+                        ].map((row) => (
+                          <tr
+                            key={row.key}
+                            className={`border-b border-border/60 last:border-0 ${row.key === "total" ? "font-semibold" : ""}`}
+                          >
+                            <th
+                              scope="row"
+                              className="py-2 pr-3 text-left font-inherit"
+                            >
+                              {row.label}
+                            </th>
+                            <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">
+                              {rmb(row.estimatedRmb)}
+                            </td>
+                            <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">
+                              {rmb(row.actualRmb)}
+                            </td>
+                            <td className="whitespace-nowrap py-2 pl-2 text-right tabular-nums">
+                              {difference(row.differenceRmb)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="text-sm font-medium" role="status">
+                    {Number(costComparison.total.differenceRmb) === 0
+                      ? "The buyer’s product and domestic delivery costs match the customer’s estimate."
+                      : `The buyer’s product and domestic delivery costs are ${difference(costComparison.total.differenceRmb)} than the customer’s estimate.`}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    This comparison does not change the customer’s paid order or
+                    issue a charge or refund.
+                  </p>
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  The difference appears once all actual product and delivery
+                  charges are entered and the original prices and exchange rate
+                  are available.
+                </p>
+              )}
+            </section>
             <dl className="grid gap-3 rounded-xl bg-primary/5 p-4 text-sm sm:grid-cols-2">
               {[
                 ["Products", totals?.productsRmb],
@@ -789,6 +1014,29 @@ export default function OperationsPanel({
               returned; it does not initiate a bank transfer or create another
               customer payment.
             </p>
+            {!locked && d.budgetState !== "APPROVED" && (
+              <div className="rounded-lg bg-muted/40 p-4 text-sm">
+                <p className="font-medium">
+                  {d.budgetState === "SUBMITTED"
+                    ? "Approve the buyer’s costs before recording funds"
+                    : "Waiting for the buyer’s costs"}
+                </p>
+                <p className="mt-1 text-muted-foreground">
+                  {d.budgetState === "SUBMITTED"
+                    ? "The costing has been submitted. Review and approve it in Costs, then return here to record the amount sent in RMB."
+                    : "The buyer must submit confirmed product and domestic delivery costs. Once the reviewer approves them, you can record the funds sent here."}
+                </p>
+                {roles.reviewer && d.budgetState === "SUBMITTED" && (
+                  <button
+                    type="button"
+                    className={`${button} mt-3`}
+                    onClick={() => setTab("costs")}
+                  >
+                    Review submitted costs
+                  </button>
+                )}
+              </div>
+            )}
             {roles.canFund &&
               !locked &&
               d.budgetState === "APPROVED" &&
@@ -880,24 +1128,34 @@ export default function OperationsPanel({
         {tab === "dispatch" && (
           <div className="space-y-5">
             <p className="text-sm leading-6 text-muted-foreground">
-              Record supplier deliveries and the products in each parcel.
-              Warehouse checks stay linked to these tracking details.
+              Add one record for each parcel a supplier sends to our China
+              warehouse. A parcel can contain several products. If another
+              supplier sends goods, or the same supplier sends a separate
+              parcel, add another record with its own tracking number. The
+              warehouse manager confirms receipt under Inspected.
             </p>
-            {d.shipments.map((s) => (
+            <h4 className="text-sm font-semibold">
+              Recorded supplier parcels · {d.shipments.length}
+            </h4>
+            {!d.shipments.length && (
+              <p className="text-sm text-muted-foreground">
+                No supplier parcels recorded yet. Add the first one below.
+              </p>
+            )}
+            {d.shipments.map((s, parcelIndex) => (
               <article
                 key={s.id}
                 className="space-y-3 rounded-xl border border-border p-4"
               >
                 <div className="flex flex-wrap justify-between gap-3">
                   <div>
-                    <h4 className="text-sm font-semibold">{s.supplier}</h4>
+                    <h4 className="text-sm font-semibold">
+                      Parcel {parcelIndex + 1}
+                    </h4>
                     <p className="mt-1 break-all text-sm text-muted-foreground">
                       {s.tracking
                         ? `${s.courier} · ${s.tracking}`
                         : `Tracking unavailable: ${s.noTrackingReason}`}
-                    </p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Dispatched {s.dispatchedAt}
                     </p>
                   </div>
                   {roles.buyer &&
@@ -907,10 +1165,13 @@ export default function OperationsPanel({
                         className={button}
                         onClick={() => {
                           setEditShipment(s);
+                          setParcelProducts(
+                            s.items.map((item) => item.productId),
+                          );
                           editRevision.current = data.revision;
                         }}
                       >
-                        Edit dispatch
+                        Edit parcel
                       </button>
                     )}
                 </div>
@@ -932,11 +1193,12 @@ export default function OperationsPanel({
             ))}
             {roles.buyer && !locked && (
               <form
-                key={editShipment?.id || "new"}
+                key={editShipment?.id || `new-${shipmentFormVersion}`}
                 className="space-y-4 rounded-xl bg-muted/30 p-4"
                 onSubmit={(e) => {
                   const f = form(e);
                   const items = d.source
+                    .filter((p) => parcelProducts.includes(p.id))
                     .map((p) => ({
                       productId: p.id,
                       quantity: String(f.get(`quantity:${p.id}`) || ""),
@@ -945,11 +1207,9 @@ export default function OperationsPanel({
                   void act(editShipment ? "update_shipment" : "add_shipment", {
                     shipment: {
                       id: editShipment?.id,
-                      supplier: f.get("supplier"),
                       courier: f.get("courier"),
                       tracking: f.get("tracking"),
                       noTrackingReason: f.get("reason"),
-                      dispatchedAt: f.get("date"),
                       items,
                     },
                   });
@@ -957,86 +1217,176 @@ export default function OperationsPanel({
               >
                 <h4 className="text-sm font-semibold">
                   {editShipment
-                    ? "Edit supplier dispatch"
-                    : "Add supplier dispatch"}
+                    ? "Edit supplier parcel"
+                    : d.shipments.length
+                      ? "Add another supplier parcel"
+                      : "Add the first supplier parcel"}
                 </h4>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Supplier">
-                    <input
-                      className={input}
-                      name="supplier"
-                      defaultValue={editShipment?.supplier}
-                      maxLength={160}
-                      required
-                    />
-                  </Field>
-                  <Field label="Dispatch date">
-                    <input
-                      type="date"
-                      className={input}
-                      name="date"
-                      defaultValue={
-                        editShipment?.dispatchedAt ||
-                        new Date().toISOString().slice(0, 10)
-                      }
-                      required
-                    />
-                  </Field>
-                  <Field label="Courier">
-                    <input
-                      className={input}
-                      name="courier"
-                      defaultValue={editShipment?.courier}
-                      maxLength={100}
-                    />
-                  </Field>
-                  <Field label="Tracking number">
-                    <TrackingNumberInput
-                      className={input}
-                      defaultValue={editShipment?.tracking}
-                      disabled={busy}
-                    />
-                  </Field>
-                </div>
-                <div className="space-y-3">
-                  {d.source.map((p) => (
-                    <Field
-                      key={p.id}
-                      label={`${p.name} · quantity in this dispatch`}
-                    >
-                      <input
-                        className={input}
-                        name={`quantity:${p.id}`}
-                        inputMode="decimal"
-                        placeholder="Leave blank if not included"
-                        defaultValue={
-                          editShipment?.items.find((i) => i.productId === p.id)
-                            ?.quantity || ""
-                        }
-                      />
-                    </Field>
-                  ))}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button className={primary} disabled={busy}>
-                    Save dispatch
-                  </button>
-                  {editShipment && (
-                    <button
-                      type="button"
-                      className={button}
-                      onClick={() => setEditShipment(null)}
-                    >
-                      Cancel editing
-                    </button>
-                  )}
-                </div>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  Select the product first, then enter its quantity, courier and
+                  tracking number. You can add more products if they are in the
+                  same parcel.
+                </p>
+                <Field
+                  label={
+                    parcelProducts.length
+                      ? "Add another product to this parcel"
+                      : "Select a product"
+                  }
+                >
+                  <select
+                    className={input}
+                    aria-label="Select a product for this parcel"
+                    value=""
+                    disabled={busy || parcelProducts.length === d.source.length}
+                    onChange={(event) => {
+                      const id = event.target.value;
+                      if (id)
+                        setParcelProducts((current) =>
+                          current.includes(id) ? current : [...current, id],
+                        );
+                    }}
+                  >
+                    <option value="">
+                      {parcelProducts.length === d.source.length
+                        ? "All products selected"
+                        : "Choose an ordered product"}
+                    </option>
+                    {d.source
+                      .filter((product) => !parcelProducts.includes(product.id))
+                      .map((product) => (
+                        <option key={product.id} value={product.id}>
+                          {product.name}
+                        </option>
+                      ))}
+                  </select>
+                </Field>
+                {parcelProducts.length > 0 && (
+                  <>
+                    <fieldset className="space-y-2">
+                      <legend className="mb-2 text-sm font-semibold">
+                        Selected products
+                      </legend>
+                      {d.source
+                        .filter((product) =>
+                          parcelProducts.includes(product.id),
+                        )
+                        .map((p) => {
+                          const assigned = d.shipments
+                            .filter(
+                              (shipment) => shipment.id !== editShipment?.id,
+                            )
+                            .flatMap((shipment) => shipment.items)
+                            .filter((item) => item.productId === p.id)
+                            .reduce(
+                              (sum, item) => sum + Number(item.quantity),
+                              0,
+                            );
+                          return (
+                            <div
+                              key={p.id}
+                              className="grid gap-2 rounded-lg border border-border p-3 sm:grid-cols-[minmax(0,1fr)_160px] sm:items-center"
+                            >
+                              <div className="min-w-0">
+                                <p className="break-words text-sm font-medium">
+                                  {p.name}
+                                </p>
+                                <p className="mt-1 text-xs text-muted-foreground">
+                                  Ordered {p.quantity} · recorded in other
+                                  parcels {assigned}
+                                </p>
+                                <button
+                                  type="button"
+                                  className="si-button si-button-ghost si-button-sm mt-1"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    setParcelProducts((current) =>
+                                      current.filter((id) => id !== p.id),
+                                    )
+                                  }
+                                >
+                                  Remove product
+                                </button>
+                              </div>
+                              <Field label="Quantity in this parcel">
+                                <input
+                                  className={input}
+                                  name={`quantity:${p.id}`}
+                                  aria-label={`Quantity of ${p.name} in this parcel`}
+                                  inputMode="decimal"
+                                  placeholder="Enter quantity"
+                                  required
+                                  defaultValue={
+                                    editShipment?.items.find(
+                                      (item) => item.productId === p.id,
+                                    )?.quantity || ""
+                                  }
+                                />
+                              </Field>
+                            </div>
+                          );
+                        })}
+                    </fieldset>
+                    <h5 className="text-sm font-semibold">
+                      Courier and tracking
+                    </h5>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field label="Courier">
+                        <input
+                          className={input}
+                          name="courier"
+                          defaultValue={editShipment?.courier}
+                          maxLength={100}
+                          required
+                        />
+                      </Field>
+                      <Field label="Tracking number">
+                        <TrackingNumberInput
+                          className={input}
+                          defaultValue={editShipment?.tracking}
+                          disabled={busy}
+                        />
+                      </Field>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button className={primary} disabled={busy}>
+                        {busy
+                          ? "Saving parcel…"
+                          : editShipment
+                            ? "Save parcel changes"
+                            : "Save parcel & add another"}
+                      </button>
+                      {editShipment && (
+                        <button
+                          type="button"
+                          className={button}
+                          onClick={() => {
+                            setEditShipment(null);
+                            setParcelProducts([]);
+                          }}
+                        >
+                          Cancel editing
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
               </form>
             )}
           </div>
         )}
         {tab === "warehouse" && (
           <div className="space-y-5">
+            <div>
+              <h4 className="text-base font-semibold">
+                Goods checked by the warehouse manager
+              </h4>
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                Record the quantities received and the inspection results for
+                each supplier parcel. Goods leaving our warehouse are recorded
+                separately as Shipped.
+              </p>
+            </div>
             <div className="space-y-3">
               {d.source.map((p) => {
                 const t = data.receipts.find((r) => r.productId === p.id);
@@ -1276,6 +1626,7 @@ export default function OperationsPanel({
               {roles.warehouse && !locked ? (
                 <form
                   className="space-y-3"
+                  onChange={() => setMeasurementsDirty(true)}
                   onSubmit={(e) => {
                     const f = form(e);
                     void act("measure", {
@@ -1284,6 +1635,7 @@ export default function OperationsPanel({
                         cbm: f.get("cbm"),
                         billable: f.get("billable"),
                         note: f.get("note"),
+                        extraCharges,
                       },
                     });
                   }}
@@ -1325,6 +1677,98 @@ export default function OperationsPanel({
                       </Field>
                     )}
                   </div>
+                  <div className="space-y-3 rounded-xl bg-muted/30 p-4">
+                    <h4 className="text-sm font-semibold">
+                      Additional shipping charges
+                    </h4>
+                    {data.receiptReview?.separatePlans && (
+                      <p className="text-xs leading-5 text-primary">
+                        This order has separate shipping plans. Enter extras on
+                        the relevant plan in Warehouse, rather than here.
+                      </p>
+                    )}
+                    <p className="text-xs leading-5 text-muted-foreground">
+                      Only add genuine extra charges. Give a clear reason for
+                      each one; the customer will see it. Standard consolidation
+                      and checking remain free when Sure Imports ships the
+                      goods.
+                    </p>
+                    {extraCharges.map((charge, i) => (
+                      <div
+                        key={charge.id}
+                        className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_140px_auto]"
+                      >
+                        <Field label="Reason for the charge">
+                          <input
+                            className={input}
+                            required
+                            maxLength={400}
+                            value={charge.reason}
+                            onChange={(e) =>
+                              setExtraCharges(
+                                extraCharges.map((c, n) =>
+                                  n === i
+                                    ? { ...c, reason: e.target.value }
+                                    : c,
+                                ),
+                              )
+                            }
+                          />
+                        </Field>
+                        <Field label="Amount · RMB">
+                          <input
+                            className={input}
+                            required
+                            inputMode="decimal"
+                            value={charge.amountRmb}
+                            onChange={(e) =>
+                              setExtraCharges(
+                                extraCharges.map((c, n) =>
+                                  n === i
+                                    ? { ...c, amountRmb: e.target.value }
+                                    : c,
+                                ),
+                              )
+                            }
+                          />
+                        </Field>
+                        <button
+                          type="button"
+                          className="si-button si-button-icon si-button-outline inline-flex h-10 w-10 items-center justify-center justify-self-end self-start border border-border p-0 sm:mt-6"
+                          aria-label={`Remove additional charge ${i + 1}`}
+                          onClick={() => {
+                            editing();
+                            setMeasurementsDirty(true);
+                            setExtraCharges(
+                              extraCharges.filter((_, n) => n !== i),
+                            );
+                          }}
+                        >
+                          <Trash2 size={15} className="shrink-0" />
+                        </button>
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      className={button}
+                      disabled={busy || extraCharges.length >= 50}
+                      onClick={() => {
+                        editing();
+                        setMeasurementsDirty(true);
+                        setExtraCharges([
+                          ...extraCharges,
+                          {
+                            id: crypto.randomUUID(),
+                            reason: "",
+                            amountRmb: "",
+                          },
+                        ]);
+                      }}
+                    >
+                      <Plus size={15} />
+                      Add an extra charge
+                    </button>
+                  </div>
                   <Field label="Warehouse measurement note">
                     <input
                       className={input}
@@ -1341,6 +1785,11 @@ export default function OperationsPanel({
                 <p className="text-sm">
                   {d.measurements.weightKg} KG · {d.measurements.cbm} CBM ·
                   billable {d.measurements.billable} {d.billableUnit}
+                  {d.measurements.extraCharges?.map((c) => (
+                    <span key={c.id} className="mt-2 block">
+                      {c.reason} · {rmb(c.amountRmb)}
+                    </span>
+                  ))}
                 </p>
               ) : (
                 <p className="text-sm text-muted-foreground">
@@ -1360,8 +1809,15 @@ export default function OperationsPanel({
                 }}
               >
                 <h4 className="text-sm font-semibold">
-                  Final warehouse confirmation
+                  Confirm goods and move to shipping
                 </h4>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  Complete the customer receipt reviews in the warehouse record
+                  first. Your final confirmation uses the saved measurements and
+                  additional charges to move this order to Pay for Shipping. No
+                  further routine reviewer approval is needed. Separate shipping
+                  plans keep their own calculations.
+                </p>
                 <ul className="space-y-2 text-xs leading-5">
                   {[
                     [allAccepted, "Every ordered quantity accepted as correct"],
@@ -1369,7 +1825,14 @@ export default function OperationsPanel({
                       !issues.length && !!d.shipments.length,
                       "All supplier shipment issues resolved",
                     ],
-                    [!!d.measurements, "Packed measurements recorded"],
+                    [
+                      !!data.receiptReview?.complete,
+                      "Customer receipt reviews completed",
+                    ],
+                    [
+                      !!d.measurements,
+                      "Packed measurements and extra charges saved",
+                    ],
                     [
                       data.funding.state === "FUNDED",
                       "Buyer funding fully reconciled",
@@ -1386,6 +1849,16 @@ export default function OperationsPanel({
                     </li>
                   ))}
                 </ul>
+                {!data.receiptReview?.complete &&
+                  data.receiptReview?.workspaceId &&
+                  canOpenWarehouse && (
+                    <a
+                      className="inline-flex text-sm font-semibold text-primary"
+                      href={`/dashboard/warehouse?record=${encodeURIComponent(data.receiptReview.workspaceId)}`}
+                    >
+                      Open receipt reviews in Warehouse
+                    </a>
+                  )}
                 <Field label="Final warehouse note">
                   <textarea
                     className={input}
@@ -1405,6 +1878,12 @@ export default function OperationsPanel({
                   checked against the original specifications, and all
                   discrepancies are resolved.
                 </label>
+                {measurementsDirty && (
+                  <p role="status" className="text-xs text-primary">
+                    Save the updated measurements and charges before final
+                    confirmation.
+                  </p>
+                )}
                 <button
                   className={primary}
                   disabled={
@@ -1412,11 +1891,13 @@ export default function OperationsPanel({
                     !allAccepted ||
                     !!issues.length ||
                     !d.measurements ||
+                    !data.receiptReview?.complete ||
+                    measurementsDirty ||
                     data.funding.state !== "FUNDED"
                   }
                 >
                   <PackageCheck size={16} />
-                  Verify all goods &amp; release buyer
+                  Confirm goods &amp; move to shipping
                 </button>
               </form>
             )}
@@ -1426,7 +1907,10 @@ export default function OperationsPanel({
                 <p className="mt-1 text-sm">
                   Confirmed{" "}
                   {new Date(d.warehouseVerified!.at).toLocaleString("en-GB")}.
-                  The buyer’s active-order slot has been released.
+                  The buyer’s active-order slot has been released.{" "}
+                  {d.shippingFinalization?.mode === "STANDARD"
+                    ? "The order is now in Pay for Shipping; the customer can view and pay any shipping balance."
+                    : "Continue the separate shipping plans in the warehouse record."}
                 </p>
               </div>
             )}

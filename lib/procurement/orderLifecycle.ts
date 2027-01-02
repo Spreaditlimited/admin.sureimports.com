@@ -1,3 +1,4 @@
+import { customerShippingCosts } from "./customerShippingCosts";
 import { procurementTrainingReward } from './trainingReward';
 import { purchasingFeePercent } from './feePolicy';
 import { orderDeviceRates, deviceShippingBreakdown } from './deviceShipping';
@@ -148,6 +149,14 @@ export async function getProcurementOrderLifecycle(pidOrder: string) {
   const grandTotalUsd = useLatestEstimate
     ? dynamicGrandTotalUsd
     : finite(order.orderTotalCost, dynamicGrandTotalUsd);
+  // One primary-key read only after reconciliation; historical orders remain unchanged.
+  const confirmedStages = ['pay-for-shipping', 'bank-pending-shipping-orders', 'in-transit', 'ready-for-pickup', 'completed'];
+  let confirmedShippingCosts: ReturnType<typeof customerShippingCosts> = null;
+  if (confirmedStages.includes(order.status || '')) {
+    const [operations] = await prisma.$queryRaw<{ data: string }[]>`SELECT data FROM procurement_operations WHERE pidOrder=${pidOrder}`;
+    if (operations) confirmedShippingCosts = customerShippingCosts(operations.data);
+  }
+  const actualAdditionalShippingCostUsd = Number(confirmedShippingCosts?.extraRmb || 0) / cnyPerUsd;
   const actualMeasurement = finite(order.orderWeight);
   const actualDomesticShippingCostUsd = finite(order.shippingCost1) / cnyPerUsd;
   const actualInternationalShippingCostUsd = deviceShipping.totalNgn / ngnPerUsd + shippingCostInUsd(
@@ -157,7 +166,7 @@ export async function getProcurementOrderLifecycle(pidOrder: string) {
     ngnPerUsd,
   );
   const actualTotalShippingCostUsd =
-    actualDomesticShippingCostUsd + actualInternationalShippingCostUsd;
+    actualDomesticShippingCostUsd + actualInternationalShippingCostUsd + actualAdditionalShippingCostUsd;
 
   return {
     order,
@@ -183,6 +192,8 @@ export async function getProcurementOrderLifecycle(pidOrder: string) {
     vatValueUsd,
     grandTotalUsd,
     actualMeasurement,
+    confirmedShippingCosts,
+    actualAdditionalShippingCostUsd,
     actualDomesticShippingCostUsd,
     actualInternationalShippingCostUsd,
     actualTotalShippingCostUsd,
