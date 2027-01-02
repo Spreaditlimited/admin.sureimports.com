@@ -100,19 +100,24 @@ export async function trainingAction(formData: FormData) {
               throw Error("This session is already closed.");
             await tx.$executeRaw`UPDATE training_sessions SET status='CANCELLED',updatedAt=NOW(3) WHERE startsAt=${startsAt}`;
             const registrations = await tx.$queryRaw<
-              Array<{ id: string }>
-            >`SELECT id FROM training_registrations WHERE startsAt=${startsAt} AND status='REGISTERED'`;
+              Array<{ id: string; bookingKey: string }>
+            >`SELECT id,'' bookingKey FROM training_registrations WHERE startsAt=${startsAt} AND status='REGISTERED' UNION ALL SELECT registrationId id,id bookingKey FROM training_rebookings WHERE startsAt=${startsAt} AND status='REGISTERED'`;
             for (const row of registrations) {
-              await tx.$executeRaw`UPDATE training_outbox SET status='CANCELLED',updatedAt=NOW(3) WHERE registrationId=${row.id} AND status='PENDING'`;
-              await tx.$executeRaw`INSERT IGNORE INTO training_outbox(id,registrationId,kind,dueAt) VALUES(${randomUUID()},${row.id},'CANCELLED',NOW(3))`;
+              await tx.$executeRaw`UPDATE training_outbox SET status='CANCELLED',updatedAt=NOW(3) WHERE registrationId=${row.id} AND bookingKey=${row.bookingKey} AND status='PENDING'`;
+              await tx.$executeRaw`INSERT IGNORE INTO training_outbox(id,registrationId,bookingKey,kind,dueAt) VALUES(${randomUUID()},${row.id},${row.bookingKey},'CANCELLED',NOW(3))`;
             }
           } else if (action === "attendance") {
             const status = String(formData.get("status") || "");
             if (!["ATTENDED", "NO_SHOW"].includes(status))
               throw Error("Choose an attendance outcome.");
-            const [row] = await tx.$queryRaw<
-              Array<{ startsAt: Date; sessionStatus: string }>
-            >`SELECT r.startsAt,s.status AS sessionStatus FROM training_registrations r JOIN training_sessions s ON s.startsAt=r.startsAt WHERE r.id=${id}`;
+            const bookingKey = String(formData.get("bookingKey") || "");
+            const [row] = bookingKey
+              ? await tx.$queryRaw<
+                  Array<{ startsAt: Date; sessionStatus: string }>
+                >`SELECT b.startsAt,s.status sessionStatus FROM training_rebookings b JOIN training_sessions s ON s.startsAt=b.startsAt WHERE b.id=${bookingKey} AND b.registrationId=${id}`
+              : await tx.$queryRaw<
+                  Array<{ startsAt: Date; sessionStatus: string }>
+                >`SELECT r.startsAt,s.status AS sessionStatus FROM training_registrations r JOIN training_sessions s ON s.startsAt=r.startsAt WHERE r.id=${id}`;
             if (
               !row ||
               row.sessionStatus !== "OPEN" ||
@@ -122,7 +127,10 @@ export async function trainingAction(formData: FormData) {
               throw Error(
                 "Attendance can only be recorded after the session has started; no-show after it has ended.",
               );
-            await tx.$executeRaw`UPDATE training_registrations SET status=${status},updatedAt=NOW(3) WHERE id=${id}`;
+            if (bookingKey)
+              await tx.$executeRaw`UPDATE training_rebookings SET status=${status},updatedAt=NOW(3) WHERE id=${bookingKey} AND registrationId=${id}`;
+            else
+              await tx.$executeRaw`UPDATE training_registrations SET status=${status},updatedAt=NOW(3) WHERE id=${id}`;
           } else if (action === "retry_rejected") {
             // An uncertain provider acknowledgement must never be blindly resent.
             await tx.$executeRaw`UPDATE training_outbox SET status='PENDING',dueAt=NOW(3),lastError=NULL,updatedAt=NOW(3) WHERE id=${id} AND status='FAILED' AND lastError='EMAIL_REJECTED' AND attempts<5`;

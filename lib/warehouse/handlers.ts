@@ -53,6 +53,8 @@ export function warehouseHandlers(
           LEFT JOIN orders o ON w.originKind='PROCUREMENT' AND o.pidOrder=w.originId AND o.pidUser=w.pidUser
           LEFT JOIN procurement_operations po ON w.originKind='PROCUREMENT' AND po.pidOrder=w.originId
           WHERE ${actor.kind === 'CUSTOMER' ? Prisma.sql`w.pidUser=${actor.id}` : Prisma.sql`((${actor.scopes?.includes('PROCUREMENT') ?? true} AND w.originKind='PROCUREMENT') OR (${actor.scopes?.includes('SHIPPING_ONLY') ?? true} AND w.originKind='SHIPPING_ONLY'))`}
+          AND ((w.originKind='SHIPPING_ONLY' AND s.pidShippingOnly IS NOT NULL AND COALESCE(s.status,'')<>'request-cancelled')
+            OR (w.originKind='PROCUREMENT' AND o.pidOrder IS NOT NULL))
           ${warehouseSearchFilter(search, actor.kind !== 'CUSTOMER')}
           ORDER BY w.updatedAt DESC LIMIT 100`;
         return {

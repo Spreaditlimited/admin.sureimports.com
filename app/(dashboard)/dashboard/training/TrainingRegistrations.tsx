@@ -1,3 +1,5 @@
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import type { ReactNode } from "react";
 import { ChevronDown, CalendarDays } from "lucide-react";
 import {
@@ -38,7 +40,7 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
     </div>
   );
 }
-export default function TrainingRegistrations({
+export default async function TrainingRegistrations({
   rows,
   measurements,
   available,
@@ -49,6 +51,22 @@ export default function TrainingRegistrations({
   available: boolean;
   canEdit: boolean;
 }) {
+  const bookings = rows.length
+    ? await prisma.$queryRaw<
+        Array<{
+          id: string;
+          registrationId: string;
+          startsAt: Date;
+          previousStartsAt: Date;
+          status: string;
+          sessionStatus: string;
+          createdAt: Date;
+          joinedAt: Date | null;
+        }>
+      >(
+        Prisma.sql`SELECT b.id,b.registrationId,b.startsAt,b.previousStartsAt,b.status,b.createdAt,b.joinedAt,s.status sessionStatus FROM training_rebookings b JOIN training_sessions s ON s.startsAt=b.startsAt WHERE b.registrationId IN (${Prisma.join(rows.map((row) => row.id))}) ORDER BY b.startsAt DESC`,
+      )
+    : [];
   const records = new Map(measurements.map((m) => [m.registrationId, m]));
   return (
     <div className="mt-6 space-y-3">
@@ -112,14 +130,14 @@ export default function TrainingRegistrations({
                     {measurementDate(row.createdAt)}
                   </Detail>
                   <Detail label="WhatsApp">{row.whatsapp}</Detail>
-                  <Detail label="Session">
+                  <Detail label="Original session">
                     <span className="inline-flex items-start gap-2">
                       <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                       {measurementDate(row.startsAt)} ·{" "}
                       {row.sessionStatus === "OPEN" ? "Open" : "Cancelled"}
                     </span>
                   </Detail>
-                  <Detail label="Attendance">
+                  <Detail label="Original attendance">
                     {row.status === "ATTENDED"
                       ? "Attended"
                       : row.status === "NO_SHOW"
@@ -135,7 +153,10 @@ export default function TrainingRegistrations({
                     {Number(row.pending)} queued · {Number(row.problems)} need
                     review{row.remindersStoppedAt ? " · Reminders off" : ""}
                     {Number(row.problems) > 0 && (
-                      <a href="#training-email-review" className="mt-2 block text-primary underline underline-offset-4">
+                      <a
+                        href="#training-email-review"
+                        className="mt-2 block text-primary underline underline-offset-4"
+                      >
                         Review emails
                       </a>
                     )}
@@ -266,6 +287,89 @@ export default function TrainingRegistrations({
                   )}
                 </div>
               )}
+              {bookings.some(
+                (booking) => booking.registrationId === row.id,
+              ) && (
+                <section className="space-y-3">
+                  <h3 className="text-sm font-semibold">Return bookings</h3>
+                  <p className="text-xs text-muted-foreground">
+                    The original registration, referral credit and acquisition
+                    source are preserved.
+                  </p>
+                  {bookings
+                    .filter((booking) => booking.registrationId === row.id)
+                    .map((booking) => (
+                      <div
+                        key={booking.id}
+                        className="rounded-xl bg-background/70 p-4"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <p className="text-sm font-medium">
+                              {new Intl.DateTimeFormat("en-GB", {
+                                timeZone: "Africa/Lagos",
+                                dateStyle: "long",
+                              }).format(booking.startsAt)}{" "}
+                              · 7–8pm WAT
+                            </p>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              Reserved {measurementDate(booking.createdAt)} ·{" "}
+                              {booking.sessionStatus !== "OPEN"
+                                ? "Cancelled"
+                                : booking.status === "ATTENDED"
+                                  ? "Attended"
+                                  : booking.status === "NO_SHOW"
+                                    ? "Did not attend"
+                                    : "Place reserved"}
+                            </p>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              Joining button:{" "}
+                              {booking.joinedAt
+                                ? measurementDate(booking.joinedAt)
+                                : "Not used"}
+                            </p>
+                          </div>
+                        </div>
+                        {canEdit &&
+                          booking.sessionStatus === "OPEN" &&
+                          booking.startsAt.getTime() <= Date.now() && (
+                            <TrainingForm className="mt-4 flex flex-wrap items-end gap-3">
+                              <input
+                                type="hidden"
+                                name="action"
+                                value="attendance"
+                              />
+                              <input type="hidden" name="id" value={row.id} />
+                              <input
+                                type="hidden"
+                                name="bookingKey"
+                                value={booking.id}
+                              />
+                              <label className="grid gap-2 text-xs font-medium">
+                                Attendance for this class
+                                <select
+                                  name="status"
+                                  defaultValue={
+                                    booking.status === "ATTENDED"
+                                      ? "ATTENDED"
+                                      : "NO_SHOW"
+                                  }
+                                >
+                                  <option value="ATTENDED">Attended</option>
+                                  <option value="NO_SHOW">
+                                    Did not attend
+                                  </option>
+                                </select>
+                              </label>
+                              <button className={buttons.compact} type="submit">
+                                Save attendance
+                              </button>
+                            </TrainingForm>
+                          )}
+                      </div>
+                    ))}
+                </section>
+              )}
               {canEdit &&
                 row.sessionStatus === "OPEN" &&
                 row.startsAt.getTime() <= Date.now() && (
@@ -273,7 +377,7 @@ export default function TrainingRegistrations({
                     <input type="hidden" name="action" value="attendance" />
                     <input type="hidden" name="id" value={row.id} />
                     <label className="grid gap-2 text-xs font-medium">
-                      Update attendance
+                      Original session attendance
                       <select
                         name="status"
                         defaultValue={

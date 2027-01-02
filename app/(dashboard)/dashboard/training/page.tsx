@@ -69,7 +69,7 @@ export default async function TrainingPage({
       ),
       prisma.$queryRaw<
         Array<{ startsAt: Date; status: string; total: bigint }>
-      >`SELECT s.startsAt,s.status,COUNT(r.id) AS total FROM training_sessions s LEFT JOIN training_registrations r ON r.startsAt=s.startsAt WHERE s.startsAt>=DATE_SUB(NOW(3),INTERVAL 7 DAY) GROUP BY s.startsAt,s.status ORDER BY s.startsAt LIMIT 12`,
+      >`SELECT s.startsAt,s.status,COUNT(r.startsAt) AS total FROM training_sessions s LEFT JOIN (SELECT startsAt FROM training_registrations UNION ALL SELECT startsAt FROM training_rebookings) r ON r.startsAt=s.startsAt WHERE s.startsAt>=DATE_SUB(NOW(3),INTERVAL 7 DAY) GROUP BY s.startsAt,s.status ORDER BY s.startsAt LIMIT 12`,
       prisma.$queryRaw<Array<{ status: string; total: bigint }>>(
         Prisma.sql`SELECT n.status,COUNT(*) AS total FROM training_outbox n JOIN training_registrations r ON r.id=n.registrationId WHERE ${filter.where} AND n.channel='EMAIL' GROUP BY n.status`,
       ),

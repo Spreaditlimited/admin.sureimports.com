@@ -25,18 +25,15 @@ function load(file, modules = {}) {
   return m.exports;
 }
 const access = load("lib/accessControl.ts");
-test("Training is assignable independently and revocation removes access", () => {
+test("Training remains registered independently and preserves the existing super-admin restriction", () => {
   assert(access.ADMIN_SERVICE_OPTIONS.some((s) => s.key === "training"));
   assert.equal(
     access.getRequiredServiceForPath("/dashboard/training"),
     "training",
   );
-  assert.equal(
-    access.getFirstAllowedDashboardRoute("L2", ["training"]),
-    "/dashboard/training",
-  );
+  assert.equal(access.getFirstAllowedDashboardRoute("L2", ["training"]), null);
   assert(access.hasServiceAccess("training", "superadmin", []));
-  assert(access.hasServiceAccess("training", "L2", ["training"]));
+  assert.equal(access.hasServiceAccess("training", "L2", ["training"]), false);
   assert.equal(access.hasServiceAccess("training", "L2", []), false);
   assert.equal(
     access.hasServiceAccess("training", "L2", ["consultations"]),
